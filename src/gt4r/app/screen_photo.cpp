@@ -7,6 +7,7 @@
 #include "gt4r/app/menu_page_drawer.h"
 #include "gt4r/app/menu_painter.h"
 #include "gt4r/app/photo_exposure.h"
+#include "gt4r/app/sixtieths.h"
 #include "gt4r/app/photo_faces.h"
 #include "gt4r/app/race_world.h"
 
@@ -64,8 +65,7 @@ public:
         if (m.held(PadButton::Select) && m.pressed(PadButton::Start)) return leave();
         try {
             time_ += dt;
-            const int steps = std::min(int(time_ * 60.0), 4);
-            time_ = steps == 4 ? 0.0 : time_ - steps / 60.0;
+            const int steps = take_sixtieths(time_);
             send_keys(m);
             const menu::Runtime::Pad pad = menu_runtime_pad(app.menu_pad());
             for (int i = 0; i < steps; ++i) {

@@ -291,6 +291,7 @@ private:
     double frame_limit_ = 0;
     gt3r::render::DynamicScale dynamic_;
     bool dynamic_on_ = false;
+    double dynamic_present_ms_ = 0; // the last frame's presenting, judged with its time
     std::unique_ptr<gt3r::render::GammaPass> gamma_pass_;
     bool gamma_frame_ = false;
     int fps_frames_ = 0;

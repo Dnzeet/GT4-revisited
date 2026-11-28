@@ -5,6 +5,7 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/game_options.h"
 #include "gt4r/app/page.h"
+#include "gt4r/app/sixtieths.h"
 #include "gt4r/app/menu_cars.h"
 #include "gt4r/app/menu_advertise.h"
 #include "gt4r/app/menu_cursor.h"
@@ -431,8 +432,7 @@ private:
             };
             // The pictures before the menus: the menus start after them.
             if (advertise_ && advertise_->active()) {
-                const int n = std::min(int(step_time_ * 60.0), 4);
-                step_time_ = n == 4 ? 0.0 : step_time_ - n / 60.0;
+                const int n = take_sixtieths(step_time_);
                 advertise_->step(float(n) / 60.0f);
                 return;
             }
@@ -468,11 +468,11 @@ private:
             // The mouse and fingers on the shown page (app/menu_pointer.h), where it was drawn last.
             if (keys_on && !key_page && live_drawer_) menu_pointer_frame(app, *runtime_, boxes_, drag_, page_x_, page_scale_);
             // The menus run at the program's 60 pictures a second, whatever the display's rate.
-            const int steps = std::min(int(step_time_ * 60.0), 4);
-            step_time_ = steps == 4 ? 0.0 : step_time_ - steps / 60.0;
+            const int steps = take_sixtieths(step_time_);
             const Uint64 u0 = SDL_GetTicksNS();
             const menu::Runtime::Pad pad = menu_runtime_pad(app.menu_pad());
             for (int i = 0; i < steps; ++i) runtime_->set_pad(pad), runtime_->update(), cursor_.step(*runtime_);
+            if (timing_) uneven_ += steps != 1;
             if (loading_) loading_->step(float(steps) / 60.0f);
             if (timing_ && double(SDL_GetTicksNS() - u0) / 1e6 > 20) LOG_INFO("Menu timing: the scripts took %.1f ms", double(SDL_GetTicksNS() - u0) / 1e6);
             // The connection before the LAN Battle's pages, and its race (online.h).
@@ -672,9 +672,9 @@ private:
                              runtime_->current_page() ? runtime_->current_page()->name.c_str() : "-", double(t1 - t0) / 1e6);
                 last_frame_ = t1;
                 if (++timed_ == 300) {
-                    LOG_INFO("Menu timing on %s: frame %.2f ms (max %.2f), pages drawn in %.2f ms", runtime_->current_page() ? runtime_->current_page()->name.c_str() : "-",
-                             frame_ms_ / 299, frame_max_, draw_ms_ / 300);
-                    timed_ = 0, draw_ms_ = frame_ms_ = frame_max_ = 0, last_frame_ = 0;
+                    LOG_INFO("Menu timing on %s: frame %.2f ms (max %.2f), pages drawn in %.2f ms, %d frames not one step", runtime_->current_page() ? runtime_->current_page()->name.c_str() : "-",
+                             frame_ms_ / 299, frame_max_, draw_ms_ / 300, uneven_);
+                    timed_ = 0, draw_ms_ = frame_ms_ = frame_max_ = 0, last_frame_ = 0, uneven_ = 0;
                 }
             }
             if (const float cover = runtime_->fade_cover(); cover > 0) ui.fill(x, 0, 640 * scale, 480 * scale, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
@@ -957,7 +957,7 @@ private:
     std::string error_, start_project_, start_page_, card_;
     double step_time_ = 0; // display time not yet stepped by the menus
     bool timing_ = false;
-    int timed_ = 0;
+    int timed_ = 0, uneven_ = 0; // (uneven_: frames that stepped the menus other than once)
     double draw_ms_ = 0, frame_ms_ = 0, frame_max_ = 0;
     Uint64 last_frame_ = 0;
     long long credits_ = -1; // a scripted run's credits; -1: the game's own

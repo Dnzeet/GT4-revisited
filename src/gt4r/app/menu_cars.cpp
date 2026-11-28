@@ -62,6 +62,15 @@ race::CarState rest_state(const Mat4& model, const race::CarSpec& spec, const st
 
 MenuCars::MenuCars(App& app) : app_(app) {
     if (app.gpu()) view_ = std::make_unique<render::View3D>(*app.gpu());
+    // The car list and the database tables a car's model needs, read while the menus load: on
+    // the first car page they would hold up its first picture (about 16 ms).
+    if (db::SpecDb* db = app_.db(); db && view_) {
+        for (const db::CarEntry& e : db->cars()) models_[e.label] = e.model;
+        if (!db->cars().empty()) {
+            const std::string& code = db->cars().front().label;
+            (void)race::read_car_spec(*db, code), (void)race::car_paints(*db, code), (void)race::mod_car_body(*db, code, true, 0, 0);
+        }
+    }
 }
 
 MenuCars::~MenuCars() {

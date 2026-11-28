@@ -5,6 +5,7 @@
 #include "base/config.h"
 #include "base/log.h"
 #include "gt4r/app/race_hud.h"
+#include "gt4r/app/sixtieths.h"
 #include "gt4r/audio/app_sound.h"
 #include "gt4r/menu/game.h"
 #include "gt4r/race/strobe.h"
@@ -182,8 +183,7 @@ void RacePhotoPause::update(const MenuInput& m, const gt3r::PadState& pad, doubl
     b.vertical_repeat = repeat[0], b.horizontal_repeat = repeat[1];
     const bool select = m.pressed(PadButton::Select);
     time_ += dt;
-    const int steps = std::min(int(time_ * 60.0), 4);
-    time_ = steps == 4 ? 0.0 : time_ - steps / 60.0;
+    const int steps = take_sixtieths(time_);
     for (int i = 0; i < steps && state_ == State::Finder; ++i) {
         if (i == 0 && select && leaving_ == 0) leaving_ = 1;
         step(b);

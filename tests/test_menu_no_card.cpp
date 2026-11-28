@@ -286,6 +286,31 @@ TEST(disc_menu_no_card_no_autosave_in_a_championship) {
     fs::remove_all(dir);
 }
 
+// No save by itself while a race's own menus run (an event's before its race): Gran Turismo mode's place then is the race's way
+// back (its stack, the last race's page), which a game loaded from it would open with nothing on it; the map after it saves.
+TEST(disc_menu_no_card_no_autosave_in_a_race) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    const fs::path dir = fresh("gt4r-test-nocard7");
+    NoCard f(*disc, dir);
+    CHECK(f.first_boot_to_gt_mode());
+    save::SaveLibrary lib(dir.string(), "BASCUS-97328");
+    const std::string game = lib.current();
+    menu::GameState& s = f.rt->game();
+    menu::autosave(*f.rt); // (the game as saved, known)
+    s.money += 100;
+    menu::autosave(*f.rt);
+    const u64 mark = lib.change_mark(game);
+    s.during_quick_menu = true;
+    s.money += 500;
+    menu::autosave(*f.rt);
+    CHECK(lib.change_mark(game) == mark);
+    s.during_quick_menu = false; // back on the map
+    menu::autosave(*f.rt);
+    CHECK(lib.change_mark(game) != mark && f.clean());
+    fs::remove_all(dir);
+}
+
 // A folder that cannot be written: said once, with the folder; a game that cannot be read: said once at the boot, which goes on
 // to the name entry as with no game, and stays as it is when the new one is made.
 TEST(disc_menu_no_card_failures) {

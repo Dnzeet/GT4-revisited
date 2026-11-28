@@ -821,13 +821,12 @@ SDL_AppResult App::iterate() {
         if (!scripted_) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kAppName, "The graphics driver stopped responding, so the game has to close.", window_);
         return SDL_APP_FAILURE;
     }
-    // (wall_ms: the last frame, from its start to this one's, so judged with the last frame's presenting)
-    if (dynamic_on_)
-        if (const float s = dynamic_.frame(wall_ms, dynamic_present_ms_); s != gpu_->render_scale()) {
+    // (The menus hold it: their 3D is light, and their slow frames are loads and scripts a smaller picture would not help.)
+    if (dynamic_on_ && (screens_.empty() || !screens_.back()->holds_dynamic_resolution()))
+        if (const float s = dynamic_.frame(wall_ms, double(SDL_GetTicksNS() - before_present) / 1e6); s != gpu_->render_scale()) {
             LOG_INFO("Dynamic resolution: %d %%", int(std::lround(s * 100)));
             gpu_->set_render_scale(s);
         }
-    dynamic_present_ms_ = double(SDL_GetTicksNS() - before_present) / 1e6;
     end_ticks_ = SDL_GetTicksNS();
     if (double(end_ticks_ - before_present) / 1e6 > 250) LOG_WARN("Frame %d: presenting took %.0f ms", frame_, double(end_ticks_ - before_present) / 1e6);
     if (double(before_present - now) / 1e6 > 250) LOG_WARN("Frame %d: its work took %.0f ms", frame_, double(before_present - now) / 1e6);

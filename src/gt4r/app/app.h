@@ -82,6 +82,8 @@ public:
     // Android's back button here: Start (a race the player drives pauses), else Triangle (back). Either is pressed for one frame
     // only, so what it closes does not see it held after (App::event).
     virtual bool back_is_start() const { return false; }
+    // Dynamic resolution keeps its scale while this screen is on top (the menus).
+    virtual bool holds_dynamic_resolution() const { return false; }
 };
 
 class App {
@@ -291,7 +293,6 @@ private:
     double frame_limit_ = 0;
     gt3r::render::DynamicScale dynamic_;
     bool dynamic_on_ = false;
-    double dynamic_present_ms_ = 0; // the last frame's presenting, judged with its time
     std::unique_ptr<gt3r::render::GammaPass> gamma_pass_;
     bool gamma_frame_ = false;
     int fps_frames_ = 0;

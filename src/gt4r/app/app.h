@@ -82,6 +82,8 @@ public:
     // Android's back button here: Start (a race the player drives pauses), else Triangle (back). Either is pressed for one frame
     // only, so what it closes does not see it held after (App::event).
     virtual bool back_is_start() const { return false; }
+    // Dynamic resolution keeps its scale while this screen is on top (the menus).
+    virtual bool holds_dynamic_resolution() const { return false; }
 };
 
 class App {

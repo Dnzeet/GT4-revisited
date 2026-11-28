@@ -1151,11 +1151,67 @@ void place_scroll_bar_pinch(const LiveWidget& window, const LiveWidget& space, L
 
 } // namespace
 
+// A face's picture edge (`texcoord`'s corners, clockwise from the top left; the whole picture until set) moved to t: 0 the
+// top corners' v, 1 the bottom ones', 2 the left corners' u, 3 the right ones'.
+constexpr int kTexcoordCorners[4][2] = {{0, 1}, {3, 2}, {0, 3}, {1, 2}};
+static void set_texcoord_edge(LiveWidget& w, int edge, float t) {
+    const size_t axis = edge < 2 ? 1 : 0;
+    Property* p = nullptr;
+    for (Property& q : w.data.properties)
+        if (q.name == "texcoord") p = &q;
+    if (!p) {
+        w.data.properties.push_back(Property{});
+        p = &w.data.properties.back();
+        p->name = "texcoord";
+    }
+    if (p->items.size() < 4) {
+        static const char* whole[4][2] = {{"0", "0"}, {"1", "0"}, {"1", "1"}, {"0", "1"}};
+        p->is_list = true, p->items.assign(4, Property{});
+        for (size_t i = 0; i < 4; ++i) p->items[i].type = "vector", p->items[i].values = {whole[i][0], whole[i][1]};
+    }
+    char text[32];
+    std::snprintf(text, sizeof text, "%g", double(t));
+    for (const int c : kTexcoordCorners[edge]) {
+        p->items[size_t(c)].values.resize(2, "0");
+        p->items[size_t(c)].values[axis] = text;
+    }
+}
+
+// A progress bar (mProgressFace's step, 0x2CAE28): the left part of its picture at its own scale, `final_width` x the
+// fraction wide (`final_width` the face's width until set, 0x2CADC0). The fraction: none without a `progress` (an
+// MProgress, value 0 to 1); with `raw_mode` its value; else the value the bar shows, which follows it each frame
+// (0x228A78): a part 0.01 of the way to it (0.001 past a value that stays, so the bar arrives), 0.3 once it is 1; a value
+// set below the shown one is shown at once (0x2289F8). The shown value and the last value are kept on the MProgress.
+static void step_progress_face(LiveWidget& w) {
+    if (!w.get("final_width").is_number()) w.set_property("final_width", Value::number(w.get("w").as_float()));
+    float fraction = 0;
+    const auto held = w.extras.find("progress");
+    const auto cell = held == w.extras.end() ? nullptr : std::dynamic_pointer_cast<script::Variable>(held->second);
+    if (const std::shared_ptr<Object> bar = cell ? cell->value.as<Object>() : nullptr) {
+        const float value = std::clamp(bar->number("value"), 0.0f, 1.0f);
+        if (w.get("raw_mode").truthy()) fraction = value;
+        else {
+            float shown = std::min(bar->number(" shown"), value);
+            float target = value;
+            if (bar->get(" last").is_number() && bar->number(" last") == value) target += 0.001f;
+            bar->set(" last", Value::number(value));
+            target = std::min(target, 1.0f);
+            shown += (target - shown) * (target < 1 ? 0.01f : 0.3f);
+            bar->set(" shown", Value::number(shown));
+            fraction = shown;
+        }
+    }
+    fraction = std::clamp(fraction, 0.0f, 1.0f);
+    w.set_property("w", Value::number(w.get("final_width").as_float() * fraction));
+    set_texcoord_edge(w, 3, fraction);
+}
+
 void step_widgets(Runtime& rt, LiveWidget& w) {
     if (is_select_box(w)) select_box_layout(w, false);
     if (w.is("SliderBar") || w.is("ScaleBar")) arrange_slider(w);
     if (w.is("OptionMenu")) step_option_menu(w);
     if (w.is("LoggerFace")) step_logger_face(rt, w);
+    if (w.is("ProgressFace")) step_progress_face(w);
     if (w.is("ListBox")) {
         arrange_list(rt, w, false);
         return; // its rows are placed; nothing below them moves by itself
@@ -1727,6 +1783,12 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
         if (n == "resetAction") return nothing();
     }
 
+    // A progress bar's `progress`: the MProgress it shows (no layout property).
+    if (type == "ProgressFace" && n == "progress") {
+        auto& cell = w->extras["progress"];
+        if (!cell) cell = std::make_shared<script::Variable>();
+        return cell;
+    }
     // texcoord_top / _bottom / _left / _right = t (mImageFace's, 0x2A1748 / 0x2A17E8 / 0x2A1888 / 0x2A1928): an edge
     // of the picture's corners (`texcoord`, clockwise from the top left; the whole picture until set) moved to t:
     // the top corners' v, the bottom ones', the left corners' u, the right ones'. A bar drawn narrower with its
@@ -1734,36 +1796,15 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
     if ((type == "ImageFace" || type == "FrameImageFace" || type == "MovieFace" || type == "ProgressFace") && n.rfind("texcoord_", 0) == 0) {
         const int edge = n == "texcoord_top" ? 0 : n == "texcoord_bottom" ? 1 : n == "texcoord_left" ? 2 : n == "texcoord_right" ? 3 : -1;
         if (edge >= 0) {
-            static const int corners[4][2] = {{0, 1}, {3, 2}, {0, 3}, {1, 2}};
             const size_t axis = edge < 2 ? 1 : 0; // v for top and bottom, u for left and right
             auto a = std::make_shared<Accessor>();
             a->read = [w, edge, axis] {
                 const Property* p = w->data.find("texcoord");
-                const size_t c = size_t(corners[edge][0]);
+                const size_t c = size_t(kTexcoordCorners[edge][0]);
                 if (p && p->items.size() >= 4 && p->items[c].values.size() > axis) return Value::number(std::strtof(p->items[c].values[axis].c_str(), nullptr));
                 return Value::number(edge == 1 || edge == 3 ? 1.0f : 0.0f);
             };
-            a->write = [w, edge, axis](const Value& v) {
-                Property* p = nullptr;
-                for (Property& q : w->data.properties)
-                    if (q.name == "texcoord") p = &q;
-                if (!p) {
-                    w->data.properties.push_back(Property{});
-                    p = &w->data.properties.back();
-                    p->name = "texcoord";
-                }
-                if (p->items.size() < 4) {
-                    static const char* whole[4][2] = {{"0", "0"}, {"1", "0"}, {"1", "1"}, {"0", "1"}};
-                    p->is_list = true, p->items.assign(4, Property{});
-                    for (size_t i = 0; i < 4; ++i) p->items[i].type = "vector", p->items[i].values = {whole[i][0], whole[i][1]};
-                }
-                char text[32];
-                std::snprintf(text, sizeof text, "%g", double(v.is_number() ? v.as_float() : 0.0f));
-                for (const int c : corners[edge]) {
-                    p->items[size_t(c)].values.resize(2, "0");
-                    p->items[size_t(c)].values[axis] = text;
-                }
-            };
+            a->write = [w, edge](const Value& v) { set_texcoord_edge(*w, edge, v.is_number() ? v.as_float() : 0.0f); };
             return a;
         }
     }

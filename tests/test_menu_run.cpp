@@ -860,7 +860,31 @@ TEST(disc_menu_gt_mode_places) {
         CHECK(before > 0 && after > before);
         std::printf("  sports exhaust: %d -> %d %s\n", before, after, t.text_of("ps0").c_str());
         const s64 money = t.rt->game().money;
-        t.press({menu::Key::Right, menu::Key::Accept, menu::Key::Accept, menu::Key::Accept});
+        t.press({menu::Key::Right, menu::Key::Accept}); // buy
+        // Yes: the "now working" dialog for a second, its bar filling from the left, then the shop's "done".
+        t.rt->key(menu::Key::Accept);
+        std::function<menu::LiveWidget*(menu::LiveWidget&)> named = [&](menu::LiveWidget& w) -> menu::LiveWidget* {
+            if (w.name == "progress") return &w;
+            for (const auto& c : w.children)
+                if (menu::LiveWidget* f = named(*c)) return f;
+            return nullptr;
+        };
+        int shown = 0;
+        float half = -1, full = -1;
+        for (int i = 0; i < 240; ++i) {
+            t.rt->update();
+            const auto page = t.rt->current_page();
+            if (!page || page->name != "ProgressDialog") {
+                if (shown) break;
+                continue;
+            }
+            ++shown;
+            if (menu::LiveWidget* bar = named(*page)) (shown == 30 ? half : full) = bar->get("w").as_float();
+        }
+        std::printf("  now working: %d frames, the bar %.0f then %.0f wide\n", shown, double(half), double(full));
+        CHECK(shown >= 50 && shown <= 70 && half > 0 && half < full && full > 270);
+        t.rt->settle();
+        t.press({menu::Key::Accept});
         CHECK(t.rt->game().money == money - 1500);
         script::Vm& vm = t.rt->vm();
         const Value riding = vm.attribute(vm.attribute(vm.lookup("game"), "garage"), "riding_car");

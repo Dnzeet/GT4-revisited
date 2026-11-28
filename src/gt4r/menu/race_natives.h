@@ -62,6 +62,10 @@ std::string next_license_test(const std::string& code);
 // a test's car and grid): menu::Runtime::race_request (runtime_internal.h).
 struct RaceRequest;
 void complete_race_request(Runtime& rt, RaceRequest& request);
+// The license sequence's request for the test after `request`'s (NEXT_RACE, 0x10FCD0): its race, the sequence "license",
+// completed with the test's own course and car whatever the game's driven car. False (the request as it was) when the test
+// has no next.
+bool next_license_request(Runtime& rt, RaceRequest& request);
 // The race menus' work as a sequence makes it anew (0x127E60, then its own fill): what its pages show before a run.
 void start_quick_work(Runtime& rt, const RaceRequest& request);
 

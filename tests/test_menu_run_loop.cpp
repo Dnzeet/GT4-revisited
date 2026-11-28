@@ -305,6 +305,16 @@ TEST(disc_gt_mode_loop_license) {
     f.rt->settle();
     // After a run the test's page offers its replay and the next test (the Japanese disc's page has no Next).
     CHECK(f.page() == "LicenseRoot" && f.focus_on("Replay") && (f.disc.info().region == "jp" || f.focus_on("Next")));
+    // Next: test 2 with its own car and course, not the garage car the player drives (nor none in a game without one).
+    for (const bool garage_car : {true, false}) {
+        const int riding = g.riding_car;
+        if (!garage_car) g.riding_car = -1;
+        menu::RaceRequest next = g.race;
+        CHECK(menu::next_license_request(*f.rt, next) && next.race == "l0b0002" && next.sequence == "license");
+        std::printf("  the next test: %s at %s with %s\n", next.race.c_str(), next.course.c_str(), next.car.c_str());
+        CHECK(!next.course.empty() && !next.car.empty() && next.car != g.garage[0].car && next.garage_slot == -1);
+        g.riding_car = riding;
+    }
     // The other fifteen tests passed.
     for (int k = 2; k <= 16; ++k) {
         menu::RaceResult t = r;

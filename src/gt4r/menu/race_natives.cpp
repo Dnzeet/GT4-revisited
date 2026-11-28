@@ -45,6 +45,16 @@ std::string next_license_test(const std::string& code) {
     return b;
 }
 
+bool next_license_request(Runtime& rt, RaceRequest& request) {
+    const std::string next = next_license_test(request.race);
+    if (next.empty()) return false;
+    // (The game's request does not carry its sequence (race_request names it on its copy): completed without "license", the
+    // next test would be a garage car's race, the driven car's or none.)
+    request.race = next, request.sequence = "license", request.course.clear(), request.car.clear(), request.garage_slot = -1;
+    complete_race_request(rt, request);
+    return true;
+}
+
 using script::Args;
 using script::Kind;
 using script::Value;

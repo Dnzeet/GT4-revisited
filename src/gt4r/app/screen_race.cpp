@@ -5175,6 +5175,7 @@ private:
         if (!menus_) return false;
         menu::GameState& g = menus_->game();
         menu::RaceRequest q = g.race;
+        LOG_INFO("Drive: NEXT_RACE in the %s sequence after %s", sequence_.c_str(), q.race.c_str());
         if (sequence_ == "championship") {
             if (g.series.race_count <= 0 || g.series.races_run >= g.series.race_count) return false;
             // The series' next race (the series' label with the race's number): its course and laps.
@@ -5187,12 +5188,14 @@ private:
             q.course = e->course;
             if (e->laps > 0) q.laps = e->laps;
         } else if (sequence_ == "license") {
-            const std::string next = menu::next_license_test(q.race);
-            if (next.empty()) return false;
-            q.race = next, q.course.clear(), q.car.clear(), q.garage_slot = -1;
-            menu::complete_race_request(*menus_, q);
-            if (q.course.empty() || q.car.empty()) return false;
-            q.sequence = sequence_;
+            if (!menu::next_license_request(*menus_, q)) {
+                LOG_WARN("Drive: no test after %s: the sequence ends", q.race.c_str());
+                return false;
+            }
+            if (q.course.empty() || q.car.empty()) {
+                LOG_WARN("Drive: the next test %s has no %s: the sequence ends", q.race.c_str(), q.course.empty() ? "course" : "car");
+                return false;
+            }
             // The test's own run loop ends here (0x11CB38 puts its day, 0x110800); the next test's starts afresh (its best,
             // its day).
             g.end_race_sequence();
@@ -5219,7 +5222,11 @@ private:
         result_.reset(), result_tried_ = false, reported_ = false;
         hud_.reset(), race_.reset();
         start(app);
-        if (!race_) return false;
+        if (!race_) {
+            LOG_WARN("Drive: the next race %s did not start (%s): the sequence ends", q.race.c_str(), error_.c_str());
+            return false;
+        }
+        LOG_INFO("Drive: on to the next race, %s", q.race.c_str());
         enter_quick(0);
         return true;
     }

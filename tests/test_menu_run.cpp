@@ -902,6 +902,32 @@ TEST(disc_menu_gt_mode_places) {
     CHECK(h.clean());
 }
 
+// The real circuits' course page: Up and Down choose a course's direction; a course of one direction (an empty box of
+// directions) stays on it, so every course opens its entry buttons and Cancel goes back to the list.
+TEST(disc_menu_course_directions) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow f(*disc);
+    CHECK(f.gt_mode_with_a_car());
+    if (f.page() != "TopRoot") return;
+    f.map_focus("RealCircuit");
+    f.press({menu::Key::Accept});
+    CHECK(f.page() == "CourseEntryRoot");
+    std::string course = f.focus(), last;
+    int courses = 0;
+    while (course != last && courses < 40) {
+        f.press({menu::Key::Down, menu::Key::Up, menu::Key::Up, menu::Key::Accept});
+        CHECK(f.focus() == "FreeRun");
+        f.press({menu::Key::Cancel});
+        CHECK(f.focus() == course);
+        ++courses, last = course;
+        f.press({menu::Key::Right});
+        course = f.focus();
+    }
+    std::printf("  %d courses\n", courses);
+    CHECK(courses > 1 && f.clean());
+}
+
 // What a finished race gives back (made-up results): an event's prize and place, the race's
 // record, a day of the diary; a license test's result and ranking; then GT mode again.
 TEST(disc_menu_race_results) {

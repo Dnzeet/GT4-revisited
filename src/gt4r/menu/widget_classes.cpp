@@ -970,10 +970,15 @@ void widget_set_index(Runtime& rt, LiveWidget& w, int index, bool notify) {
     if (is_select_box(w)) {
         const std::vector<W> rows = rows_of(w);
         const int n = int(rows.size());
-        if (n > 0) index = w.data.number("repeat") != 0 ? ((index % n) + n) % n : std::clamp(index, 0, n - 1);
+        // Without rows a move (a key, incIndex, decIndex, moveIndex) is at both ends and the index stays: a course
+        // of one direction keeps "name0". A script's own setting is kept for the rows it adds.
+        if (n == 0) {
+            if (!notify) w.set_property("index", Value::integer(index));
+            return;
+        }
+        index = w.data.number("repeat") != 0 ? ((index % n) + n) % n : std::clamp(index, 0, n - 1);
         const int before = w.index();
         w.set_property("index", Value::integer(index));
-        if (n == 0) return;
         // A script's own setting puts the rows in place at once; a key's slides them.
         select_box_layout(w, !notify);
         if (LiveWidget* page = w.page()) {

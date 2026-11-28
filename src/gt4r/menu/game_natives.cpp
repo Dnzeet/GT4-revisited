@@ -1472,6 +1472,52 @@ void install_fallback_world(Runtime& rt) {
     }
 }
 
+namespace {
+
+// The tune shop's wait after a part is bought or fitted (GTmodeProject::TuningApplyRoot::ScrollBox::SelectBox::dummyProgress(context, time)):
+// the disc's script fills the "now working" progress dialog in random steps every half second, then waits a second more
+// (about 2.5 s for a part bought and fitted, 6.5 s for one fitted or a service done). Ours fills the same dialog in
+// kTuneFill frames and closes it at kTuneShown: one second in all.
+constexpr u64 kTuneFill = 36, kTuneShown = 60;
+
+void shorten_tune_shop_wait(Runtime& rt, Vm& vm) {
+    // (Widgets: their script's names are their members. The routine is the page's select box's.)
+    const Value page = vm.lookup("GTmodeProject::TuningApplyRoot"), box = vm.lookup("GTmodeProject::TuningApplyRoot::ScrollBox::SelectBox");
+    const std::shared_ptr<script::Reference> slot = page.p && box.p ? vm.member(box, "dummyProgress") : nullptr;
+    const std::shared_ptr<script::Function> was = slot ? slot->get(vm).as<script::Function>() : nullptr;
+    if (!was || was->native) return; // (not loaded yet, or ours already)
+    slot->set(vm, Vm::native("dummyProgress", [&rt, page](Vm& v, const Value&, Args a) {
+        const Value context = a.empty() ? Value{} : a[0];
+        const Value open = v.lookup("GTmodeProject::openProgressDialog"), set = v.lookup("GTmodeProject::setProgress"),
+                    close = v.lookup("GTmodeProject::closeProgressDialog"), maker = v.lookup("main::menu::MProgress");
+        if (!open.p || !set.p || !close.p || !maker.p) return Value{};
+        const Value progress = v.call(maker, {});
+        const std::shared_ptr<Object> bar = progress.as<Object>();
+        if (bar) bar->set("value", Value::number(0));
+        const Value set_args[2] = {context, progress};
+        v.call(set, set_args);
+        const Value words[2] = {page, Value::string("now working")};
+        const Value open_args[2] = {context, v.call(v.attribute(context, "translate"), words)};
+        v.call(open, open_args);
+        if (!v.can_wait()) {
+            if (bar) bar->set("value", Value::number(1));
+            v.call(close, std::span(&context, 1));
+            return Value{};
+        }
+        const u64 from = rt.frame();
+        v.wait(
+            [&rt, bar, from] {
+                const u64 gone = rt.frame() - from;
+                if (bar) bar->set("value", Value::number(std::min(1.0f, float(gone) / float(kTuneFill))));
+                return gone >= kTuneShown;
+            },
+            [close, context](Vm& w) { w.then_call(close, {context}); });
+        return Value{};
+    }));
+}
+
+} // namespace
+
 void install_game_natives(Runtime& rt, script::Module& menu) {
     auto n = std::make_shared<GameNatives>(GameNatives{rt, rt.config(), std::make_shared<Database>(), nullptr, nullptr, nullptr, nullptr});
     n->database->rt = &rt;
@@ -1487,9 +1533,10 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         return file;
     };
     // The dealers' lists with the mods' cars as the file is read (mod_car_lists.cpp).
-    rt.vm().after_load = [g = n.get()](Vm&, const std::string& name, const std::shared_ptr<script::Module>& into) {
+    rt.vm().after_load = [g = n.get(), r](Vm& vm, const std::string& name, const std::shared_ptr<script::Module>& into) {
         if (name.size() >= 8 && name.compare(name.size() - 8, 8, "_carlist") == 0) add_mod_cars_to_lists(*g, into);
         add_mod_makers_to_menus(*g); // (once Gran Turismo mode's script made its NationData)
+        shorten_tune_shop_wait(*r, vm);
     };
     // Japan's program keeps the units by a language (GameState::unit_language): a new game's the console's language.
     if (const Database& d = n->db(); d.program.known() && d.program.release() == sim::Release::Japan) {

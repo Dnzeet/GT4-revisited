@@ -123,6 +123,20 @@ the scripts use the thing, or by eye, and is not read from the program.
 The common project `cursor` (the cursor, `ConfirmDialog`, `ProcessDialog`, `ProgressDialog`)
 is loaded beside every project (`context.getCommonPage(name)`, `getCursorProject()`).
 
+**The progress bar** (`ProgressFace`, mProgressFace; each picture 0x2CAE28): the face is `final_width` x the fraction
+wide (`final_width` the face's own width until set, 0x2CADC0) and shows the left part of its picture at its own scale
+(the right corners' u the fraction; the left ones keep 0). Without a `progress` (an `MProgress`) the fraction is 0.
+`MProgress` (0x228660): `value` (the scripts' one attribute, kept between min 0 and max 1), the shown value and the last
+value. With the face's `raw_mode` the fraction is `value`; else the shown value, each picture a part of the way to the
+value (0x228A78): 0.01 of it, 0.3 once the value is 1, and 0.001 past a value that stays as it was. A value set below the
+shown one is shown at once (0x2289F8). `ProgressDialog`'s bar (`Dialog::Progress::Bar::progress`, 280 wide) is one.
+
+**The tune shop's wait**: after a part is bought or fitted, `TuningApplyRoot::ScrollBox::SelectBox::dummyProgress(context,
+time)` shows `ProgressDialog` with "now working" and raises its `value` by a random 0 to 200 over `time` each half second
+until it is 1, then waits a second (`time` 300 for a part bought and fitted, about 2.5 s; 1000 for one fitted or a
+service done, about 6.5 s). Here it is ours (`menu/game_natives.cpp`): the bar's value goes to 1 in 36 pictures and the
+dialog closes at 60, one second.
+
 ### Scripts wait
 
 The program runs a project's script on a thread of its own. `context.sync(seconds)` holds

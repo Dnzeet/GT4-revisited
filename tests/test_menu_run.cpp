@@ -5,6 +5,7 @@
 #include "test_framework.h"
 #include "menu_run_flow.h"
 
+#include "gt4r/menu/faces_car.h"
 #include "gt4r/menu/game_internal.h"
 #include "gt4r/menu/program_tables.h"
 #include "gt4r/menu/runtime.h"
@@ -860,7 +861,31 @@ TEST(disc_menu_gt_mode_places) {
         CHECK(before > 0 && after > before);
         std::printf("  sports exhaust: %d -> %d %s\n", before, after, t.text_of("ps0").c_str());
         const s64 money = t.rt->game().money;
-        t.press({menu::Key::Right, menu::Key::Accept, menu::Key::Accept, menu::Key::Accept});
+        t.press({menu::Key::Right, menu::Key::Accept}); // buy
+        // Yes: the "now working" dialog for a second, its bar filling from the left, then the shop's "done".
+        t.rt->key(menu::Key::Accept);
+        std::function<menu::LiveWidget*(menu::LiveWidget&)> named = [&](menu::LiveWidget& w) -> menu::LiveWidget* {
+            if (w.name == "progress") return &w;
+            for (const auto& c : w.children)
+                if (menu::LiveWidget* f = named(*c)) return f;
+            return nullptr;
+        };
+        int shown = 0;
+        float half = -1, full = -1;
+        for (int i = 0; i < 240; ++i) {
+            t.rt->update();
+            const auto page = t.rt->current_page();
+            if (!page || page->name != "ProgressDialog") {
+                if (shown) break;
+                continue;
+            }
+            ++shown;
+            if (menu::LiveWidget* bar = named(*page)) (shown == 30 ? half : full) = bar->get("w").as_float();
+        }
+        std::printf("  now working: %d frames, the bar %.0f then %.0f wide\n", shown, double(half), double(full));
+        CHECK(shown >= 50 && shown <= 70 && half > 0 && half < full && full > 270);
+        t.rt->settle();
+        t.press({menu::Key::Accept});
         CHECK(t.rt->game().money == money - 1500);
         script::Vm& vm = t.rt->vm();
         const Value riding = vm.attribute(vm.attribute(vm.lookup("game"), "garage"), "riding_car");
@@ -903,8 +928,34 @@ TEST(disc_menu_gt_mode_places) {
     CHECK(h.clean());
 }
 
+// The real circuits' course page: Up and Down choose a course's direction; a course of one direction (an empty box of
+// directions) stays on it, so every course opens its entry buttons and Cancel goes back to the list.
+TEST(disc_menu_course_directions) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow f(*disc);
+    CHECK(f.gt_mode_with_a_car());
+    if (f.page() != "TopRoot") return;
+    f.map_focus("RealCircuit");
+    f.press({menu::Key::Accept});
+    CHECK(f.page() == "CourseEntryRoot");
+    std::string course = f.focus(), last;
+    int courses = 0;
+    while (course != last && courses < 40) {
+        f.press({menu::Key::Down, menu::Key::Up, menu::Key::Up, menu::Key::Accept});
+        CHECK(f.focus() == "FreeRun");
+        f.press({menu::Key::Cancel});
+        CHECK(f.focus() == course);
+        ++courses, last = course;
+        f.press({menu::Key::Right});
+        course = f.focus();
+    }
+    std::printf("  %d courses\n", courses);
+    CHECK(courses > 1 && f.clean());
+}
+
 // The map's places turn their models as the scripts ask (onEnter: a spin of 2 degrees a picture
-// about y; onLeave: the speed 0, and most places ease back home, nine stop where they are): only
+// about y; onLeave: the speed 0, and most places ease back home, eleven stop where they are): only
 // the focused place spins, however it was reached, and a place left stops.
 TEST(disc_menu_gt_mode_map_icons_spin) {
     Disc* disc = gt4_disc();
@@ -1290,4 +1341,39 @@ TEST(menu_focus_moves_as_the_search_orders) {
     top->set_property("navigate_wraparound", Value::integer(0));
     rt.set_focus(*top, top->child("C"));
     CHECK(go(menu::Key::Right) == "C");
+}
+
+// GT Auto's wing shop: the car face shows the wing focused (its `wing`: a WING label, "default" the car's own spoiler)
+// and, once bought, every car face of that car shows it (its garage car's record +0x100).
+TEST(disc_menu_wing_shop_car_face_wing) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow a(*disc);
+    CHECK(a.gt_mode_with_a_car());
+    auto face = [&a]() -> const menu::LiveWidget* {
+        std::function<const menu::LiveWidget*(const menu::LiveWidget&)> find = [&](const menu::LiveWidget& w) -> const menu::LiveWidget* {
+            if (w.is("CarFace") && !w.data.text("car_code").empty()) return &w;
+            for (const auto& c : w.children)
+                if (const menu::LiveWidget* f = find(*c)) return f;
+            return nullptr;
+        };
+        return a.rt->current_page() ? find(*a.rt->current_page()) : nullptr;
+    };
+    auto shown = [&face]() { const menu::LiveWidget* f = face(); return f ? menu::car_face_settings(f->data).wing.value_or("(fitted)") : std::string(); };
+    a.map_focus("GTAuto");
+    a.press({menu::Key::Accept});
+    CHECK(a.page() == "GTAutoRoot" && face() && menu::car_face_wing(*face()) == -1);
+    CHECK(a.focus_on("Wing"));
+    a.press({menu::Key::Accept});
+    CHECK(a.page() == "WingShopRoot" && a.focus() == "Item" && shown() == "default");
+    a.press({menu::Key::Right});
+    CHECK(a.focus() == "Item0" && shown() == "p001");
+    a.press({menu::Key::Right});
+    CHECK(a.focus() == "Item1" && shown() == "p002");
+    a.press({menu::Key::Accept, menu::Key::Accept, menu::Key::Accept});
+    const menu::CarRecord& r = *a.rt->game().garage[0].record;
+    const u64 fitted = r.u64at(size_t(r.active() - r.bytes.data()) + 0x100);
+    CHECK(fitted == (u64(30) << 32 | 2)); // WING row 2, p002
+    CHECK(a.page() == "GTAutoRoot" && face() && shown() == "(fitted)" && menu::car_face_wing(*face()) == s64(fitted));
+    CHECK(a.clean());
 }

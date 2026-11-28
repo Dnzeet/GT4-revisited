@@ -1791,12 +1791,11 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
     if ((type == "ImageFace" || type == "FrameImageFace" || type == "MovieFace" || type == "ProgressFace") && n.rfind("texcoord_", 0) == 0) {
         const int edge = n == "texcoord_top" ? 0 : n == "texcoord_bottom" ? 1 : n == "texcoord_left" ? 2 : n == "texcoord_right" ? 3 : -1;
         if (edge >= 0) {
-            const int (&corners)[4][2] = kTexcoordCorners;
             const size_t axis = edge < 2 ? 1 : 0; // v for top and bottom, u for left and right
             auto a = std::make_shared<Accessor>();
             a->read = [w, edge, axis] {
                 const Property* p = w->data.find("texcoord");
-                const size_t c = size_t(corners[edge][0]);
+                const size_t c = size_t(kTexcoordCorners[edge][0]);
                 if (p && p->items.size() >= 4 && p->items[c].values.size() > axis) return Value::number(std::strtof(p->items[c].values[axis].c_str(), nullptr));
                 return Value::number(edge == 1 || edge == 3 ? 1.0f : 0.0f);
             };

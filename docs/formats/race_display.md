@@ -716,8 +716,10 @@ the followed car, no pace panel, no tire diagram, the name on the strip for abou
 the name over the help line, the help line faded under it (❓ the two lines' blend judged).
 
 **The gap's car picture** (RaceCarIconDisplay 0x2D14, set by 0x3A1098 for a time gap, 0x3A0E40 for a lap gap): the other car's
-icon (RaceDisplay::vf51 0x3A1030: in the race kinds 1, 2, 17, 18 the car in place 1 when the gap is behind, in place 2 when it
-is a lead; shown when that car's state is 3), its 64 x 32 picture's left 89 units (a lap gap 82) left of the event line and its
+picture from the front at an angle (RaceDisplay +0x8 + 8 x the car, from RaceDisplay::vf51 0x3A1030: in the race kinds 1, 2, 17,
+18 the car in place 1 when the gap is behind, in place 2 when it is a lead; shown when that car's state is 3; RaceCarIconDisplay::vf5
+0x3A6678 draws the picture's texels 0 .. 96 x 0 .. 64 into a box of 64 x 32 units: the maker's kind 0, 128 x 64; ours draws kind
+0's car at half its scale, ❓ judged against the original's picture, the car whole and clear of the gap's words), the box's left 89 units (a lap gap 82) left of the event line and its
 middle 22 below it, 2.85 s with fades of 0.15 s. ✔ The original's section time following the Peugeot (the same reference). Here
 (`screen_race.cpp`, after the display): beside a section time's or a lap line's gap, the car first through that split or line
 on that lap, with the gap's own fades and, like the line's words, not under the display's fade at the finish (✔ the original's

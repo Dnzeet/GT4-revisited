@@ -621,6 +621,14 @@ TEST(race_replay_file) {
     CHECK(g.steps[119][1].position.x == 59.5f && g.steps[119][1].gear == 2 && g.steps[119][0].lap == 1 && g.steps[61][0].brake_lamps);
     CHECK(g.steps[50][0].wheels[2].spin == f.steps[50][0].wheels[2].spin && g.steps[50][1].wheels[3].surface == 7);
     CHECK(g.steps[0][0].ground_drop == 0.1f && g.steps[119][1].ground_drop == 0.11f && g.other.empty()); // (the figures' section)
+    CHECK(g.steps[50][0].wheels[1].smoke < 0); // (no wheel's smoke and dust: no section, none read)
+    // The wheels' smoke and dust (the DUST section), a byte a wheel.
+    for (int s = 0; s < 120; ++s)
+        for (race::CarState& c : f.steps[size_t(s)])
+            for (int w = 0; w < 4; ++w) c.wheels[w].smoke = w == 3 ? -1.0f : float(s % 5) * 0.25f;
+    const race::ReplayFile d = race::ReplayFile::decode(f.encode());
+    CHECK(std::fabs(d.steps[7][1].wheels[0].smoke - 0.5f) < 0.005f && d.steps[9][0].wheels[2].smoke == 1.0f);
+    CHECK(d.steps[10][0].wheels[1].smoke == 0.0f && d.steps[10][0].wheels[3].smoke < 0 && d.other.empty());
     // A cut file.
     bool threw = false;
     try {

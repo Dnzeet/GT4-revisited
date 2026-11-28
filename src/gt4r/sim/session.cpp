@@ -1132,6 +1132,7 @@ void Session::publish(size_t i) {
         o.brake_heat = wheel.brake_heat.host();
         o.surface = x.kinds[w];
         o.material = x.materials[w];
+        o.smoke = std::clamp(wheel.smoke_emit.host(), 0.0f, 1.0f);
     }
     float v = 0;
     bool along = false;

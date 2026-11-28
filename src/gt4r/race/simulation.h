@@ -53,6 +53,7 @@ struct WheelState {
     bool on_ground = true;
     u8 surface = 0;       // the flags byte of the road triangle under it (Runway::Triangle::kind)
     u8 material = 0;      // the road's material under it (the triangle's byte +6, bits 0-4)
+    float smoke = -1;     // the simulation's smoke and dust (the wheel's +0xBC, 0 .. 1); below 0 where it gives none
 };
 
 struct CarState {

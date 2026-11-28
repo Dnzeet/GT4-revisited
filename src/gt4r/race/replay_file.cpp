@@ -2,6 +2,8 @@
 
 #include "base/gzip.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace gt4r::race {
@@ -102,7 +104,7 @@ CarState get_state(Reader& r) {
 
 namespace {
 constexpr u32 tag_of(const char (&t)[5]) { return u32(u8(t[0])) | u32(u8(t[1])) << 8 | u32(u8(t[2])) << 16 | u32(u8(t[3])) << 24; }
-constexpr u32 kInfo = tag_of("INFO"), kPicture = tag_of("PICT"), kFigures = tag_of("FIGS");
+constexpr u32 kInfo = tag_of("INFO"), kPicture = tag_of("PICT"), kFigures = tag_of("FIGS"), kDust = tag_of("DUST");
 } // namespace
 
 Bytes ReplayFile::encode() const {
@@ -134,6 +136,17 @@ Bytes ReplayFile::encode() const {
         Writer figs;
         for (size_t i = 0; i < cars.size(); ++i) figs.f(i < steps[0].size() ? steps[0][i].ground_drop : 0.0f);
         section(kFigures, figs.b);
+    }
+    // The wheels' smoke and dust (WheelState::smoke), step by step and car by car: a byte a wheel, 0 .. 254 for 0 .. 1, 255 none.
+    if (!steps.empty() && std::any_of(steps[0].begin(), steps[0].end(), [](const CarState& c) { return c.wheels[0].smoke >= 0; })) {
+        Writer dust;
+        for (const std::vector<CarState>& s : steps)
+            for (size_t i = 0; i < cars.size(); ++i)
+                for (int w = 0; w < 4; ++w) {
+                    const float v = i < s.size() ? s[i].wheels[w].smoke : -1.0f;
+                    dust.u8v(v < 0 ? 255 : u8(std::lround(std::min(v, 1.0f) * 254)));
+                }
+        section(kDust, dust.b);
     }
     for (const auto& [tag, b] : other) section(tag, b);
     Writer out;
@@ -184,6 +197,13 @@ ReplayFile ReplayFile::decode(ByteSpan file) {
                 for (std::vector<CarState>& st : f.steps)
                     if (i < st.size()) st[i].ground_drop = lift;
             }
+        } else if (tag == kDust && u64(bytes) == u64(f.steps.size()) * n * 4) {
+            for (std::vector<CarState>& st : f.steps)
+                for (u32 i = 0; i < n; ++i)
+                    for (int w = 0; w < 4; ++w) {
+                        const u8 v = in.u8v();
+                        if (i < st.size()) st[i].wheels[w].smoke = v == 255 ? -1.0f : float(v) / 254;
+                    }
         } else f.other.emplace_back(tag, b);
     }
     return f;

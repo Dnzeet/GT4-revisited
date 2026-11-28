@@ -598,6 +598,18 @@ call the harness makes (§9).
   wheel, +0x04 its surface, +0x08 the point, +0x14 heading + steer, +0x18 .. +0x28 the ground (+0x28 less its normal y x
   0.05), +0x2C wheel +0xBC, +0x30 the slip ratio, +0x34 the hub's and +0x38 the rim's speed. Nothing of the car is written.
   ❓ A triangle with bit 5: none met on the courses tried.
+- **The course's smoke pool** (0x3E75E8 a puff, 0x3E7A58 the step from RacePS2Base::vf74, 0x3E8BA8 a puff's color) runs
+  the shared engine's tire smoke rules (`TyreSmoke`): the kind by the surface from the table 0x6A3A00 (0, 0, 1, 2, 3, 4,
+  5, then 0 to 11 and 5 from 12 on), none when the kind's opacity (Env0 +0x4D0 + 0x44 k + 0x0C) is under 0.01 or the
+  emit's +0x2C at most 0.001; one puff an emit; its strength +0x2C x the table 0x6A3A60 at a random one of eight; its
+  fade multiplier 1 + random x (the kind's u32 +0x40 + 0.2), at most 255 (8.8 fixed point); each step the strength less
+  the kind's fade (+0x20) x dt x that multiplier; a new puff in the weakest's slot (strength x size) when none is free; the
+  alpha strength x weight x opacity in the GS's 0 .. 128. The kinds' +0x40 is 60 on Tsukuba's grass, gravel and sand (0
+  on the road's), as on Gran Turismo 3's courses, so most dust puffs fade within a few hundredths of a second: ✔ the
+  original's chase view off Tsukuba's first corner (reference `10-sound/tsukuba_start_chase_view_throttle_held.mp4`, the
+  Ka at 31 mph on the dirt) shows a faint brown haze behind the car in a few frames only. Our wheels hand the pool the
+  program's +0xBC (`WheelState::smoke`). ❓ The per-kind counter 0x3E75E8 keeps at the pool's +0x08 + 4 k (back to 0
+  past +0x40) has no reader found; the distance fade of a course with Env0 +0x10 bit 0x40000 is not read.
 - **The spring rate (0x35D248)** is the axle's, but for a car of category 1 (none on the US disc) sitting down (car +0x788
   not 0): the wheels give up their springs in turn, seven steps apart, in an order by the car's index.
 - **Between phases 12 and 13**, 0x3F12B0 and 0x3F1368 run only while the race object's virtual 83 answers yes (0x3C0E78:

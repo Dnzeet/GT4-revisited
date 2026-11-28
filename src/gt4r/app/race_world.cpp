@@ -1081,9 +1081,10 @@ race::posture::Quat turn_of(const race::CarState& c) {
 
 } // namespace
 
-// Smoke and dust from the wheels for a step: a puff where a tire slides on the road, dust and
-// spray from any wheel that turns on a loose or wet surface. The kind of puff is the course's,
-// by the surface under the wheel.
+// Smoke and dust from the wheels for a step: each wheel's puff as strong as the simulation's smoke and dust measure
+// (WheelState::smoke: the program's wheel +0xBC, from its sliding and, on loose ground, its speed). A car without
+// that measure puffs where a tire slides and on a loose or wet surface by its speed. The kind of puff is the
+// course's, by the surface under the wheel.
 void RaceWorld::present(std::span<const race::CarState> cars, std::span<const audio::SoundListener> cameras, bool live) {
     impl_->more_cameras.assign(cameras.begin() + (cameras.empty() ? 0 : 1), cameras.end());
     present(cars, cameras.empty() ? nullptr : &cameras[0], 0, live);
@@ -1186,8 +1187,11 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
                 if ((t.kind & 2) && surface == 0) surface = 12; // the wet road
             }
             const float speed = std::fabs(ws.spin_rate) * radius;
-            float amount = std::max(0.0f, ws.slip - 0.6f) * 1.25f;
-            if (surface != 0) amount = std::max(amount, std::min(0.25f, speed / 120.0f) * (w >= 2 ? 1.0f : 0.5f));
+            float amount = ws.smoke;
+            if (amount < 0) {
+                amount = std::max(0.0f, ws.slip - 0.6f) * 1.25f;
+                if (surface != 0) amount = std::max(amount, std::min(0.25f, speed / 120.0f) * (w >= 2 ? 1.0f : 0.5f));
+            }
             m.smoke.emit(contact, surface, amount, 1.0f, (w & 1) != 0);
         }
     }

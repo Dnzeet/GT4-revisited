@@ -391,6 +391,9 @@ public:
         float x = 0, y = 0;
         float opacity = 1;
         bool large = false; // the maker's other picture (kind 0: 128 x 64, from the front at an angle)
+        // Kind 0's picture as the gap's display shows it (RaceCarIconDisplay::vf5 0x3A6678): its left 96 x 64 texels in a
+        // box of 64 x 32 units whose middle is (x, y).
+        bool gap = false;
     };
     // A car's paint chip's words (race::paint_chip).
     std::array<u32, 4> paint_chip(size_t car) const;

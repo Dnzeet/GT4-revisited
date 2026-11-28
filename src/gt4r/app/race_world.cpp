@@ -1654,9 +1654,12 @@ void RaceWorld::draw_icons(Ui& ui, const SDL_FRect& canvas, std::span<const Icon
         const auto [length, height] = car_size(ic.car);
         const float units = length / height < kIconWidth / kIconHeight ? kIconHeight / height : kIconWidth / length; // (page units a metre)
         float k = units * kFill * kMetre;
-        const render::Mat4 at = render::translate({ic.x * kMetre, -ic.y * kMetre, -20});
+        float kx = 1, ky = 1; // (the gap's box: the picture's texels to its units)
+        float x = ic.x;
+        if (ic.gap) kx = ky = 0.5f; // (❓ judged against the original's picture: the car whole, undistorted, clear of the gap's words)
+        const render::Mat4 at = render::translate({x * kMetre, -ic.y * kMetre, -20});
         render::Mat4 turn = render::rotate_y(kPi / 2);
-        if (ic.large) {
+        if (ic.large || ic.gap) {
             // Kind 0 (0x394100): 30 units a metre (the lens's 18 degrees taken as none), turned as far as the car fills the picture's
             // width, 158 degrees at most, and 2 degrees down.
             k = 30 * kMetre;
@@ -1671,7 +1674,7 @@ void RaceWorld::draw_icons(Ui& ui, const SDL_FRect& canvas, std::span<const Icon
             turn = render::rotate_x(2 * kPi / 180) * render::rotate_y(yaw * kPi / 180);
         }
         const render::Mat4 model = at * turn * render::translate({0, -height / 2, 0});
-        const render::Mat4 scaled = at * render::scale({k, k, k}) * render::translate({-ic.x * kMetre, ic.y * kMetre, 20});
+        const render::Mat4 scaled = at * render::scale({k * kx, k * ky, k}) * render::translate({-x * kMetre, ic.y * kMetre, 20});
         const size_t first = items.size();
         auto apply = [&](const RVec& p, float w) {
             return RVec{model.at(0, 0) * p.x + model.at(0, 1) * p.y + model.at(0, 2) * p.z + model.at(0, 3) * w,

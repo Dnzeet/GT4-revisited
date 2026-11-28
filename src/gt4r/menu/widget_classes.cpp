@@ -7,6 +7,7 @@
 #include "formats/gs_memory.h"
 #include "formats/tex1.h"
 #include "gt4r/menu/faces_car.h"
+#include "gt4r/menu/faces_model.h"
 #include "gt4r/menu/logger.h"
 #include "gt4r/menu/photo_natives.h"
 #include "gt4r/menu/runtime_internal.h"
@@ -1151,6 +1152,7 @@ void step_widgets(Runtime& rt, LiveWidget& w) {
     if (w.is("SliderBar") || w.is("ScaleBar")) arrange_slider(w);
     if (w.is("OptionMenu")) step_option_menu(w);
     if (w.is("LoggerFace")) step_logger_face(rt, w);
+    if (w.is("ModelFace")) step_model_face(w);
     if (w.is("ListBox")) {
         arrange_list(rt, w, false);
         return; // its rows are placed; nothing below them moves by itself
@@ -1988,8 +1990,13 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
             });
         if (n == "getModelSetPath")
             return fn([w](Vm&, const Value&, Args) { return Value::string(w->data.text("model_set_path")); });
-        for (const char* m : {"getEnvImagePath", "setEnvImagePath", "getModelMotionPath", "setModelMotionPath",
-                              "reset", "stopRotate"})
+        // stopRotate(): the spin stops when it next comes round to the home rotation (0x2BBFA8).
+        if (n == "stopRotate")
+            return fn([w](Vm&, const Value&, Args) {
+                w->model_turn.stop_at_home = true;
+                return Value{};
+            });
+        for (const char* m : {"getEnvImagePath", "setEnvImagePath", "getModelMotionPath", "setModelMotionPath", "reset"})
             if (n == m) return nothing();
     }
     if (type == "TextBoxFace" && n == "clear") return nothing();

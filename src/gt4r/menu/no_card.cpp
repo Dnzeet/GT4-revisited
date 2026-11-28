@@ -251,6 +251,10 @@ void autosave(Runtime& rt) {
     // Not while a championship runs (the original saves on the map only, which a running championship reaches only by leaving
     // it: then it is kept, 0x119BD8): such a save would hold the series' page with no series and no menu stack.
     if (!prologue && !s.series.label.empty() && !s.suspended) return;
+    // Nor while a race's own menus run (an event's, a free run's: the quick- projects): the menus' place is then the race's,
+    // the stack and page Gran Turismo mode keeps to come back to, and a game loaded from it opens a page with nothing on it.
+    // The map after the race saves it.
+    if (s.during_quick_menu || (rt.project() && rt.project()->name().rfind("quick", 0) == 0)) return;
     const u32 now = print_of(*n);
     if (!n->saved_print) { // the game as it was loaded (or a disc just started)
         n->saved_print = now;

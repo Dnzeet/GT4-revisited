@@ -293,6 +293,7 @@ void LiveWidget::arrange() {
 }
 
 Value LiveWidget::get(const std::string& n) const {
+    if (n == "rotate_v" && is("ModelFace")) return get("model_rotate_v"); // one speed by two names (0x2BBCC0)
     if (const int i = rect_index(n); i >= 0) {
         std::optional<Rect> r = data.rect("geometry");
         if (!r && i >= 2) // it fills its parent
@@ -350,6 +351,7 @@ void LiveWidget::set(const std::string& n, const Value& v) {
 }
 
 void LiveWidget::set_property(const std::string& n, const Value& v) {
+    if (n == "rotate_v" && is("ModelFace")) return set_property("model_rotate_v", v);
     if (const int i = rect_index(n); i >= 0) {
         if (!data.has("geometry")) {
             // Until now it filled its parent: it keeps that size.

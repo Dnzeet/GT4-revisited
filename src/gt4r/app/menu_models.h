@@ -1,7 +1,7 @@
 #pragma once
 
 // The model faces of the running menus (MModelFace): each one's model set drawn with its camera
-// and lights where its rectangle is, turning as the scripts ask. docs/formats/menu.md, "Models".
+// and lights where its rectangle is, turned as the runtime steps it (menu/faces_model.h). docs/formats/menu.md, "Models".
 
 #include "gt4r/menu/faces_model.h"
 #include "gt4r/menu/project.h"
@@ -23,8 +23,7 @@ public:
     explicit MenuModels(App& app);
     ~MenuModels();
 
-    // `frame`: the menus' picture count (Runtime::frame()): the motions step once a picture.
-    void begin_frame(u64 frame);
+    void begin_frame();
     void end_frame();
     void draw(const menu::LiveWidget& face, menu::Project* project, const std::string& page, const menu::Rect& at, const SDL_FRect& dst, float opacity);
     size_t shown() const { return faces_.size(); }
@@ -32,11 +31,7 @@ public:
 private:
     struct Face {
         std::weak_ptr<script::Heap> widget;
-        std::string path;
-        menu::ModelSpin spin;
-        float seen_v[2][3] = {}; // rotate_v and model_rotate_v as last read: the newer one counts
         bool seen = false;
-        u64 stepped = 0; // the picture its motion was last stepped to
     };
     const gt3r::render::GpuModel* model(menu::Project* project, const std::string& page, const menu::ModelFaceSettings& s);
     SDL_GPUTexture* env_texture(menu::Project* project, const std::string& page, const std::string& path);
@@ -49,7 +44,6 @@ private:
     std::map<const menu::LiveWidget*, std::unique_ptr<gt3r::render::View3D>> views_;
     std::map<std::string, std::unique_ptr<gt3r::render::GpuModel>> models_; // by page and path (null: did not load)
     std::map<const menu::LiveWidget*, Face> faces_;
-    u64 frame_ = 0;
     std::map<u64, SDL_GPUTexture*> env_; // by image_key
     std::vector<gt3r::render::DrawItem> items_;
 };

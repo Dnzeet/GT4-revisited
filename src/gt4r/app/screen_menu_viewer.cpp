@@ -608,7 +608,7 @@ private:
         if (live_drawer_) {
             if (movies_) movies_->begin_frame();
             if (cars_) cars_->begin_frame(runtime_->frame());
-            if (models_) models_->begin_frame(runtime_->frame());
+            if (models_) models_->begin_frame();
             if (slides_) {
                 auto option = [this](const char* name, int otherwise) {
                     const auto& o = runtime_->game().options;
@@ -1010,7 +1010,7 @@ public:
         grown.a = grown.d = tp.page_scale, grown.e = 320 * (1 - tp.page_scale), grown.f = 240 * (1 - tp.page_scale);
         drawer_.menu_frame = rt.frame();
         drawer_.beside = scale > 0 ? x / scale : 0;
-        cars_.begin_frame(rt.frame()), models_.begin_frame(rt.frame());
+        cars_.begin_frame(rt.frame()), models_.begin_frame();
         boxes_.clear(), drawer_.boxes = &boxes_, x_ = x, scale_ = scale; // (what the pointer is over)
         for (const auto& page : rt.open_pages())
             if (menu::Project* project = rt.project_of(*page)) drawer_.draw(*project, *page, x, 0, scale, 0, grown, tp.page_opacity);

@@ -9,7 +9,6 @@
 #include "render/gpu_context.h"
 
 #include <cmath>
-#include <cstring>
 
 namespace gt4r {
 
@@ -29,8 +28,7 @@ MenuModels::~MenuModels() {
             if (t) app_.gpu()->release_texture(t);
 }
 
-void MenuModels::begin_frame(u64 frame) {
-    frame_ = frame;
+void MenuModels::begin_frame() {
     for (auto& [w, f] : faces_) f.seen = false;
 }
 
@@ -86,31 +84,10 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
     if (!m) return;
 
     Face& f = faces_[&face];
-    menu::LiveWidget& live = const_cast<menu::LiveWidget&>(face);
-    if (f.widget.expired() || f.path != s.model_set_path) {
-        // Fresh from the layout: the home rotation is the layout's.
-        f.spin = {};
-        f.spin.reset(s.rotate);
-        std::memcpy(f.spin.rotate_v, s.rotate_v, sizeof s.rotate_v);
-        float v[3] = {};
-        menu::face_floats(face.data, "rotate_v", v, 3);
-        std::memcpy(f.seen_v[0], v, sizeof v);
-        std::memcpy(f.seen_v[1], s.rotate_v, sizeof v);
-    } else {
-        // The scripts set the speeds by either name: the one that changed counts.
-        float v[3] = {};
-        if (menu::face_floats(face.data, "rotate_v", v, 3) == 3 && std::memcmp(v, f.seen_v[0], sizeof v) != 0)
-            std::memcpy(f.seen_v[0], v, sizeof v), std::memcpy(f.spin.rotate_v, v, sizeof v);
-        if (std::memcmp(s.rotate_v, f.seen_v[1], sizeof v) != 0) std::memcpy(f.seen_v[1], s.rotate_v, sizeof v), std::memcpy(f.spin.rotate_v, s.rotate_v, sizeof v);
-    }
-    f.spin.target_mode = face.data.number("target_mode") != 0;
-    f.widget = live.weak_from_this();
-    f.path = s.model_set_path;
+    f.widget = const_cast<menu::LiveWidget&>(face).weak_from_this();
     f.seen = true;
-    // One step a picture of the menus, however often the screen is drawn.
-    if (f.stepped == 0 || f.stepped > frame_) f.stepped = frame_ ? frame_ - 1 : 0;
-    for (int n = 0; f.stepped < frame_ && n < 10; ++n, ++f.stepped) f.spin.step();
-    f.stepped = frame_;
+    // The rotation the runtime turned it to (before its first step, the layout's).
+    const float* turn = face.model_turn.path == s.model_set_path ? face.model_turn.rotate : s.rotate;
 
     // The program draws over the whole page; here a part of it three times the face's size
     // around it (a face's model stays near its rectangle), so many small faces stay cheap.
@@ -123,8 +100,8 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
     const render::Mat4 view = menu_face3d::view_of(v);
     const render::Vec3 eye{v.camera_trans[0], v.camera_trans[1], v.camera_trans[2]};
     // Model = T(translate) Rz Rx Ry (0x21AB38).
-    const render::Mat4 placed = render::translate({s.translate[0], s.translate[1], s.translate[2]}) * render::rotate_z(f.spin.rotate[2] * kDeg) *
-                                render::rotate_x(f.spin.rotate[0] * kDeg) * render::rotate_y(f.spin.rotate[1] * kDeg);
+    const render::Mat4 placed = render::translate({s.translate[0], s.translate[1], s.translate[2]}) * render::rotate_z(turn[2] * kDeg) *
+                                render::rotate_x(turn[0] * kDeg) * render::rotate_y(turn[1] * kDeg);
     render::DrawOptions o;
     for (float& k : o.clear) k = 0;
     o.composite_alpha = std::clamp(opacity, 0.0f, 1.0f);

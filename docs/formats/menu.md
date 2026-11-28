@@ -1383,13 +1383,20 @@ whole; the four models added at the backdrops' weights. The program makes it eac
 Class `mModelFace` (vtable 0x66ED98, 0x30C bytes): the camera and lights above (the layouts also
 use `far`), `model_set_path` (an entry of the page's picture packs, or with
 `model_set_from_disk` a file of the disc), `env_image_path`, `model_translate`, `model_rotate`
-(the home rotation), `model_rotate_v` (degrees a picture). Every model of the set is drawn at
-its most detailed level with Model = T(translate) Rz Rx Ry. Update (0x2BD2E8): `target_mode` 0
-spins by `rotate_v` (kept in 0..360); 1 eases back to the home rotation by 5 % of the shorter
-way a picture; `stopRotate()` stops at home. The Gran Turismo mode map's 37 faces are its places'
-icons (`image/gtmode/map/panel_*.mdl` of the page's pack); entering a place sets
-`rotate_v = [0, 2, 0]`, leaving it `target_mode = 1` (nine places stop where they are). Here each
-face is drawn over a part of the page three times its rectangle around it.
+(the home rotation), `model_rotate_v` (degrees a picture; `rotate_v` is the same speed by
+another name: both attributes read and write +0x2FC through 0x2BBCC0). Every model of the set is
+drawn at its most detailed level with Model = T(translate) Rz Rx Ry. Update (0x2BD2E8, each
+picture once the model set is loaded): `target_mode` (bit 1 of +0x308) 1 eases back to the home
+rotation by 5 % of the shorter way a picture; 0 spins by the speed (kept in 0..360), and after
+`stopRotate()` (bit 0 of +0x308, 0x2BBFA8) the turning axes stop once each is within a degree of
+home: the rotation set to home, the speed to 0, the bit cleared. The Gran Turismo mode map's 37
+faces are its places' icons (`image/gtmode/map/panel_*.mdl` of the page's pack); a place's
+`onEnter` sets `target_mode = 0` and `rotate_v = [0, 2, 0]`, its `onLeave` `model_rotate_v =
+[0, 0, 0]` and, except at the eleven places that pass a third argument (the three race halls,
+the three event halls, Rally, Mission, Endurance, License, Home), `target_mode = 1`: those stop where
+they are, the others ease home. Only the focused place spins. Here the runtime turns each face
+a step a picture (`menu/faces_model.*`) and the app draws it over a part of the page three times
+its rectangle around it.
 
 ### The Car database
 

@@ -17,14 +17,10 @@ struct ModelFaceSettings {
 };
 ModelFaceSettings model_face_settings(const Widget& face);
 
-// The model's turning (the update at 0x2BD2E8): free spin by rotate_v degrees a picture, kept in
-// 0..360, or with target_mode an ease back to the home rotation, 5 % of the shorter way a picture.
-struct ModelSpin {
-    float rotate[3] = {0, 0, 0}, home[3] = {0, 0, 0}, rotate_v[3] = {0, 0, 0};
-    bool target_mode = false;
-    bool stop_at_home = false; // stopRotate()
-    void reset(const float home_rotate[3]);
-    void step();
-};
+// The model's turning, a step a picture (mModelFace's update, 0x2BD2E8): with `target_mode` an
+// ease back to the home rotation (`model_rotate`), 5 % of the shorter way a picture; else a spin
+// by the speed (`model_rotate_v`, which `rotate_v` names too), kept in 0..360, and after
+// stopRotate() a stop at home. The speed is the widget's property: the stop sets it to 0.
+void step_model_face(LiveWidget& face);
 
 } // namespace gt4r::menu

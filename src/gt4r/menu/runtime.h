@@ -63,6 +63,14 @@ struct LiveWidget : script::Module {
     bool list_redraw = false;                                                 // postRedraw: every row in range enters again
     float scroll = 0, scroll_target = 0; // of a scroll window or list: how far its content is moved
     float item_w = 16, item_h = 16;      // a select box's: the size of its rows (its first row's)
+    // A model face's turning (menu/faces_model.h): the rotation drawn, the model set it started
+    // from, and whether stopRotate() asks it to stop at home.
+    struct ModelTurn {
+        std::string path;
+        float rotate[3] = {0, 0, 0};
+        bool stop_at_home = false;
+    };
+    ModelTurn model_turn;
 
     // The widgets of a layout, each child a member of its parent by name.
     static std::shared_ptr<LiveWidget> build(const Widget& layout, const std::shared_ptr<script::Module>& parent, Runtime* runtime = nullptr);

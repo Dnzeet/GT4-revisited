@@ -11,6 +11,7 @@
 #include "gt4r/menu/runtime.h"
 #include "gt4r/menu/runtime_internal.h"
 
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -951,6 +952,60 @@ TEST(disc_menu_course_directions) {
     }
     std::printf("  %d courses\n", courses);
     CHECK(courses > 1 && f.clean());
+}
+
+// The map's places turn their models as the scripts ask (onEnter: a spin of 2 degrees a picture
+// about y; onLeave: the speed 0, and most places ease back home, eleven stop where they are): only
+// the focused place spins, however it was reached, and a place left stops.
+TEST(disc_menu_gt_mode_map_icons_spin) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow f(*disc);
+    CHECK(f.gt_mode_with_a_car());
+    if (f.page() != "TopRoot") return;
+    menu::LiveWidget* space = f.rt->current_page()->child("ScrollWindow")->child("clip")->child("space").get();
+    std::vector<std::pair<std::string, menu::LiveWidget*>> icons;
+    for (const auto& place : space->children)
+        if (const auto bg = place->child("bg"); bg && bg->is("ModelFace")) icons.emplace_back(place->name, bg.get());
+    CHECK(icons.size() == 37);
+    // The places whose model turns: by about 2 degrees a picture over ten pictures, two seconds after the focus moved (when a
+    // place left has eased home).
+    auto turning = [&] {
+        for (int i = 0; i < 120; ++i) f.rt->update();
+        std::vector<std::array<float, 3>> before;
+        for (const auto& [name, bg] : icons) before.push_back({bg->model_turn.rotate[0], bg->model_turn.rotate[1], bg->model_turn.rotate[2]});
+        for (int i = 0; i < 10; ++i) f.rt->update();
+        std::vector<std::string> out;
+        for (size_t i = 0; i < icons.size(); ++i) {
+            float d = std::fabs(icons[i].second->model_turn.rotate[1] - before[i][1]);
+            d = std::min(d, 360 - d);
+            if (d > 15) out.push_back(icons[i].first);
+        }
+        return out;
+    };
+    auto only = [](const std::vector<std::string>& v, const char* name) { return v.size() == 1 && v[0] == name; };
+    // Places far off the screen when the map opened, each reached in turn; the one that eases home (RealCircuit) and one
+    // that stops where it is (Home) left.
+    for (const char* place : {"RealCircuit", "CityCourse", "DirtAndSnow", "Home", "Mission", "RealCircuit"}) {
+        f.map_focus(place);
+        f.rt->settle();
+        const std::vector<std::string> now = turning();
+        CHECK(only(now, place));
+        if (!only(now, place)) {
+            std::printf("  at %s, turning:", place);
+            for (const std::string& n : now) std::printf(" %s", n.c_str());
+            std::printf("\n");
+        }
+    }
+    // Both names of the speed are one: what onLeave set (model_rotate_v) is what onEnter's rotate_v reads.
+    menu::LiveWidget* home = space->child("Home")->child("bg").get();
+    CHECK(home->get("rotate_v").items() && home->get("rotate_v").items()->at(1).as_float() == 0);
+    CHECK(space->child("RealCircuit")->child("bg")->get("model_rotate_v").items()->at(1).as_float() == 2);
+    // Left, a place that stops where it is stays still.
+    const float at = home->model_turn.rotate[1];
+    for (int i = 0; i < 30; ++i) f.rt->update();
+    CHECK(home->model_turn.rotate[1] == at);
+    CHECK(f.clean());
 }
 
 // What a finished race gives back (made-up results): an event's prize and place, the race's

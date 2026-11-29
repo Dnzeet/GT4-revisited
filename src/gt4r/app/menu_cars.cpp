@@ -66,7 +66,7 @@ MenuCars::MenuCars(App& app) : app_(app) {
     // The car list and the database tables a car's model needs, read while the menus load: on
     // the first car page they would hold up its first picture (about 16 ms).
     if (db::SpecDb* db = app_.db(); db && view_) {
-        const std::vector<db::CarEntry> cars = db->cars(); // (a list made on each call: kept while its labels are used)
+        const auto cars = db->cars();
         for (const db::CarEntry& e : cars) models_[e.label] = e.model;
         if (!cars.empty()) {
             const std::string& code = cars.front().label;

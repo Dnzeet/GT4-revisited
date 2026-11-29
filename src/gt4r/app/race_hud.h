@@ -9,6 +9,7 @@
 #include "gt4r/race/strobe.h"
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <set>
 #include <string>
@@ -71,6 +72,7 @@ struct HudState {
     int suggested_gear = -1;          // the gear the car's driver would take for the corner ahead (-1 none)
     float trip_m = 0;                 // metres the car ran this race (the trip meter)
     float fuel = 1, tire_wear = 1;    // 0..1 left
+    std::optional<float> nitrous;    // fraction left when the car has a kit
     // The tire diagram, drawn only in a race that wears its tires (RaceTireWearDisplay's flag):
     // each wheel's color by its wear level (front left, front right, rear left, rear right), and
     // B-spec's pit command waiting ("P" lit, the box saying "Pit Stop").

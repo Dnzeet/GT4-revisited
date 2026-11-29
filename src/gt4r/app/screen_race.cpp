@@ -916,7 +916,7 @@ public:
     const WorldSetup& world_setup() const { return world_->setup(); }
     // What the player chose for his car (the next run's).
     void set_player(const RaceWorld::PlayerChoice& c) { stale_ = world_->set_player(c) || stale_; }
-    // The player's car's parts and settings from the next run on (Arcade's Quick Tune).
+    // The player's car's parts and settings from the next run on.
     void set_player_equipment(const sim::Equipment& eq) {
         setup_.player_equipment = eq;
         world_->set_equipment(0, eq);
@@ -2067,6 +2067,7 @@ public:
         // wear level; B-spec's pit command waiting.
         // (Both only for a car a player drives, by the pad or in B-spec (0x3451D8: F +0x466 0, 1 or 4): not for another car followed.)
         const bool own = shown_car == 0;
+        h.nitrous = own && !h.replay ? world_->nitrous_share(shown_car) : std::nullopt;
         h.tires_on = !replaying_ && !demo && world_->wears_tires() && own;
         for (int w = 0; w < 4; ++w) h.tire_rgb[w] = h.tires_on ? race::tire_color(world_->tire_level(shown_car, w)) : 0;
         h.pit_command = watched_ && !replaying_ && world_->pit_requested(shown_car);
@@ -4814,6 +4815,19 @@ private:
         }
     }
 
+    // Back from the car's settings on the race's menus: the garage car's sheet in use, as the settings left it, is the
+    // player's car from the next run on (its gears, parts and settings). Only here: the runs' own changes to the car
+    // (Arcade's Quick Tune, Prologue's grip tires) stay for the sequence's next runs.
+    void settings_back() {
+        car_settings_ = false;
+        const int slot = menus_->game().race.garage_slot;
+        const std::optional<sim::Equipment> eq = menu::race_equipment(menus_->game(), slot);
+        if (!eq || !race_ || (setup_.player_equipment && eq->bytes == setup_.player_equipment->bytes)) return;
+        race_->set_player_equipment(*eq);
+        setup_.player_equipment = eq;
+        LOG_INFO("Drive: the player's car's settings changed on the race's menus (garage place %d)", slot);
+    }
+
     // A run of the race: driven (mode 0), watched (1, B-spec) or a demonstration (watched, no result).
     void start_run(bool watched, bool demo = false) {
         quick_ = false;
@@ -5071,6 +5085,7 @@ private:
             }
         }
         if (logger_) return logger_back(app, w);
+        if (option_ && car_settings_) settings_back();
         if (option_) return menus_->game().pending_replay.reset(), enter_quick(w.get("canReplay"), false);
         // The command the scripts chose (the sequences' tables: docs/formats/race_flow.md).
         const std::string command = w.take_command();
@@ -5131,7 +5146,7 @@ private:
             open_logger();
         } else if (command == "COMMAND_OPTION" || command == "COMMAND_SETTINGS") {
             // The options, or the car's settings (the project `setting`), then the menus again.
-            option_ = true;
+            option_ = true, car_settings_ = command == "COMMAND_SETTINGS";
             menus_->start_project(command == "COMMAND_OPTION" ? "option" : "setting");
         } else if (command == "COMMAND_FREE_QUALIFY" && sequence_ == "championship" && !setup_.qualify) {
             free_qualify(app);
@@ -6105,7 +6120,7 @@ private:
     std::string sequence_;              // the race sequence ("single_race")
     std::unique_ptr<MenuPainter> painter_;
     std::vector<u32> replay_picture_; // the run's, for a saved replay (replay_picture.h)
-    bool quick_ = false, option_ = false, spectator_ = false;
+    bool quick_ = false, option_ = false, car_settings_ = false, spectator_ = false;
     double clock_ = 0;
     gt3r::race::FramePacer pacer_;
     Uint64 step_ns_ = 0, last_frame_ns_ = 0, render_end_ns_ = 0, outside_ns_ = 0;

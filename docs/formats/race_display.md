@@ -329,12 +329,14 @@ throttle's toward the rev counter; ✔ reference `03-race/incar_frames`); with t
 flag +0x1B the fuel gauge `fuel_a0` 38 x 64 at (x - 22, y + 19) and over it `fuel_a1` lit from the bottom in
 ten steps n = round(fuel / tank x 10) (+0x2C / +0x30): its top at 60 - 5.2 n (4 higher from the sixth),
 red 0x800000C8 under three steps, else light blue; with +0x1C the nitrous gauge (`nos_a0`, `nos_a1`, +0x34 /
-+0x38, red 0x800000F0) the same at the rev counter's (x - 16, y + 19). ✔ Against the original's in-car
++0x38, red 0x800000F0) the same at the rev counter's place less 16, y + 19 (its member 0xC8's x, which with its anchors
+(1, 0) is its right edge, C + 168: the arc 16 inside the plate's right edge and 22 past it, the fuel arc's mirror). ✔ Against the original's in-car
 view (03-race incar frames): the fuel arc left of the speedometer, the throttle's blue arc right of the
 digits. The flag +0x1B is the followed car's tank (F +0x5D0) more than 0 (`RaceDisplay::vf2` 0x39E598 through 0x354E38;
 the chase panel's fuel meter reads the same flag), and the tank is 0 when the race counts no fuel (0x354AF8: the car's tank
 zeroed by the race's flag): no arc at the Ice Arena (✔ the original's `35-ice-arena`). Drawn here (`RaceHud::Impl::draw_bars`,
-with `fuel_on`; the nitrous gauge not drawn: no nitrous part yet). Sign
+with `fuel_on`; the nitrous gauge for the player's car when it has a kit, its share above 0, by what is left of its
+stock, `RaceWorld::nitrous_share`). Sign
 colors: `sign_asm` 0x80E3B896, the other two 0x800000C8. Draw order: plate, the two dials'
 shadows, trip meter, shift lamp, the two dials, boost gauge, gear, suggested gear, digital
 speed, tire wear, signs, unit, G meter, bars.
@@ -342,7 +344,7 @@ speed, tire wear, signs, unit, G meter, bars.
 The race display draws the signs, the shift lamp, the G meter and the trip meter at these places
 (`RaceHud::Impl::draw_small_parts`); ❓ judged: the signs stay unlit (a third of their color: the
 simulation does not say when an aid works), the lamp lights past 97 % of the red line, the trip meter counts whole
-miles or kilometres of the race. Not drawn: the boost gauge, the nitrous gauge.
+miles or kilometres of the race. Not drawn: the boost gauge.
 
 **The G meter** (`RaceSideGravityMeter`, vf5 0x3AB240): `RaceDisplay::vf2` gives the panel (vf27 0x3A84A4, the meter's
 +0x1C) the car's follower of its lateral acceleration (F +0x560, 0x35DE20: a spring after F +0x554) x -1/9.81 (0x39E1E0),
@@ -380,7 +382,7 @@ The single race's form (the panel's split flag and its reduced flag both clear):
 | Pedals (0x210) | `RaceABMonitor` | `pedals` | L + 26, B | 22, 66 | 4, 1 |
 | Tire wear (0xD0) | `RaceTireWearDisplay` | `tire_wear` | L + 58, B | 40, 68 | 4, 1 |
 | Fuel (0x80) | `RaceFuelMeter` | `fuel_b0`, `fuel_b1` | L + 107, B - 30 | 86, 11 | 4, 1 |
-| Second gauge (0xA8, nitrous 🔎) | `RaceFuelMeter` | | L + 107, B - 42 | 86, 11 | 4, 1 |
+| Second gauge (0xA8, nitrous 🔎) | `RaceFuelMeter` | `fuel_b0`, `fuel_b1` | L + 107, B - 42 | 86, 11 | 4, 1 |
 | Signs (0x2BC, 0x300, 0x344) | `RaceIndicator` | `sign_asm`, `sign_brake`, `sign_oil` | L + 119, L + 147, L + 175; B | 24, 24 | 6, 1 |
 | G meter (0x290) | `RaceSideGravityMeter` | | C, B | 214, 24 | 2, 1 |
 

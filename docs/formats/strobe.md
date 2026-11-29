@@ -379,8 +379,16 @@ player's row `cb_playerrank()`, else 2), the name (`cb_getname(row)`) and the ti
 (`cb_gettime(row)`); `cb_isvisible(row)` hides the rows past the field. Frame 20 stops with an
 invisible full-screen button whose press asks `cb_EnableExit()`, plays `ok` and plays on; frame
 30 calls `cb_raceexit()` (the run ends). Here the callbacks answer from the race's results
-(`RaceFlow::results`): rows in finishing order, times written `M'SS.mmm`. 🔎 Rows not yet fixed
-show the movie's placeholders ("car name", "00:00"); ❓ whether the program hides them.
+(`RaceFlow::results`): rows in finishing order, times written `M'SS.mmm`. Every row starts as a
+running car's (0x3E0530, from ResultArcade::vf2): no car, its time the race text's `Running`
+("Running..." on the US disc), its changed mark set; a car's finish writes its time over it, so the
+cars still racing show their names and "Running..." (✔ the original's results over a race not yet
+over). The program steps the movie by 1/60 s a tick (ResultArcade::vf4 → 0x475488: its clock += the
+step x the header's 12 frames a second, a movie frame each time it reaches 1), no frame between. GT4 Revisited steps it the same way and draws the page between frames
+(`StrobePlayer::smooth`): each track of a playing clip is drawn part way to its next frame's key
+(place, scale, turn and colour) by the time since the last frame, so on a 60 Hz display the rows
+slide and fade in about 60 pictures a second instead of 12. The frames, their scripts and their
+timing stay the program's.
 
 
 ## The license test's results (`menu/<language>/result_license.strb`)

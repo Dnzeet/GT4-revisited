@@ -222,7 +222,7 @@ public:
         } else fs.sectors = splits_;
         flow_.begin(fs, world_->cars());
         for (size_t i = 0; i < kPlayers; ++i) world_->set_crossings(i, flow_.car(i).counter), world_->set_back_crossings(i, flow_.car(i).back), world_->set_rank(i, flow_.place(i));
-        board_.begin(kPlayers, 0, lap_words_[0], lap_words_[1]);
+        board_.begin(kPlayers, 0, result_words_);
         arrivals_.reset(splits_.size() + 1);
         history_.clear(), prev_cars_.clear();
         replaying_ = false, replay_done_ = false, steps_ = 0;
@@ -445,14 +445,14 @@ public:
             h.event_opacity = std::min(1.0f, float(me.event_steps) / 9.0f) * window(me.event_steps, 3.0f, 0.15f);
         }
         if (me.gap_steps >= 0 && me.gap_steps < 200) {
-            if (me.gap_laps > 0) h.event_gap = "+" + std::to_string(me.gap_laps) + lap_words_[me.gap_laps > 1 ? 1 : 0];
+            if (me.gap_laps > 0) h.event_gap = "+" + std::to_string(me.gap_laps) + (me.gap_laps > 1 ? result_words_.laps : result_words_.lap);
             else h.event_gap = (me.gap_ms < 0 ? "-" : "+") + race::format_lap_time(std::abs(me.gap_ms));
             h.event_gap_lead = me.gap_laps == 0 && me.gap_ms < 0;
             h.event_gap_opacity = window(me.gap_steps, 3.0f, 0.15f);
         }
     }
 
-    void set_lap_words(std::string one, std::string several) { lap_words_[0] = std::move(one), lap_words_[1] = std::move(several); }
+    void set_result_words(race::ResultBoard::Words w) { result_words_ = w, board_.set_words(std::move(w)); }
     void set_choice(size_t i, const RaceWorld::PlayerChoice& c) { world_->set_player(c, i); }
     RaceWorld& world() { return *world_; }
     const race::RaceFlow& flow() const { return flow_; }
@@ -585,7 +585,7 @@ private:
     std::vector<race::CarState> prev_cars_, blended_;
     std::vector<std::vector<race::CarState>> history_;
     std::vector<float> splits_;
-    std::string lap_words_[2] = {"Lap", "Laps"};
+    race::ResultBoard::Words result_words_;
     race::StartType start_type_ = race::StartType::Ten;
     int start_seconds_ = 0, steps_ = 0;
     float blend_ = 1;
@@ -643,8 +643,7 @@ public:
         else try {
                 race_ = std::make_unique<SplitRace>(app, setup_);
                 hud_ = std::make_unique<RaceHud>(app, race_->world().course().section(course::kSlotMiniMap));
-                race_->set_lap_words(hud_->word("WordOfLap"), hud_->word("WordOfLaps"));
-                race_->board().begin(kPlayers, 0, hud_->word("WordOfLap"), hud_->word("WordOfLaps"));
+                race_->set_result_words({hud_->word("WordOfLap"), hud_->word("WordOfLaps"), hud_->word("Running")});
                 if (!setup_.options.empty()) hud_->set_mph(std::string(settings_.velocity.name).find("mph") != std::string::npos);
             } catch (const std::exception& e) {
                 error_ = e.what();
@@ -939,6 +938,7 @@ private:
             return V::number(0);
         };
         result_ = std::make_unique<race::StrobePlayer>(result_movie_, host); // (at its frame 0: the movie plays itself on)
+        result_->smooth(true); // (its 12 frames a second drawn between)
     }
 
     static std::string upper(std::string s) {

@@ -383,10 +383,14 @@ invisible full-screen button whose press asks `cb_EnableExit()`, plays `ok` and 
 show the movie's placeholders ("car name", "00:00"); ❓ whether the program hides them.
 
 
-## The license test's results (`menu/US/result_license.strb`)
+## The license test's results (`menu/<language>/result_license.strb`)
 
-`ResultLicense::vf12` (0x3E1BF8) names `result_license.strb` (the US disc has it in `menu/US/`, a
-larger one in `menu/`). 232 root frames: frame 0 asks `PrizeLevel()` (0 gold, 1 silver, 2 bronze, 3
+`ResultLicense::vf12` (0x3E1BF8) names `result_license.strb`, in the menus' language's folder: the US
+disc's in `menu/US/`, the Japanese disc's in `menu/JP/` (its only language folder there; its words in
+Japanese, "失格です" for FAIL, "リトライ" for RETRY), Europe's in `menu/GB/`, `menu/FR/` and the rest.
+Every Gran Turismo 4 disc also has a larger one in `menu/`, byte for byte Prologue's own page
+(Prologue's disc has only that one); the app reads it on Prologue's disc only
+(`race::license_results_paths`). 232 root frames: frame 0 asks `PrizeLevel()` (0 gold, 1 silver, 2 bronze, 3
 failed) and, unless it is 3, plays on at the label `PASSED` (frame 72); frames 1-71 are the FAIL
 page. Its first track is a picture the program supplies (kind 7, no name): **the race's live
 picture**, 300 x 225 at its scale, which starts at 2.13 (the whole frame) and shrinks to (214, 239)

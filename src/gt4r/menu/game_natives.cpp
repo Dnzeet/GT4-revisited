@@ -83,9 +83,16 @@ std::shared_ptr<script::Module> make_class(script::Module& into, const std::stri
 
 void static_fn(script::Module& cls, const std::string& name, Fn fn) { cls.define(name, Vm::native(cls.name + "::" + name, std::move(fn))); }
 
-std::string money_text(s64 v) {
+s64 price_magnification(const std::string& region) { return region == "jp" ? 100 : 1; }
+
+namespace {
+// The money text's factor on this runtime's program (Prologue's keeps no money and has no money text: 1).
+s64 money_factor(Runtime& r) { return r.is_prologue() ? 1 : price_magnification(r.region()); }
+} // namespace
+
+std::string money_text(s64 v, s64 magnification) {
     if (v <= 0) return "--";
-    const std::string digits = std::to_string(v);
+    const std::string digits = std::to_string(v * magnification);
     std::string out;
     for (size_t i = 0; i < digits.size(); ++i) {
         if (i && (digits.size() - i) % 3 == 0) out += ',';
@@ -882,8 +889,8 @@ g.method("menuRef", [s](Vm&, const Value&, Args a) {
         return number(1);
     });
     // Credits: kept as a number, given to the scripts as the money text ("10,000"; "--" for
-    // none, 0x42E6B8). No cap: the scripts keep their own.
-    g.property("money", [s] { return text(money_text(s->money)); }, [s](const Value& v) { s->money = v.kind == Kind::Int ? s64(v.i) : s64(v.as_float()); });
+    // none, 0x42E6B8; Japan's: 100 times, "1,000,000"). No cap: the scripts keep their own.
+    g.property("money", [s, r] { return text(money_text(s->money, money_factor(*r))); }, [s](const Value& v) { s->money = v.kind == Kind::Int ? s64(v.i) : s64(v.as_float()); });
     g.method("incMoney", [s](Vm&, const Value&, Args a) {
         s->money += a.empty() ? 0 : a[0].kind == Kind::Int ? s64(a[0].i) : s64(a[0].as_float());
         return Value{};
@@ -893,7 +900,7 @@ g.method("menuRef", [s](Vm&, const Value&, Args a) {
         return Value{};
     });
     g.method("isEnoughMoney", [s](Vm&, const Value&, Args a) { return number(s->money >= s64(arg_number(a, 0))); });
-    g.method("getTotalPrizeMoney", [s](Vm&, const Value&, Args) { return text(money_text(s->total_prize_money)); });
+    g.method("getTotalPrizeMoney", [s, r](Vm&, const Value&, Args) { return text(money_text(s->total_prize_money, money_factor(*r))); });
     g.method("incTotalPrizeMoney", [s](Vm&, const Value&, Args a) {
         s->total_prize_money += s64(arg_number(a, 0));
         return Value{};
@@ -1707,15 +1714,15 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
     {
         auto cls = make_class(menu, "MUtility");
         // The money: "--" for nothing, else with commas (0x42E6B8); a time in ms (0x42E478).
-        static_fn(*cls, "GetMoneyString", [](Vm&, const Value&, Args a) {
-            return text(money_text(a.empty() ? 0 : a[0].kind == Kind::Int ? s64(a[0].i) : s64(a[0].as_float())));
+        static_fn(*cls, "GetMoneyString", [r](Vm&, const Value&, Args a) {
+            return text(money_text(a.empty() ? 0 : a[0].kind == Kind::Int ? s64(a[0].i) : s64(a[0].as_float()), money_factor(*r)));
         });
         static_fn(*cls, "GetTimeString", [](Vm&, const Value&, Args a) { return text(time_text(u32(arg_int(a, 0, s32(kNoTime))))); });
         static_fn(*cls, "GetFormatString", [](Vm& vm, const Value&, Args a) {
             if (a.empty()) return text("");
             return vm.call(vm.attribute(a[0], "format"), a.subspan(1));
         });
-        static_fn(*cls, "GetPriceMagnification", [r](Vm&, const Value&, Args) { return number(r->region() == "jp" ? 100 : 1); });
+        static_fn(*cls, "GetPriceMagnification", [r](Vm&, const Value&, Args) { return number(s32(money_factor(*r))); });
     }
     {
         // MRandom (0x2CB888): GetValue(lo, hi) from the program's generator (its state starts at

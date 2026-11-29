@@ -99,8 +99,13 @@ script::Value fixed_for(const std::string& format, float value);
 // `format.format(args...)` as the scripts' strings do.
 script::Value format_with(script::Vm& vm, const script::Value& format, std::vector<script::Value> args);
 
-// The program's money text (0x42E6B8): "--" for nothing, else the number with commas.
-std::string money_text(s64 v);
+// The program's money text (0x42E6B8): "--" for nothing, else the number times `magnification` with commas.
+std::string money_text(s64 v, s64 magnification = 1);
+// The factor the program's money text multiplies every sum by (0x42E440, MUtility.GetPriceMagnification): 100 when the
+// program's region is "jp" (the Japanese disc: its 10,000 credits are shown as 1,000,000), else 1. Only the money text
+// applies it (MGame's `money` and getTotalPrizeMoney, MUtility.GetMoneyString); the money kept, and every other number a
+// page writes (a "%d" of a script's format, the score), is the disc's own.
+s64 price_magnification(const std::string& region);
 // A time in ms as the program writes it (0x42E478): 359,999,999 is the dashes.
 std::string time_text(u32 ms);
 

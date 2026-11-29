@@ -185,15 +185,19 @@ int cmd_tex(Disc& disc, const Args& a) {
     std::printf("%zu texture set(s)\n", sets.size());
     for (size_t s = 0; s < sets.size(); ++s) {
         const ByteSpan sub = ByteSpan(data).subspan(sets[s]);
-        const gt3r::Tex1 tex = gt3r::Tex1::parse(sub);
-        gt3r::GsMemory gs;
-        tex.upload(sub, gs);
-        for (size_t i = 0; i < tex.textures.size(); ++i) {
-            const gt3r::Tex1::Image img = tex.decode(gs, i);
-            char name[64];
-            std::snprintf(name, sizeof name, "/set%02zu_tex%02zu.png", s, i);
-            std::printf("  set %zu @0x%zx tex %zu: %ux%u %s\n", s, sets[s], i, img.width, img.height, gt3r::psm_name(tex.textures[i].tex0.psm));
-            if (!save(a[1] + name, gt3r::encode_png(img.width, img.height, img.rgba))) return 1;
+        try {
+            const gt3r::Tex1 tex = gt3r::Tex1::parse(sub);
+            gt3r::GsMemory gs;
+            tex.upload(sub, gs);
+            for (size_t i = 0; i < tex.textures.size(); ++i) {
+                const gt3r::Tex1::Image img = tex.decode(gs, i);
+                char name[64];
+                std::snprintf(name, sizeof name, "/set%02zu_tex%02zu.png", s, i);
+                std::printf("  set %zu @0x%zx tex %zu: %ux%u %s\n", s, sets[s], i, img.width, img.height, gt3r::psm_name(tex.textures[i].tex0.psm));
+                if (!save(a[1] + name, gt3r::encode_png(img.width, img.height, img.rgba))) return 1;
+            }
+        } catch (const std::exception& ex) {
+            std::printf("  set %zu @0x%zx: %s\n", s, sets[s], ex.what());
         }
     }
     return 0;

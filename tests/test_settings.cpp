@@ -308,11 +308,12 @@ TEST(settings_pcsx2_pack_folder) {
     const std::filesystem::path dir = std::filesystem::temp_directory_path() / "gt4r-test-pcsx2-folder";
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir / "textures" / "SCUS-97328" / "replacements");
-    const std::string pack = (dir / "textures" / "SCUS-97328").string();
+    // (The folder found inside a picked one is joined with '/', which every system reads.)
+    const std::string top = dir.string(), pack = top + "/textures/SCUS-97328";
     CHECK_EQ(pcsx2_pack_folder(pack, "SCUS-97328"), pack);
     CHECK_EQ(pcsx2_pack_folder(pack + "/", "SCUS-97328"), pack);
-    CHECK_EQ(pcsx2_pack_folder((dir / "textures").string(), "SCUS-97328"), pack);
-    CHECK_EQ(pcsx2_pack_folder(dir.string(), "SCUS-97328"), pack);
+    CHECK_EQ(pcsx2_pack_folder(top + "/textures", "SCUS-97328"), pack);
+    CHECK_EQ(pcsx2_pack_folder(top, "SCUS-97328"), pack);
     CHECK(pcsx2_pack_folder(dir.string(), "SCES-51719").empty());
     CHECK_EQ(pcsx2_mod_id(pack), std::string("pcsx2_scus_97328"));
     CHECK_EQ(pcsx2_mod_id("/x/My Pack"), std::string("pcsx2_my_pack"));

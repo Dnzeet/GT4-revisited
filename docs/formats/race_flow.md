@@ -191,10 +191,12 @@ the menus' request completion) and opens its menus.
 
 **What a license test's page shows behind it.** The test's page (project `quick-license`, 0x11D1B8) runs the race in
 mode 2, the replay of the last run: the replay's start shots round the car, then the course's replay cameras, with no race
-display; before the first run there is no run to play and the page is black. The license's camera (RaceLicense::vf40
+display; before the first run, the test's demonstration under the same cameras (✔ the original on a console: the B-1 page,
+Best 0'00.000, over the Demio on the Test Course). In PCSX2 that page is black, and "View a demo run" does nothing before a
+run: the demonstration's recording is not there to play under the emulator. Ours plays the recording again from its start
+when it ends, not heard. The license's camera (RaceLicense::vf40
 0x3BC350) is put in mode 5 (the scenic shots) only while the demonstration's flag (+0x24EE0, set by 0x3BC5A8 from
-0x11D270's `quick` page, which runs the race in mode 4) is up. ✔ The original's B-1 page before any run (black,
-05-gtmode `36_license_test_b1_page.png`) and after one (05-gtmode `license_b1_test_run_fail.mp4` from 124 s: close-ups
+0x11D270's `quick` page, which runs the race in mode 4) is up. ✔ The original's B-1 page after a run (05-gtmode `license_b1_test_run_fail.mp4` from 124 s: close-ups
 of the car on its start, then the shot from the stopping box up the straight; 11-license-tt `b1_page_after_pass.png`).
 The course's scenic shots would not do there: Test Course 100 m's four stand 1.5 to 2.0 km from the test's start, where
 that course has no ground. 🔎 Whether the replay's sound plays under the page is not read (ours is quiet); ours plays the
@@ -318,7 +320,10 @@ mass is the car's parameter block's P +0x48 as 0x35FE80 reads it; the time limit
 the box's far end (`lic3`), as the original's; braking into the box passes (9.849).
 
 **B-1's grades** (gold 0'10.150, silver 0'10.400, bronze 0'11.300 from its row, as the original's page shows them; a grade
-is its time or less, 0x3F8AB0's loop over 0x3C0B88): the program's step in the interpreter, on the demonstration's
+is its time or less, 0x3F8AB0's loop over 0x3C0B88: gold, silver, bronze in turn, the first whose time the run is not over.
+A grade with no time on its row holds the "none" time 0x157529FF, which no run is over, so time does not decide it: the coffee
+breaks without a bronze time give bronze to any run through them, ✔ the original's display showing their bronze line as
+dashes): the program's step in the interpreter, on the demonstration's
 inputs to step 900, then full throttle and full brake from step S. The hold ends at step 480, so the clock reads
 (S - 480) / 60 s when the brake goes on. Results:
 - S 967 or earlier: the car stops short of the box, with no time.

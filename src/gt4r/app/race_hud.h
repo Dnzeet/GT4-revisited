@@ -93,6 +93,7 @@ struct HudState {
     // of the last lap (ms; <= 0 none).
     bool license = false;
     s64 targets[3] = {-1, -1, -1};
+    int cones = 0, cones_total = 0; // a test that counts cones: those knocked down, of how many (0: it counts none)
     // A two-player half (0 the whole picture's display): 1 one above the other, 2 side by side; which of the two.
     int split = 0, half = 0;
     bool event_gap_lead = false; // the gap is a lead (blue), not behind (red)

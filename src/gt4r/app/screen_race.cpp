@@ -990,6 +990,8 @@ public:
         board_.begin(world_->car_count(), 0, lap_words_[0], lap_words_[1], flow_.setup().limit_ms > 0);
         camera_.reset(world_->cars()[0]);
         history_.clear(), pit_history_.clear(), run_dist_.clear(), saved_recording_.clear(), behind_.reset();
+        demo_history_ = demo;
+        if (!demo) page_demo_ = false;
         begin_ghost(watched || demo);
         if (audio::RaceSound* sound = world_->sound()) {
             sound->forget_recording();
@@ -999,7 +1001,7 @@ public:
         }
         split_prev_.clear(), split_first_.clear(), split_steps_ = -1;
         pace_lists_.reset(int(splits_.size()) + 1), pace_prev_.clear();
-        lap_first_.clear(), laps_seen_.clear(), event_gap_ms_ = 0, event_gap_car_ = -1;
+        lap_first_.clear(), laps_seen_.clear(), event_gap_ms_ = 0, event_gap_car_ = -1, event_to_best_ = false, split_to_best_ = false;
         distance_ = 0, bspec_distance_ = 0, shown_steps_ = 0;
         replaying_ = page_replay_ = false, over_ = false;
         event_steps_ = -1, license_line_ms_ = -1, machine_line_.clear(), machine_speed_ = gt3r::ee::F();
@@ -1009,15 +1011,26 @@ public:
     }
 
     // The scene behind the race's menus: the cars standing on the grid, the course's scenic shots
-    // (the last run is kept for its replay).
-    void stand(bool guide = false) {
+    // (the last run is kept for its replay). `demo_label`: a license test's recorded demonstration.
+    void stand(bool guide = false, const std::string& demo_label = {}) {
         world_->set_ghost(std::nullopt, kGhostAlpha);
-        // A Gran Turismo 4 license test's page (quick-license) shows the last run as its replay: the race in mode 2 (0x11D1B8),
-        // the replay's start shots and cameras; before any run there is none, and the page is black (✔ the original's B-1 page
-        // before and after a run, reference 05-gtmode / 11-license-tt). The course's scenic shots are not used there.
-        if (!gt3_road_ && is_license(setup_.sequence) && has_run()) {
-            start_replay(true);
-            return;
+        page_demo_ = false;
+        // A Gran Turismo 4 license test's page (quick-license) runs the race in mode 2 behind it (0x11D1B8): the player's last
+        // run as its replay, the replay's start shots and cameras; before any run, the test's demonstration, the recorded run
+        // driven again under the same cameras, with no race display and no sound, from its start again when it ends (✔ the
+        // original on a console: the B-1 page before any run, Best 0'00.000, over the Demio on the Test Course). The course's
+        // scenic shots are not used there. (PCSX2 shows the page black before a run, its "View a demo run" doing nothing
+        // then too: there the demonstration's recording is not there to play.)
+        if (!gt3_road_ && is_license(setup_.sequence)) {
+            if (players_run()) {
+                start_replay(true);
+                return;
+            }
+            if (!demo_label.empty() && begin_demo(*app_, demo_label)) {
+                page_demo_ = true, page_demo_label_ = demo_label;
+                world_->quiet();
+                return;
+            }
         }
         // Prologue's page (Gran Turismo 3's road) runs the race behind it as a replay shows one: the computer drives the
         // player's car too, the start's hold under the replay's start shots, then the course's replay cameras, the cars
@@ -1066,6 +1079,8 @@ public:
             if (setup_.test_starts[i][1] > 0) world_->release_start(i);
     }
     bool has_run() const { return !history_.empty(); }
+    bool players_run() const { return has_run() && !demo_history_; } // (the history is the player's run, not a demonstration's)
+    bool page_demo() const { return page_demo_; }
     size_t run_steps() const { return history_.size(); }
 
     // The last run as a saved replay, and a saved replay played back.
@@ -1220,6 +1235,12 @@ public:
             if (page_replay_) return;
             if (audio::RaceSound* sound = world_->sound()) sound->set_replay_shot(tv_valid_ && !start_camera_.active());
             hear(history_[replay_at_], false);
+            return;
+        }
+        // The demonstration behind a license test's page: again from its start when its recording runs out.
+        if (page_demo_ && demo_over()) {
+            enter_demo(false);
+            world_->quiet();
             return;
         }
         const std::span<const race::CarState> cars = world_->cars();
@@ -1393,7 +1414,7 @@ public:
             for (size_t i = 0; i < stages.size(); ++i) stages[i] = u8(world_->pit_stage(i));
             pit_history_.push_back(std::move(stages));
         }
-        hear(world_->cars(), true);
+        if (!page_demo_) hear(world_->cars(), true);
     }
 
     // An online race: the race's clock, its state after a step to the others, their cars' laps here.
@@ -1442,12 +1463,24 @@ public:
             laps_seen_[i] = r.laps_done;
             const auto [it, first] = lap_first_.try_emplace(r.laps_done, std::pair<s64, size_t>{r.base_ms, i});
             if (i == display_car()) event_gap_ms_ = first ? 0 : r.base_ms - it->second.first, event_gap_car_ = first ? -1 : int(it->second.second);
+            // (the license test's, the time trial's and the free run's: to the race's best-lap recorder's time, race +0x968, none
+            // while it has none: 0x35E740 from DynamicsConductorFreeRun::vf21 and the license's end 0x3F8AB0)
+            if (const std::string& q = setup_.sequence; i == display_car() && (q == "time_trial" || q == "freerun" || is_license(q))) {
+                event_gap_ms_ = 0, event_gap_car_ = -1, event_to_best_ = false;
+                const s64 ms = is_license(q) ? flow_.run_ms(0) : r.last_lap_ms;
+                if (i == 0 && ghost_best_ && ghost_best_->ms > 0 && ms > 0) event_to_best_ = true, event_gap_ms_ = ms - ghost_best_->ms;
+            } else if (i == display_car()) {
+                event_to_best_ = false;
+            }
         }
     }
 
     // The section times: each car through the course's split points (the road's first checkpoint list,
     // race/sections.h) on its laps from the start; the display's car's time and its gap to the first car there
-    // (❓ the program's event 15 and its gap's partner, the car ahead or the leader, not read).
+    // (❓ the program's event 15 and its gap's partner, the car ahead or the leader, not read). The license test's, the
+    // time trial's and the free run's (DynamicsConductorLicense vf19 / vf21, DynamicsConductorFreeRun vf19 -> 0x35E6B0): the gap
+    // to the race's best-lap recorder's time at that split (race +0x928 + 4 x the split), none while it has none, so never to
+    // another car (a test's pace car included) and none on a first run.
     void step_splits() {
         if (splits_.empty() || flow_.steps_since_start() < 0) return;
         if (const int kind = flow_.setup().test_kind; kind != 0 && kind != 6 && world_->car_count() > 1) return; // (0x3F63A0: no section times in a test with other cars)
@@ -1464,9 +1497,19 @@ public:
                 if (!(before < splits_[k] && splits_[k] <= v)) continue;
                 const s64 t = flow_.time_ms();
                 auto [it, first] = split_first_.try_emplace({counter, int(k)}, std::pair<s64, size_t>{t, i});
+                if (i == 0 && ghost_lap_open_) {
+                    if (ghost_sections_.size() <= k) ghost_sections_.resize(k + 1, -1);
+                    ghost_sections_[k] = flow_.lap_ms(0);
+                }
                 if (i == display_car()) {
                     split_index_ = int(k), split_ms_ = flow_.lap_ms(i), split_steps_ = 0;
                     split_gap_ms_ = first ? 0 : t - it->second.first, split_gap_car_ = first ? -1 : int(it->second.second);
+                    split_to_best_ = false;
+                    if (const std::string& q = setup_.sequence; q == "time_trial" || q == "freerun" || is_license(q)) {
+                        split_gap_ms_ = 0, split_gap_car_ = -1;
+                        if (i == 0 && ghost_best_ && k < ghost_best_->sections.size() && ghost_best_->sections[k] >= 0)
+                            split_to_best_ = true, split_gap_ms_ = split_ms_ - ghost_best_->sections[k];
+                    }
                 }
             }
         }
@@ -1517,6 +1560,7 @@ public:
         std::shared_ptr<const sim::Session> seed; // the car at the lap's crossing, alone (the recorder's moment)
         std::vector<race::PadRecord> frames;      // the controller's record each step after it
         s64 ms = -1;                              // the lap's time
+        std::vector<s64> sections;                // its time at each split point (-1 not passed): the recorder's +0x928 ..
         replay::RecorderState moment{};           // the recorder header's clock fields (units, remainder, share)
     };
     static constexpr float kGhostAlpha = 0.5f;
@@ -1538,7 +1582,7 @@ public:
     void begin_ghost(bool watched_or_demo) {
         const std::string& q = setup_.sequence;
         ghost_on_ = ghost_option_ && !watched_or_demo && !gt3_road_ && world_->session() && (q == "time_trial" || q == "freerun" || q == "license");
-        ghost_frames_.clear(), ghost_seed_.reset(), ghost_lap_open_ = false, ghost_run_done_ = false, ghost_pads_ = true;
+        ghost_frames_.clear(), ghost_sections_.clear(), ghost_seed_.reset(), ghost_lap_open_ = false, ghost_run_done_ = false, ghost_pads_ = true;
         ghost_run_.reset(), ghost_at_ = 0;
         ghost_counter_ = flow_.car(0).counter;
         world_->set_ghost(std::nullopt, kGhostAlpha);
@@ -1558,6 +1602,7 @@ public:
         if (!ghost_seed_ || !ghost_pads_ || ghost_frames_.empty() || ms <= 0 || (ghost_best_ && ms >= ghost_best_->ms)) return;
         auto lap = std::make_shared<GhostLap>();
         lap->seed = std::move(ghost_seed_), lap->frames = std::move(ghost_frames_), lap->ms = ms, lap->moment = ghost_moment_;
+        lap->sections = ghost_sections_;
         ghost_best_ = std::move(lap);
         ghost_frames_.clear();
         LOG_INFO("Drive: the ghost: a lap of %lld ms, %zu records", (long long)ms, ghost_best_->frames.size());
@@ -1586,7 +1631,7 @@ public:
         }
         if (start) {
             // The recorder's moment (0x35AB08): the player's car alone as it stands now; the lap's records from the next step.
-            ghost_seed_ = world_->session()->solo(0), ghost_frames_.clear(), ghost_lap_open_ = ghost_seed_ != nullptr, ghost_pads_ = true;
+            ghost_seed_ = world_->session()->solo(0), ghost_frames_.clear(), ghost_sections_.clear(), ghost_lap_open_ = ghost_seed_ != nullptr, ghost_pads_ = true;
             ghost_moment_ = crossing_moment();
             // The ghost's entry put at the best lap's moment, its playback from the start (0x3C08C0, 0x35ABA8).
             ghost_run_ = ghost_best_ && ghost_best_->seed ? ghost_best_->seed->solo(0) : nullptr, ghost_at_ = 0;
@@ -1904,7 +1949,7 @@ public:
     // demonstration ends; shown as a replay is (the course's cameras, the opening card and the logo,
     // no race display). False without a recording for `label`.
     bool begin_demo(App& app, const std::string& label) {
-        demo_run_.reset();
+        demo_run_.reset(), page_demo_ = false;
         Disc* disc = app.disc();
         if (!disc) return false;
         try {
@@ -2049,6 +2094,15 @@ public:
         }
         h.lap_ms = replaying_ ? s64(replay_at_) * 1000 / 60 : flow_.lap_ms(target);
         h.best_ms = flow_.car(target).best_lap_ms, h.last_ms = flow_.car(target).last_lap_ms;
+        // "Best Lap" (RaceDisplay::vf52 0x39F160, by the race's class +0xD68, vf95): for classes 3 .. 11 and 15 .. 18 (the free
+        // run's 11, the license test's and the time trial's among them) the race's best-lap recorder's time (race +0x968: the
+        // recorder at +0x960, the lap the ghost is made of, kept for the sequence's next runs by 0x3C0B30 / 0x3C08C0 and
+        // replaced by a loaded best lap), so a test's or a time trial's retry shows the visit's best; for the others (Arcade's
+        // 1, the free practice's 12, an event's 13, a championship's 14) the car's own best lap in this run (car +0x71C).
+        if (target == 0 && !gt3_road_ && ghost_best_ && ghost_best_->ms > 0) {
+            const std::string& q = setup_.sequence;
+            if (q == "time_trial" || q == "freerun" || is_license(q)) h.best_ms = ghost_best_->ms;
+        }
         h.time = double(flow_.time_ms()) / 1000;
         // B-spec: the commands' bar and the race's time (display mode 1).
         h.bspec = watched_ && !replaying_ && !menu_scene_;
@@ -2164,12 +2218,16 @@ public:
                 h.status = hud.word(kPit[code - 7]);
                 h.status_opacity = 1;
             }
-        h.event.clear(), h.event_opacity = 0, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1;
+        h.event.clear(), h.event_opacity = 0, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1, h.event_gap_lead = false;
         if (!replaying_ && split_steps_ >= 0 && split_steps_ < 200 && (event_steps_ < 0 || event_steps_ >= 200)) {
             // "T1   0'27.247" for three seconds; the gap to the first car through that split this lap under it.
             h.event = (gt3_road_ ? std::string() : hud.word("WordOfSectionTime") + std::to_string(split_index_ + 1) + "   ") + race::format_lap_time(split_ms_); // (Prologue: the time alone, 0x38CB50)
             h.event_opacity = std::min(1.0f, float(split_steps_) / 9.0f) * window(split_steps_, 3.0f, 0.15f);
-            if (split_gap_ms_ > 0) {
+            if (split_to_best_) { // (to the best lap's time there: a lead in blue)
+                h.event_gap = (split_gap_ms_ < 0 ? "-" : "+") + race::format_lap_time(std::llabs(split_gap_ms_));
+                h.event_gap_lead = split_gap_ms_ < 0;
+                h.event_gap_opacity = h.event_opacity * window(split_steps_, 2.85f, 0.15f);
+            } else if (split_gap_ms_ > 0) {
                 h.event_gap = "+" + race::format_lap_time(split_gap_ms_);
                 h.event_gap_car = split_gap_car_;
                 h.event_gap_opacity = h.event_opacity * window(split_steps_, 2.85f, 0.15f);
@@ -2185,8 +2243,12 @@ public:
                       : (gt3_road_ || !lap_word_ ? std::string() : hud.word("WordOfLapTime") + std::to_string(event_lap_) + (setup_.laps > 0 ? "/" + std::to_string(setup_.laps) : std::string()) + "   ") +
                             race::format_lap_time(flow_.car(target).last_lap_ms);
             h.event_opacity = std::min(1.0f, float(event_steps_) / 9.0f) * window(event_steps_, 3.0f, 0.15f);
-            h.event_gap.clear(), h.event_gap_opacity = 0;
-            if (event_gap_ms_ > 0 && !gt3_road_) {
+            h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_lead = false;
+            if (event_to_best_ && !gt3_road_) { // (to the best lap's time: a lead in blue)
+                h.event_gap = (event_gap_ms_ < 0 ? "-" : "+") + race::format_lap_time(std::llabs(event_gap_ms_));
+                h.event_gap_lead = event_gap_ms_ < 0;
+                h.event_gap_opacity = h.event_opacity * window(event_steps_, 2.85f, 0.15f);
+            } else if (event_gap_ms_ > 0 && !gt3_road_) {
                 h.event_gap = "+" + race::format_lap_time(event_gap_ms_);
                 h.event_gap_car = event_gap_car_;
                 h.event_gap_opacity = h.event_opacity * window(event_steps_, 2.85f, 0.15f);
@@ -2948,6 +3010,7 @@ private:
     sim::rules::PadMail mail_; // what the player asks for the next step (B-spec's commands, the pit menu's choice)
     std::vector<replay::PadRecord> records_; // the run's records, one a step
     std::shared_ptr<const GhostLap> ghost_best_; // the ghost's lap (kept for the sequence's next runs)
+    std::vector<s64> ghost_sections_;            // the open lap's time at each split point so far
     std::shared_ptr<const GhostLap> logger_b_;  // the Analyzer's Track B (a lap loaded from the card)
     std::unique_ptr<sim::Session> ghost_seed_;   // the lap being driven: the car at its crossing,
     std::vector<race::PadRecord> ghost_frames_;  // its records since
@@ -3041,6 +3104,9 @@ private:
     double notice_time_ = -1; // seconds it has been up
     bool replaying_ = false, replay_done_ = false, over_ = false, ran_ = false, menu_scene_ = false, watched_ = false;
     bool page_replay_ = false; // the replay runs behind a license test's page (stand)
+    bool page_demo_ = false;   // the test's demonstration runs behind a license test's page (stand)
+    std::string page_demo_label_;
+    bool demo_history_ = false; // the run's history is a demonstration's
     bool preview_ = false; // the scene behind the menus is Prologue's run (stand)
     // Prologue's lesson's recorded run (read once), and the one the page plays at its step.
     struct RecordedRun {
@@ -3146,6 +3212,8 @@ private:
     std::map<std::pair<int, int>, std::pair<s64, size_t>> split_first_; // (crossings, split) -> the race clock when the first car passed, and that car
     int split_steps_ = -1, split_index_ = 0;
     s64 split_ms_ = 0, split_gap_ms_ = 0;
+    bool split_to_best_ = false; // the split's gap is to the best lap's time there
+    bool event_to_best_ = false; // the lap line's gap is to the best lap's time
     int split_gap_car_ = -1; // the car the gap is to (its picture beside it)
     int mount_ = race::DriveCamera::kChase;
     bool all_views_ = false;
@@ -3745,8 +3813,9 @@ public:
                 for (int q = 0; q < 3; ++q) t.targets[q] = test_time(q);
                 hud_->draw_license_targets(ui, t);
             }
-        } else if (quick_ && is_license(sequence_) && !race_->has_run() && !prologue_hud_) {
-            // (A license test's page before its first run has no scene behind it; Prologue's shows the recorded run.)
+        } else if (quick_ && is_license(sequence_) && !race_->players_run() && !race_->page_demo() && !prologue_hud_) {
+            // (A license test's page with no run and no demonstration to play has no scene behind it; Prologue's shows the
+            // recorded run.)
             ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, 255});
         } else {
             race_->render(ui, {0, 0, ui.width(), float(Ui::kHeight)}, look_back_, !quick_);
@@ -3796,6 +3865,7 @@ public:
                 hud_state_.touch_controls = app.touch_control_bounds(); // (the meters clear of them)
                 // A license test: the targets (the page's gold, silver and bronze times).
                 hud_state_.license = is_license(sequence_);
+                hud_state_.cones = race_->license_judge().cones(), hud_state_.cones_total = is_license(sequence_) ? race_->license_judge().rules().pylons : 0;
                 for (int k = 0; k < 3; ++k) hud_state_.targets[k] = test_time(k);
                 hud_state_.refuel = !race_->replaying() && race_->world().refuelling(0);
                 hud_state_.refuel_fuel = race_->world().fuel(0), hud_state_.refuel_tank = race_->world().tank(0);
@@ -4600,7 +4670,7 @@ private:
     // The menus before a run (can_replay 0) or after one (1 driven, 2 watched). `refill`: the
     // page's rows from the grid (else they stay as the run's result left them).
     void enter_quick(int can_replay, bool refill = true, bool guide = false) {
-        race_->stand(guide);
+        race_->stand(guide, is_license(sequence_) && !prologue_hud_ ? license_code() : std::string());
         guide_page_ = guide, guide_told_ = false;
         quick_ = true, option_ = false, spectator_ = false, paused_ = false;
         if (refill) fill_quick_work(can_replay);
@@ -5005,7 +5075,7 @@ private:
             enter_quick(last_can_replay_, false, true);
         } else if (command == "COMMAND_DEMONSTRATION") {
             // The test's recorded run (the event's label names its file), else the computer drives.
-            const std::string code = menus_->game().race.race.empty() ? setup_.race : menus_->game().race.race;
+            const std::string code = license_code();
             quick_ = false, spectator_ = false, demo_ = true, reported_ = false, clock_ = 0;
             if (!race_->begin_demo(app, code)) start_run(true, true);
         } else if (command == "COMMAND_REPLAY" && race_->has_run()) {
@@ -5432,6 +5502,9 @@ private:
         if (m.kind == script::Kind::Function) vm.call(m, a);
     }
 
+    // The race code that names the test's demonstration (the event's label).
+    std::string license_code() const { return !menus_ || menus_->game().race.race.empty() ? setup_.race : menus_->game().race.race; }
+
     // The license test's results page is up (its live inset of the race).
     bool license_page() const { return is_license(sequence_) && results_shown() && result_; }
 
@@ -5450,8 +5523,14 @@ private:
         // at all has no grade)
         if (prologue_hud_) // (0x3C1050)
             return race::prologue::grade({g, sv, b}, t, race_->license_judge().rules(), race_->graded_place(), race_->mileage(), mileage_wanted_);
-        if (!known(b) && !known(g) && !known(sv)) return 3;
-        return known(g) && t <= g ? 0 : known(sv) && t <= sv ? 1 : (prologue_hud_ && !known(b)) || (known(b) && t <= b) ? 2 : 3;
+        if (!known(b) && !known(g) && !known(sv)) return 3; // (ours: a test whose times are not read is not graded)
+        // The license's end (0x3F8AB0, a test without other cars): gold, silver, bronze in turn, the first whose time the run
+        // is not over; a grade with no time holds the "none" time 0x157529FF, which no run is over, so a coffee break without a
+        // bronze time gives bronze to any run through it (✔ the original's display: the bronze line's dashes).
+        const s64 times[3] = {g, sv, b};
+        for (int k = 0; k < 3; ++k)
+            if (!known(times[k]) || t <= times[k]) return k;
+        return 3;
     }
 
     // A test's target time k (0 gold, 1 silver, 2 bronze), ms: the page's (MQuickWork goldTime ..),
@@ -5592,11 +5671,6 @@ private:
                 for (char& c : n) c = char(std::toupper(static_cast<unsigned char>(c)));
                 const race::RaceFlow& f = race_->flow();
                 const s64 t = f.player_finished() ? f.run_ms(0) : f.time_ms();
-                auto seconds = [](s64 ms, bool sign) {
-                    char b[32];
-                    std::snprintf(b, sizeof b, "%s%lld.%03lld", sign ? (ms < 0 ? "-" : "+") : "", (long long)(std::llabs(ms) / 1000), (long long)(std::llabs(ms) % 1000));
-                    return std::string(b);
-                };
                 if (n == "PRIZELEVEL") return V::number(prize_level());
                 if (prologue_license_) {
                     // Prologue's ResultLicense (0x3D95D8): the time as the program writes it (0x409D88: M'SS.mmm), the
@@ -5611,17 +5685,18 @@ private:
                         return V::number(1);
                     }
                 }
-                // (A test not driven to its end, or failed by its rules, keeps the page's first words: no time, no gap;
-                // ResultLicense::vf2 0x3E08D0. A rule failure's end 0x3F8980 posts no time, conductor +0x8C = 0x157529FF; 0x3E1EA0 /
-                // 0x3E1C80 write the page's time and gap from there.)
+                // The page's time and gap (ResultLicense: 0x3E1C80 for a graded run, 0x3E1EA0 at the run's end otherwise), both
+                // written as 0x42E478 writes a time (M'SS.mmm, dashes for none; ❓ its H:MM'SS.mmm past an hour is not kept). A graded run shows its
+                // time alone; a timed run without a grade, its time and "+" its gap to the bronze time (✔ the original's B-1:
+                // "0'10.832" on a pass, 18-round4-gt; "1'33.366" and "+1'22.066" on a slow run, 05-gtmode
+                // `37_license_test_fail_page.png`). A test not driven to its end, or failed by its rules, keeps the page's
+                // first words, the dashes and no gap (ResultLicense::vf2 0x3E08D0; a rule failure's end 0x3F8980 posts no time,
+                // conductor +0x8C = 0x157529FF).
                 const bool timed = f.player_finished() && !race_->license_failed();
-                if (n == "GETTIME") return V::string(timed ? seconds(t, false) : race::format_lap_time(-1));
-                if (n == "GETTIMEDIF" && !timed) return V::string("");
+                if (n == "GETTIME") return V::string(race::format_lap_time(timed ? t : -1));
                 if (n == "GETTIMEDIF") {
-                    // The gap to the next grade up (a failed run: to bronze).
-                    const int level = prize_level();
-                    const s64 ref = test_time(level <= 1 ? 0 : level == 2 ? 1 : 2);
-                    return V::string(ref > 0 ? seconds(t - ref, true) : std::string());
+                    const s64 bronze = test_time(2);
+                    return V::string(timed && prize_level() >= 3 && bronze > 0 ? "+" + race::format_lap_time(t - bronze) : std::string());
                 }
                 if (n == "GETTITLE") return V::string(license_title());
                 if (n == "EXIT_MENU") {

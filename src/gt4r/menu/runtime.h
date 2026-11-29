@@ -20,10 +20,6 @@
 #include <utility>
 #include <vector>
 
-namespace gt4r::net {
-class Lobby;
-}
-
 namespace gt4r::menu {
 
 class Runtime;
@@ -255,10 +251,12 @@ public:
     // MMovieFace::expandAlpha(on): the movies' pictures carry their alpha beside their colors.
     bool movie_expand_alpha = false;
     void options_changed();
-    // The online lobby the network's natives and the LAN Battle's pages use (game_network.h); null: no network.
-    net::Lobby* network = nullptr;
     // Notes every call the event thread makes and every key it handles in the log.
     bool trace_calls = false;
+    // The app has online races for this disc (app/online.h): the network's natives answer as a console with the Network
+    // Adaptor whose session library is not started, so Arcade's Multi-LAN Race asks for the `network` project, which the
+    // app's lobby answers (game_network.h).
+    bool network_adaptor = false;
     // The colour and how much of it covers the page: the transition the scripts started.
     float fade_cover() const;
 

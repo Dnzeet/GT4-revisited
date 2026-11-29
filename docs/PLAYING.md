@@ -205,6 +205,17 @@ the texture they replace: *Save the game's textures* writes every car's, course'
 the textures of the 3D models; the menus' pictures, the fonts and the race display are not replaced. Mods' cars are
 below; their events and liveries are not read.
 
+**PCSX2 texture packs**: *Convert a PCSX2 texture pack* (on computers) makes a pack made for PCSX2's texture replacement
+into a mod. Choose the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
+`textures` folder itself. Beside the pack's `replacements/` it needs PCSX2's `dumps/` of the same pictures: PCSX2 names a
+picture after the console's video memory, so each is recognized by its original in `dumps/` (if a pack comes without
+them, turn on texture dumping in PCSX2 and play the parts of the game the pack covers). The pictures become the mod
+`pcsx2_<folder>`, turned on, whose `pcsx2-import.txt` lists the pictures left out: the menus' pictures, the fonts and the
+race display (not replaced by packs), images the game composes while it runs, another release's textures where they differ
+from the disc in use, DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opaque) is converted,
+and a picture of part of a texture is placed into a picture of the whole at the same scale. From the command line:
+`gt4tool pcsx2-pack <disc> <PCSX2 textures/<serial> folder> <mod folder>`.
+
 **Mod cars** are text files, `mods/<name>/cars/<label>.ini`, each naming a car of the disc it is made from (its donor)
 and what is different; the file format is GT3 Revisited's (its MODDING.md, "Adding cars"), with this game's limits:
 

@@ -5591,11 +5591,16 @@ private:
             }
         }
         if (is_license(sequence_) && !license_movie_) {
-            for (const char* path : {"menu/US/result_license.strb", "menu/result_license.strb"})
+            std::string chosen;
+            if (const auto l = setup_.options.find("language"); l != setup_.options.end())
+                if (const std::string* code = std::get_if<std::string>(&l->second)) chosen = *code;
+            const std::vector<std::string> paths =
+                race::license_results_paths(chosen, app.disc() ? app.disc()->info().language : std::string(), app.db() && app.db()->prologue());
+            for (const std::string& path : paths)
                 try {
                     if (const std::optional<Bytes> file = app.vfs()->read(path); file && race::StrobeMovie::is_movie(*file)) {
                         license_movie_ = std::make_shared<const race::StrobeMovie>(race::StrobeMovie::parse(*file));
-                        prologue_license_ = std::string(path) == "menu/result_license.strb"; // (Prologue's)
+                        prologue_license_ = path == "menu/result_license.strb"; // (Prologue's)
                         break;
                     }
                 } catch (const std::exception& e) {

@@ -88,7 +88,8 @@ How each layout's pedals reach the step:
 - The console's DualShock 2 (kind 5): a button that accelerates is full at 45 of its 255 pressure and one that brakes at 84 (the
   shares above). A press is analog (frame flag set).
 - Ours, the modern layout (the default): each trigger's travel is linear, full at full travel, analog.
-- Ours, the console layout on a pad without pressures (kind 4): a held button is a digital pedal.
+- Ours, the console layout on a pad without pressures (kind 4): a button held fully is a digital pedal; one an analog source
+  presses part way (a trigger, a stick, a pedal bound to it) is that travel, linear and analog, as is a stick's half.
 - In the step (0x349418), with the settings at 0x622110 the pedals move at the same rate in all three cases. A digital pedal
   ramps by 0x620270 (the throttle 1/6 a step up and 1/6 down, the brake 1/3 up and 1/6 down). The byte 0x622121 is 1, so an
   analog pedal slews toward its value at the same rates. Any analog value above 0 is first lifted to 0.1 + 0.9 x (K +0x04, 10).
@@ -130,7 +131,7 @@ the stop first (0x43D680): so a paused race, a menu and a replay send it.
 | The race's gearbox, aids and wheel options | Gran Turismo 4's rules above (`RaceScreen::player_choice`) |
 | The devices: SDL's gamepads, wheels, keyboard, hot plug, bindings, dead zone and response curve | the shared engine's input layer (`gt3r::InputManager`) on a virtual DualShock 2 |
 | Nitrous on any device (`input/player_controls.*` kNitrousControl) | ours: the engine's extra control 1 (`input/extra_controls.h`), "Nitrous" in Controls' wheel bindings, by default a wheel's R2 button (`joy.button6` on the usual USB wheels: where the Driving Force Pro's own layout has Special); held, it presses the key the player's button configuration gives Special (wheel and console layouts) or Special itself (the modern layout) |
-| The devices into a port (`input/player_controls.*`) | ours: a pad without pressures is the console's kind 4 (its buttons pressed or not); the sticks are read finer than a byte; the sticks' halves span 0 .. 255 (a stick pushed fully is the full pedal, or a shift past 0x4000); a trigger's travel set to a pedal moves it as an axis; a wheel's axis x its rotation over the original wheel's (200 or 900 degrees) |
+| The devices into a port (`input/player_controls.*`) | ours: a pad without pressures is the console's kind 4 (its buttons pressed or not); the sticks are read finer than a byte; the sticks' halves span 0 .. 255 (a stick pushed fully is the full pedal, or a shift past 0x4000); a button pressed part way (an analog source on it: a trigger, a stick, a pedal) moves its pedal as an axis, if the Key Configuration sets it to one, pressed fully it is the button; a wheel's axis x its rotation over the original wheel's (200 or 900 degrees) |
 | The modern layout (triggers for pedals) | ours, into the same frame (kind 2, the pedals as axes); left for the Key Configuration's keys once they differ from its preset's (the page's OK leaves the preset 0 without a change too; Controls' *Restore the game's layout* puts the presets back) |
 | The vibration's level, the wheel's force | Gran Turismo 4's (physics.md §3.6), sent as they are with "Gran Turismo 4 original" chosen: the pad block as the port packs it (bit 0 of +0x00 the small motor, +0x01 the large motor's byte; `input/race_feedback.*` `RaceFeedback::rumble`) |
 | The Modern rumble and the Modern wheel force (the default) | the shared engine's (`gt3r::race::RumbleModel`, `force_feedback.*`), fed from Gran Turismo 4's step (`input/race_feedback.*`) |

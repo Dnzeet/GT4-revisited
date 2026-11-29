@@ -68,11 +68,11 @@ void dual_shock(RaceInput& in, const GamePort& port, const DeviceConfig& c, Mode
             }
         }
     }
-    for (size_t t = 0; t < 2; ++t) { // (ours: the triggers' travel)
-        const float v = port.trigger[t];
-        if (std::isnan(v) || !port.button(t == 0 ? kPadL2 : kPadR2)) continue;
+    for (size_t i = 0; i < 12; ++i) { // (ours: the buttons' travel)
+        const float v = port.travel[i];
+        if (std::isnan(v) || !port.button(kPadButton[i])) continue;
         const s32 value = s32(std::lround(std::clamp(v, 0.0f, 1.0f) * 32767.0f));
-        switch (ButtonAction(buttons[10 + t])) {
+        switch (ButtonAction(buttons[i])) {
         case ButtonAction::Accel: move(in, 2, AxisAction::Accel, value); break;
         case ButtonAction::Brake: move(in, 2, AxisAction::Brake, value); break;
         case ButtonAction::SideBrake: move(in, 2, AxisAction::SideBrake, value); break;

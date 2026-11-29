@@ -813,7 +813,7 @@ private:
     std::array<std::pair<u32, u32>, kPlayers> read_controls(App& app) {
         std::array<std::pair<u32, u32>, kPlayers> down{};
         for (size_t i = 0; i < kPlayers; ++i) {
-            inputs_[i] = input::read_player(app.input(), int(i), controllers_.port[i], wheel_, race_->replaying() ? input::Mode::Watch : input::Mode::Drive);
+            inputs_[i] = input::read_player(app.input(), int(i), wheel_, race_->replaying() ? input::Mode::Watch : input::Mode::Drive);
             down[i] = {inputs_[i].views & ~last_views_[i], inputs_[i].menu & ~last_menu_[i]};
             last_views_[i] = inputs_[i].views, last_menu_[i] = inputs_[i].menu;
         }

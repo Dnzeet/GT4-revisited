@@ -620,6 +620,18 @@ private:
         const float pen_extra = float(advance / 2) * st.scale_x; // (a line's width is its pen less that)
         const float limit = width - float(st.spacing.wide_advance) * st.scale_x;
         std::string out, line;
+        // The widths of the line's beginnings, from one walk of the line (to its line end) where it starts.
+        size_t start = 0;
+        std::vector<std::pair<size_t, float>> widths;
+        auto line_width = [&] {
+            if (widths.empty()) {
+                const size_t end = s.find('\n', start);
+                widths = menu::menu_text_widths(std::string_view(s).substr(start, end == std::string::npos ? std::string::npos : end - start), st);
+            }
+            const auto it = std::lower_bound(widths.begin(), widths.end(), line.size(), [](const auto& w, size_t at) { return w.first < at; });
+            return it != widths.end() && it->first == line.size() ? it->second : width_of(line, st); // (inside a mark: laid out by itself)
+        };
+        auto new_line = [&](size_t at) { line.clear(), widths.clear(), start = at; };
         for (size_t at = 0; at < s.size();) {
             const u8 c = u8(s[at]);
             size_t n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
@@ -628,17 +640,17 @@ private:
             const std::string ch = s.substr(at, n);
             at += n;
             if (c == '\n') {
-                out += line, out += '\n', line.clear();
+                out += line, out += '\n', new_line(at);
                 continue;
             }
             line += ch;
-            if (at >= s.size() || s[at] == '\n' || width_of(line, st) + pen_extra < limit) continue;
+            if (at >= s.size() || s[at] == '\n' || line_width() + pen_extra < limit) continue;
             const std::string rest = s.substr(at, 3);
             bool stays = rest[0] == '.' || rest[0] == ',' || rest[0] == '\'';
             if (c >= 0xE0)
                 for (const char* k : {"\u3001", "\u3002", "\u300C", "\u3083", "\u3085", "\u3087", "\u3063", "\uFF0D"}) stays |= rest == k;
             if (stays) continue;
-            out += line, out += '\n', line.clear();
+            out += line, out += '\n', new_line(at);
         }
         return out + line;
     }

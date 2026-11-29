@@ -129,6 +129,9 @@ struct RaceHud::Impl {
     std::map<std::string, menu::FontSpacing> spacing; // the fonts' GT4 spacing (FT01 +0x14, +0x15) by name
     gt3r::text::FontFile menu_fonts; // the movies' (font/menu.fnt)
     gt3r::text::FontFile race_fonts; // the movies' on Prologue's disc (font/race.fnt: FC_16 .. FC_48, DC_12)
+    // Prologue's disc: its movies' fonts and their wide-picture rule. (Every Gran Turismo 4 disc carries font/race.fnt and
+    // Prologue's movies too, which its program does not use: the disc decides, not the files.)
+    bool prologue = false;
     std::map<std::pair<const race::StrobeMovie*, size_t>, SDL_Texture*> movie_textures;
     std::map<std::pair<const race::StrobeMovie*, size_t>, SDL_Texture*> gradient_textures; // (a gradient's ramp, 256 x 1)
     Bytes pack_file;
@@ -339,7 +342,8 @@ RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
             for (const auto& [name, sp] : menu::read_font_spacing(*file)) m.spacing.emplace(name, sp);
         }
         for (const gt3r::text::LatinFont& f : m.menu_fonts.fonts) m.font_by_name.emplace(f.name, &f);
-        if (const std::optional<Bytes> file = app.vfs()->read("font/race.fnt")) {
+        m.prologue = app.disc()->info().game == Game::Prologue;
+        if (const std::optional<Bytes> file = m.prologue ? app.vfs()->read("font/race.fnt") : std::nullopt) {
             m.race_fonts = menu::read_fonts(*file);
             for (const auto& [name, sp] : menu::read_font_spacing(*file)) m.spacing.emplace(name, sp);
         }
@@ -558,7 +562,7 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
             // (Prologue's movies: a shape across the whole 640 covers a wide picture too, as its 4:3 one.)
             // (And on a picture wider than 16:9 a shape across all of a 16:9 one.)
             const float side = game_area::side();
-            const bool prologue = !m.race_fonts.fonts.empty(), wider = side > 107.0f;
+            const bool prologue = m.prologue, wider = side > 107.0f;
             const float from = prologue ? 0.5f : -106.0f, to = 640.0f - from;
             bool across = prologue || wider;
             if (across) {

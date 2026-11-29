@@ -53,6 +53,7 @@ int cmd_prologue(Disc& disc, const std::vector<std::string>& args); // cmd_prolo
 namespace tool { int cmd_ai(Disc& disc, const std::vector<std::string>& args); } // cmd_ai.cpp
 namespace tool { int cmd_sweep(Disc& disc, const std::vector<std::string>& args); } // cmd_sweep.cpp
 namespace tool { int cmd_textures(Disc& disc, const std::vector<std::string>& args); } // cmd_textures.cpp
+namespace tool { int cmd_pcsx2_pack(Disc& disc, const std::vector<std::string>& args); } // cmd_textures.cpp
 namespace tool { int cmd_photo(Disc& disc, const std::vector<std::string>& args); } // cmd_photo.cpp
 namespace tool { int cmd_looks(Disc& disc, const std::vector<std::string>& args); } // cmd_looks.cpp
 namespace tool { int cmd_carscripts(Disc& disc, const std::vector<std::string>& args); } // cmd_carscripts.cpp
@@ -627,6 +628,7 @@ const Command kCommands[] = {
     {"ai", "<disc> <course> [cars] [laps] | lines <course> [line] | survey (cmd_ai.cpp)", 1, [](Disc& d, const Args& a) { return gt4r::tool::cmd_ai(d, a); }},
     {"sweep", "<disc> courses [filter] [cars=4] [laps=1] | cars [filter] [course=tsukuba] [seconds=40] (cmd_sweep.cpp)", 1, [](Disc& d, const Args& a) { return gt4r::tool::cmd_sweep(d, a); }},
     {"textures", "<disc> <outdir | -> [prefix] (cmd_textures.cpp)", 1, [](Disc& d, const Args& a) { return gt4r::tool::cmd_textures(d, a); }},
+    {"pcsx2-pack", "<disc> <PCSX2 textures/<serial> folder> <mod dir> (cmd_textures.cpp)", 2, [](Disc& d, const Args& a) { return gt4r::tool::cmd_pcsx2_pack(d, a); }},
     {"car-scripts", "<disc> [folder...] (cmd_carscripts.cpp)", 0, [](Disc& d, const Args& a) { return gt4r::tool::cmd_carscripts(d, a); }},
     {"looks", "<disc> materials [prefix] (cmd_looks.cpp)", 1, [](Disc& d, const Args& a) { return gt4r::tool::cmd_looks(d, a); }},
     {"photo", "<disc> locations | location <course> | card <card folder> [outdir] | check <card folder> (cmd_photo.cpp)", 1, [](Disc& d, const Args& a) { return gt4r::tool::cmd_photo(d, a); }},

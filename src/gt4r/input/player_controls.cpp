@@ -79,6 +79,9 @@ GamePort pad_port(const PadState& menu, const PadState& race) {
         port.fine[at] = from.axis_fine(a);
     }
     port.make_halves();
+    // Ours: a half over the whole of a byte (0 .. 255, not the console's 0 .. 127), so a stick pushed fully reaches the full
+    // pedal. The program reads a half through the pressures' table, where 127 is half the travel.
+    for (size_t i = 16; i < 24; ++i) port.axis[i] = s16((port.axis[i] * 255 + 63) / 127);
     if (menu.down(PadButton::L2)) port.trigger[0] = float(menu.press(PadButton::L2)) / 255.0f;
     if (menu.down(PadButton::R2)) port.trigger[1] = float(menu.press(PadButton::R2)) / 255.0f;
     return port;

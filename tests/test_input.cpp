@@ -235,7 +235,15 @@ TEST(input_console_layout) {
     PadState stick;
     stick.set_axis(PadAxis::RY, -1);
     in = read_port(pad_port(stick, stick), PortConfig());
-    CHECK((in.frame.flags & 2) && in.frame.throttle > 1500 && in.frame.brake == 0);
+    CHECK((in.frame.flags & 2) && in.frame.throttle == 4096 && in.frame.brake == 0);
+    // Ours: a half over its whole travel (the console's halves stop at 2,040 of 4,096): the full pedal at the stick's end,
+    // half at half.
+    stick.set_axis(PadAxis::RY, 1);
+    in = read_port(pad_port(stick, stick), PortConfig());
+    CHECK((in.frame.flags & 4) && in.frame.brake == 4096 && in.frame.throttle == 0);
+    stick.set_axis(PadAxis::RY, -0.5f);
+    in = read_port(pad_port(stick, stick), PortConfig());
+    CHECK(std::abs(int(in.frame.throttle) - 2048) <= 40);
     // The pad's directions taken by something else (the PIT STOP menu): they do not steer.
     menu = pad_of({PadButton::Left, PadButton::Cross});
     CHECK(read_port(pad_port(menu, menu), PortConfig()).frame.steer == 2 && read_port(pad_port(menu, menu), PortConfig(), Mode::DriveNoDirections).frame.steer == 0);

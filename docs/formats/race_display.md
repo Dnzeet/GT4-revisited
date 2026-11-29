@@ -751,7 +751,21 @@ the lap's time and the best lap as the single race's, no place, and in place of 
 test's three target times (its RACE row's gold, silver and bronze) each by its trophy (`mark_1st`,
 `mark_2nd`, `mark_3rd`; RaceLicenseDisplay::vf9 names them and `pylon`). ❓ Drawn here at the
 picture's places: trophies centred at x 485, y 100 / 128 / 156, the times ending at x 608 on
-baselines 8 below; the pylon count is not drawn.
+baselines 8 below.
+
+A test that counts cones (the coffee breaks with 100 or 50: RaceLicenseDisplay set up at 0x3BD974 .. 0x3BD9D8, shown by vf2
+0x3BCE70 while the conductor's cone count 0x35DF00 is over 0, on the display's fader) shows the cones knocked down of the
+test's ("%d/%d", a `RaceRichCountDisplay` at the lap count's place: 135, 74, 100 wide, anchors 6 and 1) in place of the lap
+count, and the picture `pylon` drawn 30 x 35 at (135, 20), anchors 6 and 0, in place of the word "Lap". ✔ The original's
+coffee break on a console: "3/100" under a cone.
+
+**Best Lap** (RaceDisplay::vf52 0x39F160) by the race's class (+0xD68, vf95; table 0x6A06C0 for classes 3 .. 18): classes
+3 .. 11 and 15 .. 18 (the free run's 11, the license test's and the time trial's) the race's best-lap recorder's time (race
++0x968; the recorder at +0x960 holds the lap the ghost is made of, kept for the sequence's next runs, replaced by a loaded best
+lap), so a retry shows the visit's best; Arcade's 1, the free practice's 12, an event's 13 and a championship's 14 the car's
+own best lap in this run (car +0x71C). The section times' and the lap line's gaps in those tests are to the same recorder's
+times (its split times at +0x928 + 4 x the split, 0x35E6B0; its lap, 0x35E740), none while it has none: never to another
+car, a pace car included.
 
 ### The endurance words
 

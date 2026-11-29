@@ -724,10 +724,21 @@ void RaceHud::Impl::draw_top(const HudState& s) {
         draw_text(font("FC_26"), at.x + at.w / 2 - 1 + (digit == 1 ? 4.0f : 0.0f), at.y + at.h - 19, kCentered | kMiddleOfLine, kTextGray, o,
                   std::string(1, char('0' + digit)));
     }
-    if (const DisplayPlace* p = cur->find(element::kLapWord); p && s.show_lap && !s.no_lap) draw_at("JP/lap", *p, kNeutral, o);
-    if (const DisplayPlace* p = cur->find(element::kLapCount); p && s.show_lap && !s.no_lap) {
+    // A license test that counts cones (RaceLicenseDisplay: set up 0x3BD974 .. 0x3BD9D8, shown by vf2 0x3BCE70 while the test's
+    // cone count 0x35DF00 is over 0, on the display's fader): in place of the lap count, the cones knocked down of the test's
+    // (a RaceRichCountDisplay at the lap count's place, 135, 74, 100 wide, the same anchors), and in place of the word "Lap"
+    // the picture `pylon` drawn 30 x 35 at (135, 20) (✔ the original's coffee break on a console: "3/100" under a cone).
+    const bool cone_count = s.license && s.cones_total > 0;
+    if (const DisplayPlace* p = cur->find(element::kLapWord); p && cone_count) {
+        DisplayPlace q = *p;
+        q.y = 20, q.w = 30, q.h = 35;
+        draw_at("pylon", q, kNeutral, o);
+    }
+    if (const DisplayPlace* p = cur->find(element::kLapWord); p && s.show_lap && !s.no_lap && !cone_count) draw_at("JP/lap", *p, kNeutral, o);
+    if (const DisplayPlace* p = cur->find(element::kLapCount); p && ((s.show_lap && !s.no_lap) || cone_count)) {
         char buf[32];
-        if (s.laps > 0) std::snprintf(buf, sizeof buf, "%d/%d", std::clamp(s.lap, 0, 999), s.laps);
+        if (cone_count) std::snprintf(buf, sizeof buf, "%d/%d", std::clamp(s.cones, 0, 999), s.cones_total);
+        else if (s.laps > 0) std::snprintf(buf, sizeof buf, "%d/%d", std::clamp(s.lap, 0, 999), s.laps);
         else std::snprintf(buf, sizeof buf, "%d", std::clamp(s.lap, 0, 999));
         // By its width from the anchor, squeezed into the element's width; the baseline at y.
         const FontSpec f = font("FC_26", 80);

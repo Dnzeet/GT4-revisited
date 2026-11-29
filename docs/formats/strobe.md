@@ -391,8 +391,10 @@ failed) and, unless it is 3, plays on at the label `PASSED` (frame 72); frames 1
 page. Its first track is a picture the program supplies (kind 7, no name): **the race's live
 picture**, 300 x 225 at its scale, which starts at 2.13 (the whole frame) and shrinks to (214, 239)
 over the page's first frames; over it the run's time and its gap in red (`GetTime()`,
-`GetTimeDif()`: seconds with three decimals, "133.366" and "+122.066" in the original's B-1 run,
-the gap to the bronze time; a run failed by the test's rules has no time: "-'--.---" and no gap (its end 0x3F8980 sets the
+`GetTimeDif()`, both written by the program's time writer 0x42E478: M'SS.mmm, H:MM'SS.mmm past an hour, the dashes
+for none). A graded run (0x3E1C80, from ResultLicense::vf4) shows its time alone ("0'10.832", 11-license-tt
+`b1_pass_result_live_scene.png`); a timed run without a grade (0x3E1EA0, at the run's end) its time and "+" its gap to the
+bronze time ("1'33.366" and "+1'22.066" in the original's B-1 run, 05-gtmode `37_license_test_fail_page.png`); a run failed by the test's rules has no time: "-'--.---" and no gap (its end 0x3F8980 sets the
 conductor's result word +0x88 to -1 and its time +0x8C to none, 0x157529FF, and pushes event 10; on that event 0x3E1EA0
 writes the page's time from +0x8C and a gap only beside a time). The test page's Best is the visit's best graded time
 whatever came after it (race_flow.md "BestTime"; ✔ ours by picture, a pass then a rule fail: the FAIL page's dashes, then
@@ -438,7 +440,7 @@ page's timing against the original's pass (18-round4-gt `license_b1_whole_test_p
 from the stop): the title 0.1 s after, the time 0.6 s, the trophy fading in from 1.2 s (the original's 0.1 .. 0.3, 0.5 .. 0.7,
 1.3 s). ❓ The original fades the race display out over about 0.3 s as the title comes; ours takes it away at once.
 Here: the grade from the run's time against the page's gold, silver and bronze times (❓ the
-tests' own failing rules are not read), the gap to the next grade up, the title from the race code
+tests' own failing rules are not read), the time and the gap as the program writes them, the title from the race code
 (❓ the program's title routine is not read); RETRY runs the test again at once.
 
 ## The race monitor (`racemonitor.strb`)

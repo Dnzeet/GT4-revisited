@@ -21,7 +21,7 @@
 - **Program analysis**: `engine/gt3r/tools/re` with `~/gt3re-venv/bin/python -I` (see
   `docs/REVERSE_ENGINEERING.md` for this program's segment addresses). Outputs go outside the
   repository.
-- The repository is private for now: do not mention it in the public GT3 Revisited repository.
+- The repository is public, and GT3 Revisited's repository may mention it (commits, comments, pull requests).
 - **Outside sources**: the Gran Turismo modding hub (nenkai.github.io/gt-modding-hub) and the MIT
   format templates (Nenkai/GT-File-Specifications-Documentation) may be read for facts. Do not
   read or use Nenkai/PDTools or Nenkai/GTPS2ModelTool: their authors forbid AI use of those

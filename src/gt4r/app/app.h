@@ -79,6 +79,9 @@ public:
     // The on-screen controls fade out 3 s after the last touch while this screen only shows something watched (a replay, a
     // demonstration); a touch then brings them back and presses nothing (TouchControls::set_fade).
     virtual bool touch_fades() const { return false; }
+    // The driving layout shows NOS, held the nitrous (input/player_controls.h kNitrousControl): while the player's own car,
+    // driven, has nitrous to fire.
+    virtual bool touch_nitrous() const { return false; }
     // Android's back button here: Start (a race the player drives pauses), else Triangle (back). Either is pressed for one frame
     // only, so what it closes does not see it held after (App::event).
     virtual bool back_is_start() const { return false; }

@@ -916,7 +916,7 @@ public:
     const WorldSetup& world_setup() const { return world_->setup(); }
     // What the player chose for his car (the next run's).
     void set_player(const RaceWorld::PlayerChoice& c) { stale_ = world_->set_player(c) || stale_; }
-    // The player's car's parts and settings from the next run on (Arcade's Quick Tune).
+    // The player's car's parts and settings from the next run on.
     void set_player_equipment(const sim::Equipment& eq) {
         setup_.player_equipment = eq;
         world_->set_equipment(0, eq);
@@ -4821,8 +4821,18 @@ private:
         demo_ = demo;
         reported_ = false;
         replay_picture_.clear();
-        if (menus_ && !sequence_.empty()) race_->set_bspec_book(menus_->game().race.bspec_book, menus_->game().race.bspec_course_marks);
-        if (menus_ && !sequence_.empty()) race_->set_player_condition(menu::race_condition(menus_->game(), menus_->game().race.garage_slot));
+        if (menus_ && !sequence_.empty()) {
+            const menu::GameState& game = menus_->game();
+            race_->set_bspec_book(game.race.bspec_book, game.race.bspec_course_marks);
+            const int slot = game.race.garage_slot;
+            race_->set_player_condition(menu::race_condition(game, slot));
+            // The pre-race settings menu can edit the garage car or switch its active sheet.
+            if (const auto eq = menu::race_equipment(game, slot);
+                eq && (!setup_.player_equipment || eq->bytes != setup_.player_equipment->bytes)) {
+                setup_.player_equipment = eq;
+                race_->set_player_equipment(*eq);
+            }
+        }
         if (menus_ && sequence_ == "championship") {
             const auto& series = menus_->game().series;
             race_->set_last_race(series.race_count > 0 && series.races_run + 1 >= series.race_count);

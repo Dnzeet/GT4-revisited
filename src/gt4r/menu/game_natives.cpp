@@ -1133,11 +1133,19 @@ save::Result GameNatives::write_game(const std::string& title) {
     return r;
 }
 
+static void restore_career_page(GameState& s) {
+    // The course page needs the live event menu stack. On a fresh load the map also
+    // handles the prompt to resume a suspended championship.
+    if (s.major_menu_project == "gtmode" && s.major_menu_page == "EventCourseRoot") s.major_menu_page.clear();
+}
+
 save::Result GameNatives::load_game() {
     GameState& s = state();
     const save::Result r = card().load(s);
-    if (r == save::Result::Ok) s.card.has_game_data = true, s.valid_game_data = true, saved_print = 0, prologue_from_state(*this), rt.options_changed();
-    else unreadable = true;
+    if (r == save::Result::Ok) {
+        restore_career_page(s);
+        s.card.has_game_data = true, s.valid_game_data = true, saved_print = 0, prologue_from_state(*this), rt.options_changed();
+    } else unreadable = true;
     return r;
 }
 
@@ -1216,8 +1224,10 @@ Value GameNatives::make_card_manager(Args a) {
         if (!s->card.connected) return text("DEVICE_ERROR");
         if (!there()) return text(s->card.has_game_data ? "OK" : "FILE_NOT_FOUND");
         const save::Result r = self->card().load(*s);
-        if (r == save::Result::Ok) s->card.has_game_data = true, self->saved_print = 0, prologue_from_state(*self), self->rt.options_changed();
-        else if (!console) self->unreadable = true;
+        if (r == save::Result::Ok) {
+            restore_career_page(*s);
+            s->card.has_game_data = true, self->saved_print = 0, prologue_from_state(*self), self->rt.options_changed();
+        } else if (!console) self->unreadable = true;
         return text(r == save::Result::Ok || r == save::Result::DeviceError || r == save::Result::InvalidFile ? save::result_name(r) : "");
     });
     // loadInstance(manager): [result, game] of the card's game beside the one played, a game object with its garage (Arcade's

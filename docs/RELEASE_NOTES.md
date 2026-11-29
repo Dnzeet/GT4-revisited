@@ -1,3 +1,30 @@
+# GT4 Revisited 0.1.1
+
+Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLAYING.md](PLAYING.md).
+
+- Start up: the game starts at the Polyphony Digital logo, and any button skips the opening movie
+- Menus step evenly at the display's rate (no more stutter), and the first car page opens without a hitch
+- Gran Turismo mode's map: only the focused place's model spins
+- License tests: Next Test goes on to the next test, also in a new game with no car; the results page writes times as M'SS.mmm; the page before a first run plays the test's demonstration behind it; the best lap and gaps are kept; the coffee breaks' cones and bronze times are right
+- Tune shop: the "now working" wait takes one second, and its progress bar fills
+- GT Auto's wing shop shows the wing on the car, and the menus show the car's fitted wing
+- A course that can only be driven one way (the Nürburgring) no longer leaves a blank course page
+- No autosave while an event's own menus run, so a game saved there no longer loads into a blank course page
+- Race: no plain results page for a frame when the car finishes
+- Race: wheel dust and smoke follow the simulation (dust off the road shows)
+- Race HUD: the roof view shows the small panel; the gap's car picture is the front view at an angle
+- Controls: analog throttle and brake reach the full pedal in every layout (the right stick in the original layout too)
+- DualSense: a gentler throttle-trigger buzz for wheel slip
+- GT4R menu: lists scroll with a finger's drag
+
+### From GT3 Revisited's engine (0.9.0 to 0.9.2)
+
+The engine changes that reach GT4 Revisited:
+
+- Car textures: a texture held to a region of its picture no longer shows the picture next to it at its edge (black streaks down the rear quarters of some cars, such as the European disc's Yaris RS Turbo). By Matthew Pulsipher ([GT3 Revisited #547](https://github.com/matt-pulsipher/GT3-revisited/pull/547))
+- Mods: a .zip whose names are not in UTF-8 (Windows' compressed folders, older archivers) installs, and a mod archive's error ends the install with its message instead of closing the program. By Matthew Pulsipher ([GT3 Revisited #544](https://github.com/matt-pulsipher/GT3-revisited/pull/544))
+- Loading: copies of a texture share their texels, and their content hash is made once and faster. Part of the race-load work by Takayoshi Kawamorita (@takamorita, [GT3 Revisited #532](https://github.com/matt-pulsipher/GT3-revisited/pull/532))
+
 # GT4 Revisited 0.1.0
 
 The first release. Gran Turismo 4 played from a disc image of your own copy, on GT3 Revisited's

@@ -309,7 +309,11 @@ up as part of a composite's update, the allocation top down as part of its draw.
 part when it is no face (`is_face` 0; the `...Face` classes are faces), is visible and its
 `packing` equals the box's. What a child asks (0x263B80): its size, or with `packing` its
 request on the axes it allocates (`pack_allocate_x/y`, on), at least `minimum_width/height`;
-a text its measured size. **HBox / VBox** (mDBox, 0x2E9880, 0x2E99E0): one after another with
+a text its measured size. A text face is measured only when it has been marked, not every
+picture (its slot 92, 0x245950): a flag at +0x114, set when the face is made and by 0x245270
+(reached from the face's `text` and `value` setters, 0x244548, and from its layout's load,
+slot 64), makes the request measure the text (0x2452A8), clear the flag and keep the size at
++0x118, +0x11C; otherwise the kept size is given. **HBox / VBox** (mDBox, 0x2E9880, 0x2E99E0): one after another with
 `spacing` (between two or more), the pads (`border_width` / `border_height` set both of an
 axis, `pad_*` one side); the room left shared by the expanding children (`pack_expand_*`,
 `x_expand`), a filling one (`pack_fill_*`) takes its share, else it sits in its middle;

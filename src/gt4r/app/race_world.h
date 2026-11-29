@@ -32,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <variant>
+#include <cstring>
 #include <span>
 #include <string>
 #include <vector>
@@ -444,6 +445,15 @@ public:
     // The car's gearbox is a stepless one (0x3F1F78).
     // The race display's G meter (RaceDisplay::vf2 0x39E1E0 into RaceSimplePanel::vf27): the car's follower of its
     // lateral acceleration (F +0x560, 0x35DE20) over -9.81, in g: false off Gran Turismo 4's rules.
+    // A car's odometer as the race display reads it (RaceDisplay::vf2 0x39E234: the car's condition block, +0x6DC, whose
+    // first word the step adds each step's distance to, 0x35DD00), in meters: none off Gran Turismo 4's rules.
+    std::optional<u32> odometer(size_t i) const {
+        if (!session_ || !session_->gt4_rules() || i >= session_->cars().size()) return std::nullopt;
+        const std::array<u8, 0x20> c = session_->condition(i);
+        u32 m;
+        std::memcpy(&m, c.data(), sizeof m);
+        return m;
+    }
     bool meter_g(size_t i, float& g) const {
         if (!session_ || !session_->gt4_rules() || i >= session_->cars().size()) return false;
         g = -session_->gt4_record(i).speeds.g_follow.host() / 9.81f;

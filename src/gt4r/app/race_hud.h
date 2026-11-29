@@ -70,7 +70,8 @@ struct HudState {
     float lateral_g = 0;              // the G meter's value in g: the sideways push felt (+ right: the point to the right)
     float throttle = 0, brake = 0;    // the pedals, 0..1
     int suggested_gear = -1;          // the gear the car's driver would take for the corner ahead (-1 none)
-    float trip_m = 0;                 // metres the car ran this race (the trip meter)
+    float trip_m = 0;                 // meters the car ran this race: the odometer's figure without one
+    std::optional<u32> odometer_m;    // the car's odometer (meters, its condition block's)
     float fuel = 1, tire_wear = 1;    // 0..1 left
     std::optional<float> nitrous;    // fraction left when the car has a kit
     // The tire diagram, drawn only in a race that wears its tires (RaceTireWearDisplay's flag):

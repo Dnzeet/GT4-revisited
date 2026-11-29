@@ -164,7 +164,7 @@ leftover: the `DC_*`, `FC_16` and `FC_20` names are not in the program either.
 | `hb_24` | 0x20-0x17F | 30, 19 | A-spec points lines (`hb_24#1`, `hb_24#1*130,130`) |
 | `hm_16` | 0x20-0x17F | 25, 15 | Race information (`hm_16#1`), the replay plate (`hm_16*80,80#1`) |
 | `GT4meter` | 0x30-0x52 | 18, 13 | Digital speed, gear (`GT4meter#1`) |
-| `GT4oddmeter` | 0x30-0x39 | 10, 8 | The trip meter (`GT4oddmeter#1`) |
+| `GT4oddmeter` | 0x30-0x39 | 10, 8 | The odometer (`GT4oddmeter#1`) |
 | `hc_20` | 0x20-0x17F | 28, 19 | Fuel figures of the hybrid panel (`hc_20*108,108`) |
 
 The text renderer's pen flags (the word at the renderer + 4, used by the formatted draw; the
@@ -309,7 +309,7 @@ C = 320; B = 452 (driver's views) or 464 (chase views).
 | Speedometer (0x6C) | `RaceOnboardSpeedmeter` | `speed_*` | C - 168, B - 100 | 130, 100 | 0, 0 |
 | Rev counter (0xC8) | `RaceOnboardTachometer` | `rev_*` | C + 168, B - 100 | 130, 100 | 1, 0 |
 | Boost gauge (0x964) | `RaceBoostmeter` | `boost` | C + 175 (+8 with a flag ❓), B - 21 | 54, 54 | 0, 1 |
-| Trip meter (0x9C0) | `RaceOdometer` | | C - 103, B - 45 | text | 2, 1 |
+| Odometer (0x9C0) | `RaceOdometer` | | C - 103, B - 45 | text | 2, 1 |
 | Digital speed (0x9E8) | `RaceDigitalSpeedmeter` | | C - 2, B - 41 | text | 2, 1 |
 | Unit (0xC08) | `RaceTexturePanel` | `kmph` or `mph` | C, B - 24 | 28, 9 | 2, 1 |
 | Gear (0xA20) | `RaceShiftPositionDisplay` | `gear_base` | C, B - 64 | 24, 26 | 2, 1 |
@@ -338,13 +338,14 @@ zeroed by the race's flag): no arc at the Ice Arena (✔ the original's `35-ice-
 with `fuel_on`; the nitrous gauge for the player's car when it has a kit, its share above 0, by what is left of its
 stock, `RaceWorld::nitrous_share`). Sign
 colors: `sign_asm` 0x80E3B896, the other two 0x800000C8. Draw order: plate, the two dials'
-shadows, trip meter, shift lamp, the two dials, boost gauge, gear, suggested gear, digital
+shadows, odometer, shift lamp, the two dials, boost gauge, gear, suggested gear, digital
 speed, tire wear, signs, unit, G meter, bars.
 
-The race display draws the signs, the shift lamp, the G meter and the trip meter at these places
+The race display draws the signs, the shift lamp, the G meter and the odometer at these places
 (`RaceHud::Impl::draw_small_parts`); ❓ judged: the signs stay unlit (a third of their color: the
-simulation does not say when an aid works), the lamp lights past 97 % of the red line, the trip meter counts whole
-miles or kilometres of the race. Not drawn: the boost gauge.
+simulation does not say when an aid works), the lamp lights past 97 % of the red line. The odometer shows the car's
+(`RaceOdometer` in "Other parts"; a run off Gran Turismo 4's rules, whole miles or kilometers of the
+race). Not drawn: the boost gauge.
 
 **The G meter** (`RaceSideGravityMeter`, vf5 0x3AB240): `RaceDisplay::vf2` gives the panel (vf27 0x3A84A4, the meter's
 +0x1C) the car's follower of its lateral acceleration (F +0x560, 0x35DE20: a spring after F +0x554) x -1/9.81 (0x39E1E0),
@@ -521,7 +522,13 @@ its unit not read). Shown when the car has a turbo (a flag from the car set at s
 - `RaceShiftTimingLampDisplay`: `timing_lamp` (8 x 8, a red dot) at its own size, blinking
   while the car's shift-up flag is set. `RaceSuggestedGearDisplay`: a `GT4meter#1` character
   (`"%c"`) that blinks in before corners. `RaceIndicator`: its sign picture tinted with its
-  color, blinking. `RaceOdometer`: `GT4oddmeter#1`, 6 digits (`"%06d"`), color 0x80E3B896.
+  color, blinking. `RaceOdometer`: `GT4oddmeter#1`, 6 digits (`"%06d"`), color 0x80E3B896. Its
+  figure is the shown car's odometer: each frame `RaceDisplay::vf2` (0x39E234) reads the car's
+  condition block (car + 0x6DC, the garage car's odometer as the race started, plus the distance
+  the step adds, 0x35DD00), takes it in tenths of a mile (160 m) or of a kilometer (100 m) by the
+  speed's unit, at most 999,999,999 (0x3434C8, as the garage's `getOdometer`), and gives a tenth
+  of that, at most 999,999, to the panel (`RaceOnboardPanel::vf28` 0x3A95B8, into +0x9D8). A used
+  car's meter starts at its odometer; a car with no block (Arcade's, a test's) at 0.
   ❓ Their timing constants are in the classes' set-up code (0x3A6B70-0x3A73F4), not listed.
 
 ## The course map (`GTCM`)

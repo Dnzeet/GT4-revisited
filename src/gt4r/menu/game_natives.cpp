@@ -1462,7 +1462,10 @@ void complete_race_request(Runtime& rt, RaceRequest& r) {
         return;
     }
     if (s.riding_car >= 0 && size_t(s.riding_car) < s.garage.size() && s.garage[size_t(s.riding_car)].used) {
-        const GarageEntry& e = s.garage[size_t(s.riding_car)];
+        GarageEntry& e = s.garage[size_t(s.riding_car)];
+        // The riding car always has its record (0x435388 makes one for a car never driven: as sold, with its odometer), so
+        // the race starts from its condition block and gives it back.
+        if (!e.record) e.record = car_from_entry(d, s, s.riding_car, false)->own;
         r.car = e.car, r.garage_slot = s.riding_car;
         r.paint = e.record ? s8(e.record->active()[0x18]) : e.paint;
     }

@@ -751,9 +751,14 @@ whatever the option says; on a wider one a half's display keeps to the screen's 
 The original's B-1 (reference `05-gtmode/37_license_test_b1_driving.png`): the laps "1/1", the map,
 the lap's time and the best lap as the single race's, no place, and in place of the last lap the
 test's three target times (its RACE row's gold, silver and bronze) each by its trophy (`mark_1st`,
-`mark_2nd`, `mark_3rd`; RaceLicenseDisplay::vf9 names them and `pylon`). ❓ Drawn here at the
-picture's places: trophies centred at x 485, y 100 / 128 / 156, the times ending at x 608 on
-baselines 8 below.
+`mark_2nd`, `mark_3rd`; RaceLicenseDisplay::vf9 names them and `pylon`). Each is a `RaceTimeDisplay` (members 0x3F30,
+0x3FA0, 0x4010; set up by vf9 0x3BD150: its picture the trophy, +0x44 / +0x45 = -15, 8; `hn_20R`) placed by vf34 (0x3BD808,
+which also hides the last lap, its word and the refuel bar): x 608, y 110 / 138 / 166, own size, anchors 13 and 0. So the
+time ends at x 608 tied to the screen's right side (704 on a 16:9 picture, under "Best Lap"), on baselines 110, 138 and 166,
+and the trophy's right bottom corner is 15 units left of the time and 8 below its baseline. ✔ The original's B-1 at 4:3.
+vf34 also places a second set (members 0x4080 + 0x94 k: the trophy with the words `Rank1st` .. `Rank3rd` in `hn_20R`, x 584,
+anchors 14 and 0, the same baselines); vf25 (0x3BD030) draws the times while the display's +0x4380 is set (from 0x3BD5A8),
+else that set. ❓ When +0x4380 is clear not read; ours draws the times.
 
 A test that counts cones (the coffee breaks with 100 or 50: RaceLicenseDisplay set up at 0x3BD974 .. 0x3BD9D8, shown by vf2
 0x3BCE70 while the conductor's cone count 0x35DF00 is over 0, on the display's fader) shows the cones knocked down of the

@@ -555,6 +555,15 @@ constructors' (`MILD`, `STEREO`, `NONE`, `SUBJECTIVE`, `STANDARD` / `SUPER_FINE`
 the zone, the credits a new game has (10,000), the music play lists. A loaded game's credits
 then come from the garage file.
 
+**Money.** The program's money text (0x42E6B8; Japan's SCPS-17001 0x4272E8, the same routine) writes "--" for
+nothing, else the sum times the price magnification (0x42E440: 100 when the program's region string is "jp", else 1)
+with a comma every three digits. On the Japanese disc every sum the money text writes is therefore 100 times what is
+kept: a new game's 10,000 credits show as 1,000,000, the Ford Ka '01's 12,920 as 1,292,000. The money text is used by
+MGame's `money` and `getTotalPrizeMoney` and by `MUtility.GetMoneyString` (the only callers of 0x42E440 besides
+`GetPriceMagnification`, which no script on the disc calls). What is kept, compared (`isEnoughMoney`) and added
+(`incMoney`) is the disc's own sum, and so is a number a script's format writes with "%d" (an event's
+"Cr.%d or more", `getNeedPrice`). Prologue's program has no money text.
+
 **The memory card** (`menu::MMemoryCardManager`, 0x17AC20): the card in slot 1 is the folder
 `<data folder>/memorycard/`, holding the game's own files (save.md): `saveNew`, `save`, `load`,
 `isExist`, `readSize`, `remove` and the file's `size` are real; a game survives a restart and
@@ -573,7 +582,7 @@ counters, the calendar and its diary, the garage's list with each driven car's r
 records, the presents, the used cars sold, the favorites, the championship left. The natives
 over it are the program's, with their addresses in save.md and here:
 
-- **MGame**: `money` is the money text ("10,000"; "--" for nothing, 0x42E6B8), `incMoney` has
+- **MGame**: `money` is the money text ("10,000"; "--" for nothing, 0x42E6B8; see "Money" below), `incMoney` has
   no cap (the scripts keep theirs); `getScore` with commas; `getTotalRankCount(i)`;
   `getAspecDistance` in the player's unit; the menu stack (0x42FD00 on): the names one after
   another, each ended by a 0, in 0x100 bytes (a name that would reach the last byte is not
@@ -915,7 +924,7 @@ countries and categories, found in the disc's program file by their content
 
 **Other objects**: `menu::MSystem`, `MLocale`, `MUnit` (the calendar's order by language,
 0x48EE00: year first for JP, KR, TW), `MUtility` (`GetMoneyString`, `GetTimeString` as the
-program's text, `GetPriceMagnification` 100 for "jp"), `MNetwork`, `MShell`, `MProgress`,
+program's text, `GetPriceMagnification` 100 for "jp", see "Money" below), `MNetwork`, `MShell`, `MProgress`,
 `MGamePort` (a controller port's device by name: "USB port1" a wheel's or "DISCONNECT"; Prologue's wheel settings ask it),
 `MGpb` (`context.loadGpb(folder, name)` adds `<folder>/<LANG>/<name>.gpb` to the pictures;
 `existGpbBinary(path)` whether a loaded pack has the picture: the event halls' rows and the dealers' lists pick theirs by it).

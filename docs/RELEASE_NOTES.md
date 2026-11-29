@@ -7,6 +7,7 @@ Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLA
 - Gran Turismo mode's map: only the focused place's model spins
 - License tests: Next Test goes on to the next test, also in a new game with no car; the results page writes times as M'SS.mmm; the page before a first run plays the test's demonstration behind it; the best lap and gaps are kept; the coffee breaks' cones and bronze times are right
 - License tests on the Japanese and European discs: the results page is the disc's own Gran Turismo 4 page in its language (it showed Gran Turismo 4 Prologue's)
+- Japanese disc: credits, prices and prizes show at 100 times the stored sum, as that release writes them (a new game's 10,000 credits show as 1,000,000)
 - Cars whose brake lamps light by script keep their rear plate and other parts with the brake off (the AC Cars 427 S/C's "427" plate showed only while braking)
 - Tune shop: the "now working" wait takes one second, and its progress bar fills
 - GT Auto's wing shop shows the wing on the car, and the menus show the car's fitted wing

@@ -268,6 +268,31 @@ TEST(menu_actors_move_as_the_program_does) {
 
 // The game's state: the options as text and back, the sequencing the scripts set, the race
 // request read once a project finished.
+// The Japanese program's money text: every sum 100 times what is kept ("1,000,000" for a new game's 10,000), by the
+// region's magnification (MUtility.GetPriceMagnification, 0x42E440); what is kept, compared and added stays the disc's.
+TEST(menu_money_text_japan) {
+    for (const char* region : {"us", "jp"}) {
+        menu::RuntimeConfig config;
+        config.console_card = true;
+        config.region = region;
+        menu::Runtime rt(no_files(), config);
+        rt.boot();
+        script::Vm& vm = rt.vm();
+        const Value game = vm.lookup("game"), utility = vm.attribute(vm.lookup("menu"), "MUtility");
+        const bool jp = std::string(region) == "jp";
+        assign(vm, game, "money", Value::integer(10000));
+        CHECK(vm.attribute(game, "money").as_string() == (jp ? "1,000,000" : "10,000"));
+        CHECK(rt.game().money == 10000 && call(vm, game, "isEnoughMoney", {Value::integer(10001)}).i == 0);
+        call(vm, game, "incTotalPrizeMoney", {Value::integer(1500)});
+        CHECK(call(vm, game, "getTotalPrizeMoney").as_string() == (jp ? "150,000" : "1,500"));
+        CHECK(call(vm, utility, "GetMoneyString", {Value::integer(149880)}).as_string() == (jp ? "14,988,000" : "149,880"));
+        CHECK(call(vm, utility, "GetMoneyString", {Value::integer(0)}).as_string() == "--");
+        CHECK(call(vm, utility, "GetPriceMagnification").i == (jp ? 100 : 1));
+        call(vm, game, "incScore", {Value::integer(1234)});
+        CHECK(call(vm, game, "getScore").as_string() == "1,234"); // (the score is not money)
+    }
+}
+
 TEST(menu_game_state) {
     menu::GameState g;
     g.option_defaults("us");

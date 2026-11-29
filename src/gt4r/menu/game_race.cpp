@@ -563,9 +563,9 @@ s64 Runtime::race_finished(const RaceResult& r) {
             work.set("GrandPrize", s32(grand));
             work.set("SeriesRank", s32(rank));
         }
+        // (The race's prize and the grand prize are paid apart: the scripts pay `prize` and `GrandPrize` each.)
         s.total_prize_money += prize + grand;
         work.set("prize", s32(prize));
-        prize += grand;
         break;
     }
     case RaceResult::Kind::Mission: {

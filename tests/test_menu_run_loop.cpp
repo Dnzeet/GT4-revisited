@@ -225,7 +225,8 @@ TEST(disc_gt_mode_loop_championship) {
         CHECK(g.series.label == "jp_mazda_roadster_0500" && g.series.races_run == k && g.series.race_count == 5 && g.series.entrants.size() == 6);
         if (g.series.entrants.size() >= 2)
             CHECK(g.series.entrants[0].points == (k >= 2 ? 10 * k - 4 : 10) && g.series.entrants[1].points == (k >= 2 ? 6 * (k - 1) + 10 : 6));
-        CHECK(paid > 0 && q.work().get("prize") > 0 && q.work().get("GrandPrize") == (k == 5 ? q.work().get("GrandPrize") : 0));
+        // The race's own prize, also on the last race: the grand prize is paid apart (`GrandPrize`).
+        CHECK(paid > 0 && q.work().get("prize") == paid && q.work().get("GrandPrize") == (k == 5 ? q.work().get("GrandPrize") : 0));
         if (k == 5) {
             grand = q.work().get("GrandPrize");
             CHECK(grand > 0 && q.work().get("SeriesRank") == 0);
@@ -260,7 +261,7 @@ TEST(disc_gt_mode_loop_championship) {
         }
     }
     std::printf("  five races: %lld credits with a grand prize of %lld\n", static_cast<long long>(total), static_cast<long long>(grand));
-    CHECK(g.money == money + total);
+    CHECK(g.money == money + total + grand);
     // The championship's own record: won.
     script::Vm& vm = f.rt->vm();
     const Value label[1] = {Value::string("jp_mazda_roadster_0500")};

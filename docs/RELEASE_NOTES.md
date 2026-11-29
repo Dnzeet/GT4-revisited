@@ -6,6 +6,7 @@ Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLA
 - Menus step evenly at the display's rate (no more stutter), and the first car page opens without a hitch
 - Gran Turismo mode's map: only the focused place's model spins
 - License tests: Next Test goes on to the next test, also in a new game with no car; the results page writes times as M'SS.mmm; the page before a first run plays the test's demonstration behind it; the best lap and gaps are kept; the coffee breaks' cones and bronze times are right
+- Cars whose brake lamps light by script keep their rear plate and other parts with the brake off (the AC Cars 427 S/C's "427" plate showed only while braking)
 - Tune shop: the "now working" wait takes one second, and its progress bar fills
 - GT Auto's wing shop shows the wing on the car, and the menus show the car's fitted wing
 - A course that can only be driven one way (the Nürburgring) no longer leaves a blank course page

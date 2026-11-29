@@ -1038,6 +1038,14 @@ float RaceWorld::fuel_share(size_t i) const {
     return tank > 0 ? std::clamp(session_->fuel(i) / tank, 0.0f, 1.0f) : 1.0f;
 }
 
+std::optional<float> RaceWorld::nitrous_share(size_t i) const {
+    if (!session_ || !session_->gt4_rules() || i >= session_->cars().size()) return std::nullopt;
+    const auto& fuel = session_->gt4_record(i).drive.fuel;
+    const float capacity = fuel.nitrous_stock.host();
+    if (capacity <= 0 || fuel.nitrous_share.host() <= 0) return std::nullopt;
+    return std::clamp(fuel.nitrous_left.host() / capacity, 0.0f, 1.0f);
+}
+
 int RaceWorld::penalty_seconds(size_t i) const { return session_ && i < car_visuals_.size() ? session_->penalty_seconds(i) : 0; }
 
 void RaceWorld::aid_status(size_t i, u8& asm_status, u8& tcs_status) const {

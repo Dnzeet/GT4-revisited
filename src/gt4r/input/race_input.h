@@ -35,9 +35,11 @@ struct GamePort {
     // A stick's value finer than its byte (-1 .. 1; NaN: the byte's), by the axis' place 0 .. 3: ours, for pads whose sticks have
     // more than 256 steps. Steering alone reads it.
     std::array<float, 4> fine{NAN, NAN, NAN, NAN};
-    // A trigger's travel (0 .. 1; NaN: none), for L2 and R2: ours, for pads without a DualShock 2's pressures. Where the button
-    // accelerates, brakes or reverses, the travel does so as an axis.
-    std::array<float, 2> trigger{NAN, NAN};
+    // A button's travel (0 .. 1; NaN: none), by its place in the settings (Left, Right, Up, Down, Triangle, Circle, Cross, Square,
+    // L1, R1, L2, R2): ours, for pads without a DualShock 2's pressures, where an analog source (a trigger, a stick, a pedal)
+    // presses the button part way. Where the button accelerates, brakes, reverses or is the side brake, the travel does so as
+    // an axis.
+    std::array<float, 12> travel{NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN};
 
     bool button(int bit) const { return (buttons >> bit) & 1; }
     void set(int bit, bool on = true) { buttons = on ? buttons | (u64(1) << bit) : buttons & ~(u64(1) << bit); }

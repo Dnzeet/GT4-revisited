@@ -315,43 +315,46 @@ A race pauses when its window loses the focus (unless the controller is set to k
 the pad or wheel is unplugged. Rumble, triggers and force feedback are sent only while you drive: they
 stop on a pause, a replay, the menus and the end of a run.
 
-## Racing others (Multi-LAN Race)
+## Racing others (Online battle)
 
-Arcade's *Multi-LAN Race* races other copies of the game, up to six players, each with his own car, with the game's own
-pages. Both need the same disc (a modified copy meets only the same modified copy), and Gran Turismo 4: Prologue has no such
-race.
+*Online battle* on the home screen, or Arcade's *Multi-LAN Race*, opens the online lobby: up to six copies of the game
+race each other, each player with their own car. Every copy needs the same disc (a modified copy meets only the same modified
+copy), and Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where it was opened.
 
-1. Arcade, *Multi-LAN Race*, or *Online battle* on the home screen, which opens the same page at once (your saved game's
-   garage and favorites with it); leaving that page, or the lobby, goes back to the home screen. The page that opens connects: a lobby found on the local network is listed (Cross joins it);
-   *Open a lobby* makes one; *Join by address* takes the address the host's panel shows (UDP port 47634). *Open a lobby with a
-   code* and *Join with a code* go through a server, for players who are not on one network: the first time it asks which
-   server to use, and nothing is sent to any before that. Your own server can be typed.
-2. The host chooses: how many players the menus wait for, laps, tire wear and boost (the 2 Player Battle's options), a power
-   limit, garage cars or cars as sold, every car or the favorites alone (as the original), and above which round trip two
-   cars do not touch.
-3. *Waiting for connection*: a panel lists the players with their links and the rules, and for a lobby with a code the code
-   to pass on. The host's Start begins with those who are there. Select opens the panel on the pages after it: the host
-   removes a player with Square, and Start leaves the lobby.
-4. The course: whoever takes one first takes it for all. Then everyone's car: the makers, the garages of the memory cards
-   (1 and 2), the favorites; its color, gearbox, aids and tires. The race starts when everyone is through. A car the host does
-   not let race is told there; a car that is different on another machine's disc is named on the panel and the race does not
-   start with it.
+1. The first page connects. *Create a session* and *Join with a code* go through a relay server, for players who are not
+   on one network: the first time, the server's name is offered to confirm or change, and nothing is sent to any server
+   before that. *Host by address* opens a lobby on the local network (UDP port 47634, or one of the next three); *Join by
+   address* takes the host's address. Lobbies found on the local network are listed below the relay server: Cross joins one.
+2. The lobby: the grid of players with their cars, whether they are ready and their round trip; the race rules; your car;
+   and the session. The host chooses the course (every course of the disc, whatever your saved game has open), the laps,
+   above which round trip two cars drive through each other, tire wear, the boost for the cars behind, and the car rules: a
+   power limit, garage cars or not, and every car or each player's favorites alone. Everyone else sees them.
+3. Your car: Cross on *Change car* opens the car picker; Left and Right step through your saved game's garage cars, which
+   race with their parts, settings and condition. Then its color, the transmission and the aids. A car the host's rules do
+   not allow is marked, and you cannot ready up with it.
+4. Each guest readies up; the host's *Start race* begins once everyone is ready and every car races on every copy (a car
+   another copy's disc builds differently is named). *Remove a player* is the host's.
 5. The race goes on for nobody's pause: Start opens a window to leave it. The names stand over the cars, the map has the
    players' letters, the list at the right the order. A player whose connection goes leaves the race; the others race on.
-6. After the results the host takes everyone back to the course page for another race.
+6. After the results everyone is back in the lobby for another race.
 
-Copies of two versions of the game may not meet: the page says which must be updated. The server is kept in `config.ini`,
-with the rules a host chose:
+Copies of two versions of the game may not meet: the page says which must be updated. The lobby's choices are kept in
+`config.ini`:
 
 ```
 [online]
-server =                 ; none until you choose one (Settings > Disc & saves, or the page that asks)
+server =                 ; none until you choose one (Settings > Disc & saves, or the lobby's first page)
 port = 47634             ; the local network's (the next three are tried too)
-players = 2              ; 2 .. 6: how many the menus wait for
+name = Player1           ; what the others see
+course = tsukuba         ; the host's
+laps = 2
+ghost_ms = 150           ; contact up to this round trip; 0: always
+tire_wear = 0
+boost = 0                ; 0 none, 1 weak, 2 strong
 max_power = 0            ; PS; 0: no limit
 garage_cars = 1          ; 1 | 0: cars as sold alone
-any_car = 1              ; 1 | 0: the favorites alone
-ghost_ms = 150           ; contact up to this round trip; 0: always
+any_car = 1              ; 1 | 0: each player's favorites alone
+car = ...                ; your car, its paint, gearbox (at | mt), asm, tcs
 ```
 
 ## What works

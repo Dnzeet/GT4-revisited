@@ -2,6 +2,7 @@
 
 Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLAYING.md](PLAYING.md).
 
+- Online battle: its own lobby, shared with GT3 Revisited, in place of Arcade's LAN Battle pages: every course of the disc, whatever your saved game has open; your garage's cars; the host's rules and everyone's readiness on one page
 - Start up: the game starts at the Polyphony Digital logo, and any button skips the opening movie
 - Menus step evenly at the display's rate (no more stutter), and the first car page opens without a hitch
 - Gran Turismo mode's map: only the focused place's model spins

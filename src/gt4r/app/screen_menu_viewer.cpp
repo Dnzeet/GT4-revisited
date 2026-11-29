@@ -372,9 +372,8 @@ private:
             // A new game chosen on the saved games' page: Gran Turismo 4's boot at its name entry (Prologue has no such page).
             if (from_boot && !new_card_.empty() && !runtime_->is_prologue()) runtime_->game().next_menu_arg = "EntryRoot";
             if (from_boot && online_start_ && online_->available()) {
-                // The home screen's Online battle: Arcade's Multi-LAN Race asked for at once (the connection's page next), the saved
-                // game loaded; leaving the connection or the lobby is leaving for the home screen.
-                online_->from_home = true;
+                // The home screen's Online battle: Arcade's Multi-LAN Race asked for at once (the online lobby next), the saved game
+                // loaded; leaving the lobby is leaving for the home screen.
                 menu::ask_for_lan_battle(*runtime_);
             } else {
                 online_start_ = false;
@@ -437,9 +436,8 @@ private:
                 advertise_->step(float(n) / 60.0f);
                 return;
             }
-            // (The loading page takes no keys; nor do the pages while the players' panel has them.)
-            const bool panel = online_ && online_->frame(app, m);
-            const bool keys_on = !panel && (!loading_ || !loading_->active());
+            // (The loading page takes no keys.)
+            const bool keys_on = !loading_ || !loading_->active();
             // Select does the same as the button (where the page's scripts do nothing with it).
             if (player_ && keys_on && m.pressed(PadButton::Select) && select_is_ours()) return use_button(app);
             // A button configuration: its table is hidden (hide_key_table); Cross is the Controller Settings button, Triangle
@@ -476,9 +474,9 @@ private:
             if (timing_) uneven_ += steps != 1;
             if (loading_) loading_->step(float(steps) / 60.0f);
             if (timing_ && double(SDL_GetTicksNS() - u0) / 1e6 > 20) LOG_INFO("Menu timing: the scripts took %.1f ms", double(SDL_GetTicksNS() - u0) / 1e6);
-            // The connection before the LAN Battle's pages, and its race (online.h).
+            // The online lobby in place of the LAN Battle's pages (online.h).
             if (online_ && online_->finished(app)) return;
-            // Opened by the home screen's Online battle: back from the connection, or the lobby left or ended, the home screen.
+            // Opened by the home screen's Online battle: back from the lobby, the home screen.
             if (online_start_ && !net::lobby().active() && runtime_->finished() && !runtime_->race_request() && runtime_->wanted_project() == "arcade")
                 return menu::autosave(*runtime_), stop();
             // Started again from the saved games' page: without the opening movie.
@@ -680,7 +678,6 @@ private:
             }
             if (const float cover = runtime_->fade_cover(); cover > 0) ui.fill(x, 0, 640 * scale, 480 * scale, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             if (loading_) loading_->draw(x, scale);
-            if (online_) online_->render(*app_, ui, x, scale);
         }
         // What the scripts did, beside the page (the game itself: only what stopped them).
         const std::deque<std::string>& log = runtime_->log();

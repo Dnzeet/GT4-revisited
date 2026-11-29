@@ -29,10 +29,13 @@ Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLA
 - Mods: a PCSX2 texture pack becomes a mod from the Mods page (computers only), or with `gt4tool pcsx2-pack`
 - Phones and tablets: the frame counter keeps clear of the screen's cutout and rounded corners
 
-### From GT3 Revisited's engine (0.9.0 to 0.9.2)
+### From GT3 Revisited's engine (0.9.0 to 0.9.2, and the changes after it)
 
 The engine changes that reach GT4 Revisited:
 
+- Opponents in mod cars sit on the mod car's own wheel sizes and track (under a mod body they had the donor car's). By Matthew Pulsipher ([GT3 Revisited #564](https://github.com/matt-pulsipher/GT3-revisited/pull/564))
+- Fades between pages end in black, with no faint picture of the page being left while the next one loads. By Takayoshi Kawamorita (@takamorita, [GT3 Revisited #558](https://github.com/matt-pulsipher/GT3-revisited/pull/558))
+- Going from the title to Arcade or Options no longer holds the picture still at the end of the fade: the next page's layouts load while it runs. By Takayoshi Kawamorita (@takamorita, [GT3 Revisited #554](https://github.com/matt-pulsipher/GT3-revisited/pull/554))
 - Car textures: a texture held to a region of its picture no longer shows the picture next to it at its edge (black streaks down the rear quarters of some cars, such as the European disc's Yaris RS Turbo). By Matthew Pulsipher ([GT3 Revisited #547](https://github.com/matt-pulsipher/GT3-revisited/pull/547))
 - Mods: a .zip whose names are not in UTF-8 (Windows' compressed folders, older archivers) installs, and a mod archive's error ends the install with its message instead of closing the program. By Matthew Pulsipher ([GT3 Revisited #544](https://github.com/matt-pulsipher/GT3-revisited/pull/544))
 - Loading: copies of a texture share their texels, and their content hash is made once and faster. Part of the race-load work by Takayoshi Kawamorita (@takamorita, [GT3 Revisited #532](https://github.com/matt-pulsipher/GT3-revisited/pull/532))

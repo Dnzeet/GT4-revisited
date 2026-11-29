@@ -101,7 +101,9 @@ gearbox for Gran Turismo mode's races, license tests and missions; Arcade asks o
 **The home screen's Controls** (Select on the title, then Controls; player 2's in Settings > Controls; also the Options'
 controller pages' **Controller Settings**) has
 what a computer's devices need: which device drives; the race controls, Modern (the table above), Gran Turismo 4
-original (always the console's pad: its keys listed as your saved game has them, with *Restore the game's layout*) or
+original (the race reads the menu buttons, each doing what it does on the console's pad in a new game; the race controls
+show which inputs drive what, and changing one makes Custom from it plus the change, asking first when that replaces a kept
+Custom set) or
 your own bindings (Custom, once there are any); the steering's dead zone and response; the rumble, Off (the game's own
 vibration option), Modern (Automatic is Modern too: hits, rough ground, kerbs, slides, on both motors) or Gran
 Turismo 4 original (the console's one level on the large motor, as the game sends it); *Steering (the game's own

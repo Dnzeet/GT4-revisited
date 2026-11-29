@@ -14,6 +14,7 @@ TEST(input_nitrous_control) {
     register_extra_controls();
     CHECK(gt3r::extra_control_name(kNitrousControl) == "Nitrous");
     gt3r::add_extra_control_default(kNitrousControl, "keyboard", true, "key.B"); // (a key to press here)
+    gt3r::add_extra_control_default(kNitrousControl, "keyboard", false, "key.B"); // (and in the menu bindings, the original layout's)
     gt3r::InputManager in;
     in.set_device_filter(0, gt3r::InputManager::kKeyboardOnly);
     const auto press_b = [&in] {
@@ -24,18 +25,14 @@ TEST(input_nitrous_control) {
         in.update(1.0 / 60);
     };
     in.update(1.0 / 60);
-    PortConfig c;
-    CHECK(!nitrous_held(in, 0) && read_player(in, 0, c, WheelSettings{}).frame.nitrous == 0);
+    CHECK(!nitrous_held(in, 0) && read_player(in, 0, WheelSettings{}).frame.nitrous == 0);
     press_b();
-    CHECK(nitrous_held(in, 0) && read_player(in, 0, c, WheelSettings{}).frame.nitrous == 1);
-    // The console's layout (its keys changed: the pad is read through them): the key that has Special, R1 as it comes.
-    set_button(c.of(Device::DualShock2), Device::DualShock2, "CROSS", ButtonAction::ShiftUp);
-    CHECK(console_layout(in, 0, c));
+    CHECK(nitrous_held(in, 0) && read_player(in, 0, WheelSettings{}).frame.nitrous == 1);
+    // The console's layout (the original race layout): the key the game's own assignment gives Special, R1.
+    in.set_race_layout(0, engine_word("original"));
+    CHECK(console_layout(in, 0));
     press_b();
-    CHECK(read_player(in, 0, c, WheelSettings{}).frame.nitrous == 1);
-    set_button(c.of(Device::DualShock2), Device::DualShock2, "R1", ButtonAction::None); // (no key has it: none)
-    press_b();
-    CHECK(read_player(in, 0, c, WheelSettings{}).frame.nitrous == 0);
+    CHECK(read_player(in, 0, WheelSettings{}).frame.nitrous == 1);
     gt3r::clear_extra_controls();
     register_extra_controls();
 }

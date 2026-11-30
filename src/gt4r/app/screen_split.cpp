@@ -566,7 +566,7 @@ private:
             l.right = {m[0], m[4], m[8]}, l.up = {m[1], m[5], m[9]}, l.forward = {-m[2], -m[6], -m[10]};
             l.velocity = cars[i].velocity;
             const bool own = !half_[i].start_camera.active() && !replaying_;
-            l.kind = pose.body_hidden ? audio::SoundListener::Kind::InCar : own && half_[i].mount == race::DriveCamera::kChase ? audio::SoundListener::Kind::Chase : audio::SoundListener::Kind::Other;
+            l.kind = pose.heard_in_car ? audio::SoundListener::Kind::InCar : own && half_[i].mount == race::DriveCamera::kChase ? audio::SoundListener::Kind::Chase : audio::SoundListener::Kind::Other;
             at.push_back(l);
         }
         world_->present(cars, at, live);

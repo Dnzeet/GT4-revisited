@@ -1541,7 +1541,7 @@ public:
         const size_t heard = viewing() ? focus() : 0;
         l.velocity = cars[heard].velocity;
         const bool own = !start_camera_.active() && !replaying_ && mount_ != kTvView;
-        l.kind = pose.body_hidden ? audio::SoundListener::Kind::InCar : own && race::DriveCamera::chase(mount_) ? audio::SoundListener::Kind::Chase
+        l.kind = pose.heard_in_car ? audio::SoundListener::Kind::InCar : own && race::DriveCamera::chase(mount_) ? audio::SoundListener::Kind::Chase
                                                                                                                  : audio::SoundListener::Kind::Other;
         world_->present(cars, &l, int(heard), live, replaying_ && behind_ ? &behind_->session() : nullptr);
     }

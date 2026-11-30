@@ -499,10 +499,12 @@ A widget's `actor` is stepped each picture.
 - **MRotateActor**(widget, destination, cw) (0x2CCBE8, update 0x2CDCE0): the widget's `rotate`
   toward `destination` (`out` on) or 0 by `ratio` (0.2) of the way the way round `cw` says,
   kept in 0..360; with `velocity` set, velocity / 60 degrees a picture. `warp`, `doFlip`.
-- **MChaseActor** (0x2841C0, update 0x284270): hops the widget from where it stood: a phase
-  of 360 / (`period` x 60) degrees a picture (period 8.5; the fraction dropped each picture),
-  y less |sin| x `floating_range_y` (16), x plus sin x `floating_range_x` (0); `doStart`,
-  `doStop` (back to its place).
+- **MChaseActor** (0x283618, 0x2841C0, update 0x284270): hops the widget from where it stood:
+  a phase that steps 8.5 degrees a picture, the fraction dropped each picture (so 8), y less
+  |sin| x `floating_range_y` (16), x plus sin x `floating_range_x` (0); `doStart`, `doStop`
+  (back to its place). `period` is the step as seconds a round, 360 / (step x 60) (0x284218);
+  setting it sets the step (0x284240). The license center's cones and GT Auto's icons hop
+  while they have the focus.
 - **MAnchorActor**(widget, anchor, follow_x, follow_y) (0x278630, update 0x2786D0): keeps the
   distance it had from the anchor along the axes it follows.
 - **MMagnifyActor** (update 0x2BA2B0): the rectangle grown about its middle by s, s + 1/60 a

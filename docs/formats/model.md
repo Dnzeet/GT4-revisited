@@ -265,6 +265,12 @@ start:
   the set loaded (0x454378) and 1. The draw (0x4533A8, before the body) multiplies by
   translate(parts block +0xD0) and scale(+0xDC / 2) and draws the set's model 0. R34: (0, 1.10,
   2.03), 1.6 wide.
+- **Fitted wheels**: the files `wheel/lod/<name>` (race) and `wheel/menu/<name>` (showroom),
+  `<name>` the `WHEEL` row's label (`bbs_001w`, ...; a car's record keeps the part on each sheet
+  at +0xF0, the wheel chosen for the sheet's front tires' category). They have the wheel set's
+  layout (four models, front left .. rear right; the `lod` file 9 texture sets as above, the
+  `menu` file 1) and are drawn in its place: callbacks 36-39 draw the fitted set's models. The
+  wheel shop shows a wheel tried on by setting the car face's `wheel` to its label.
 - **Driver**: +0x34, on 801 of the 807 race cars.
 
 ### Car info (+0x10)

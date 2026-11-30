@@ -136,6 +136,7 @@ private:
     void leave_screen() override { app_.pop(); }
     std::string start_hint() const override { return "Race other copies over the local network or the internet"; }
     u16 default_port() const override { return net::kLanPort; }
+    std::string default_server() const override { return online_server(app_.config()); }
     std::string suggested_server() const override { return kOfferedServer; }
     std::string default_name() const override { return net::online_name(std::nullopt); }
     void clean_name(std::string& name) const override { name = net::online_name(name); }

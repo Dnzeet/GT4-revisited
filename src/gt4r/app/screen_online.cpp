@@ -1,9 +1,9 @@
 // The disc's side of online races, the menus' way to the lobby (online.h), and a race between copies without the lobby.
 //
-// config.ini [online] (the lobby's, screen_online_lobby.cpp): `server` the relay server (none until the player confirms
-// one), `port` the local network's, `name`, `course`, `laps`, `ghost_ms`, and the host's rules `tire_wear`, `boost`,
-// `max_power`, `garage_cars`, `any_car`; our car `car`, `paint`, `gearbox`, `asm`, `tcs`. GT4R_NET_LOOPBACK=1: nothing but
-// this machine is asked or told (tests).
+// config.ini [online] (the lobby's, screen_online_lobby.cpp): `server` the relay server (online_server: the offered one
+// until the player chooses another or none), `port` the local network's, `name`, `course`, `laps`, `ghost_ms`, and the
+// host's rules `tire_wear`, `boost`, `max_power`, `garage_cars`, `any_car`; our car `car`, `paint`, `gearbox`, `asm`, `tcs`.
+// GT4R_NET_LOOPBACK=1: nothing but this machine is asked or told (tests).
 //
 // GT4R_ONLINE="host,players=2,course=tsukuba,laps=2,car=<label>" / "join=127.0.0.1,car=<label>,name=Two" with
 // --screen online: a race between copies without the menus (`server=127.0.0.1:47751,codefile=/tmp/code.txt`: through a
@@ -12,6 +12,7 @@
 #include "gt4r/app/online.h"
 #include "gt4r/net/version_check.h"
 
+#include "base/config.h"
 #include "base/file.h"
 #include "base/log.h"
 #include "gt4r/menu/game.h"
@@ -70,6 +71,11 @@ bool host_lan(Session& s, int port, const std::string& name, std::string* error)
 }
 
 } // namespace
+
+std::string online_server(const gt3r::IniDocument& cfg) {
+    const std::optional<std::string> s = cfg.get("online", "server");
+    return s ? std::string(gt3r::trim(*s)) : std::string(kOfferedServer);
+}
 
 bool online_setup(App& app) {
     if (!app.disc() || !app.db() || !app.vfs()) return false;

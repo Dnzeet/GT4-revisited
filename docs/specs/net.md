@@ -454,8 +454,9 @@ IPv6 socket is refused and the next one tried).
 ### The relay server
 
 The shared engine's (`Session::host_via`, `join_code`, its `docs/dev/ONLINE.md` "Server"), named in `config.ini` `[online]
-server`. No server is set until the player chooses one on the page: the first thing that needs one asks, offering
-`gt3r.gameversions.com` or a name typed. A player's own (`gt3r-relay`) is typed there too. Tests use a server of their own on
+server`. While the key is absent the server is `gt3r.gameversions.com` (`online_server`), so a new copy creates and joins
+sessions without asking; the lobby's first page and Settings change it to a name typed or to none (an empty value), and with
+none the first thing that needs one asks, offering `gt3r.gameversions.com` or a name typed. A player's own (`gt3r-relay`) is typed there too. Tests use a server of their own on
 the loopback.
 
 ### Versions and updates
@@ -470,8 +471,8 @@ game** it announces:
   and release page, with our id after the page (0.0.0 / 0.0.0 / no page while it lists none for us). A relay that does not
   (the public relay until the engine's relay with games is deployed there) answers its main game's versions without the
   id: that answer is not taken, and nothing is shown, as when nobody answers.
-- **When**: at startup when Settings > Disc & saves > *Check for updates* is *At startup* (the default) **and a server has
-  been chosen** (`[online] server`; the online page promises that none is contacted before), and on *Check now*, which
+- **When**: at startup when Settings > Disc & saves > *Check for updates* is *At startup* (the default) **and a server is
+  set** (`[online] server`: `gt3r.gameversions.com` while absent, none when empty), and on *Check now*, which
   asks the chosen server or else `gt3r.gameversions.com`. Scripted runs use only the kept answer unless
   `GT4R_UPDATE_CHECK=1`.
 - **Kept** in `config.ini` `[online]`: `update_latest`, `update_min_online`, `update_url`, `update_checked`,

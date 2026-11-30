@@ -3720,7 +3720,9 @@ public:
         // The refuelling stopped (0x3BAC80: the bar's accept, the help strip's "%Be").
         if (!pit_menu && race_->world().refuelling(0) && m.pressed(PadButton::Circle) && !race_->replaying()) race_->stop_refuel();
         update_panel(app, dt);
-        if (monitor_ && race_->world().pit_stage(0) != 0) monitor_.reset(); // (into the pits: the live view again)
+        // Into the pits, or at the player's finish, the live view again: FINISH and the results page are seen over the race
+        // (✔ the original's championship race watched in the monitor at x3: its last lap, then FINISH on the live view).
+        if (monitor_ && (race_->world().pit_stage(0) != 0 || race_->flow().player_finished())) monitor_.reset();
         if (mine && !race_->viewing()) {
             const bool free_stick = !app.input().wheel_steering(0) && !input::console_layout(app.input(), 0) && !vr::head_looks(app); // (a headset's head looks round)
             race_->set_look((player_input_.views & input::RaceInput::kLeftView) != 0, (player_input_.views & input::RaceInput::kRightView) != 0, free_stick ? player_input_.stick[2] : 0,
@@ -4060,7 +4062,7 @@ private:
             monitor_.reset();
             return;
         }
-        if (!load_monitor_movie(app)) return;
+        if (race_->flow().player_finished() || !load_monitor_movie(app)) return; // (none after the finish)
         monitor_speed_ = 1, monitor_map_ = true; // (each opening at x1 with the map: 0x3D91C0, 0x3D8614)
         monitor_ = std::make_unique<race::StrobePlayer>(monitor_movie_, [](const std::string&, const std::vector<race::StrobePlayer::Value>&) {
             return race::StrobePlayer::Value{};

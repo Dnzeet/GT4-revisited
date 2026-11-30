@@ -5,6 +5,8 @@
 
 #include "menu_run_flow.h"
 
+#include "gt4r/menu/game_internal.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -220,7 +222,12 @@ TEST(disc_gt_mode_loop_championship) {
         CHECK(q.menus({menu::Key::Accept}) == "COMMAND_START");
         menu::RaceResult r = q.result(k == 2 ? 1 : 0);
         r.kind = menu::RaceResult::Kind::Championship, r.series = "jp_mazda_roadster_0500";
+        r.watched = k == 3; // (race 3 in B-spec: its record kept all the same, 0x119CB8)
         const s64 paid = q.ran(r);
+        if (k == 3) {
+            const int unit = menu::natives_of(*f.rt)->db().race_unit(q.request.race);
+            CHECK(unit >= 0 && (g.race_units[size_t(unit)] & 0xFFF) == 2); // "event", first as the best and the last
+        }
         // Points 10, 6, 4, 3, 2, 1 by place: the player second in the second race.
         CHECK(g.series.label == "jp_mazda_roadster_0500" && g.series.races_run == k && g.series.race_count == 5 && g.series.entrants.size() == 6);
         if (g.series.entrants.size() >= 2)

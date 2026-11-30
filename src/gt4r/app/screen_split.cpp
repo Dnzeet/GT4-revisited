@@ -128,6 +128,7 @@ public:
         WorldSetup ws;
         ws.course = setup.course;
         ws.players = int(kPlayers);
+        ws.split_screen = true;
         // (a car the computer drives: its driver, the computer drivers' own, takes it for the whole run)
         for (size_t i = 0; i < kPlayers; ++i)
             if (setup.auto_drive[i]) ws.computer_cars = u8(ws.computer_cars | 1u << i);

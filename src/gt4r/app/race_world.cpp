@@ -186,6 +186,8 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
     std::vector<std::unique_ptr<CarJob>> jobs;
     std::map<std::string, size_t> job_of;
     std::vector<std::pair<const db::CarEntry*, std::string>> entries; // each entry's car and its visual's key
+    // The open bodies (car/open/<model>): by the race's cars, its course's surface and the split screen (race::open_body).
+    const bool dirt_course = !app.db()->prologue() && race::course_start(*app.db(), setup.course).kind == 2;
     for (const WorldEntry& e : setup.entries) {
         const size_t index = size_t(&e - setup.entries.data());
         const db::CarEntry* entry = nullptr;
@@ -216,13 +218,16 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         std::shared_ptr<const race::ModCarBody> mod_body;
         if (std::optional<race::ModCarBody> b = race::mod_car_body(*app.db(), entry->label, false, night_ ? 2 : 0, e.paint))
             mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
-        const std::string key = entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
+        const bool open = !app.db()->prologue() && race::open_body(race::open_top_kind(*app.db(), entry->label), setup.entries.size(), dirt_course, setup.split_screen) &&
+                          app.vfs()->exists("car/open/" + entry->model);
+        const std::string folder = open ? "car/open/" : "car/lod/";
+        const std::string key = folder + entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
         if (const auto [at, fresh] = job_of.try_emplace(key, jobs.size()); fresh) {
             jobs.push_back(std::make_unique<CarJob>());
             CarJob& job = *jobs.back();
             job.key = key, job.label = entry->label, job.spec = spec;
-            job.file = app.vfs()->read("car/lod/" + entry->model);
-            job.pat = app.vfs()->read("car/lod/" + entry->model + ".pat");
+            job.file = app.vfs()->read(folder + entry->model);
+            job.pat = app.vfs()->read(folder + entry->model + ".pat");
             const std::optional<Bytes>& file = job.file;
             if (!file || (!car::CarFile::is_car(*file) && !race::CarVisual::is_gt3_car(*file))) throw FormatError("This car has no race model on the disc (" + entry->model + ").");
             const std::vector<u32> paints = race::car_paints(*app.db(), entry->label);

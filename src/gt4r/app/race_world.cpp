@@ -69,7 +69,7 @@ constexpr float kPi = 3.14159265f;
 // A car being made for the race: what it is made from, and its shapes while a thread decodes them.
 struct CarJob {
     std::string key, label;
-    std::optional<Bytes> file, pat, wing;
+    std::optional<Bytes> file, pat, wing, wheel;
     race::CarSpec spec;
     race::CarVisual::Options options;
     std::future<std::unique_ptr<race::CarVisual>> made; // (after what it reads: it ends before that goes)
@@ -201,6 +201,14 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 if (const db::Labels* l = app.db()->labels("WING"))
                     if (const std::string* name = l->label(db::part_row_id(part))) wing = *name;
         }
+        // A fitted wheel: the entry's, else its equipment's WHEEL part (record +0xF0, table 29); none: the car's own.
+        std::string wheel = e.wheel;
+        if (wheel.empty() && e.equipment) {
+            const db::PartId part = e.equipment->part(0xF0);
+            if (part != db::kNoPart && db::part_table(part) == u32(db::PartTable::Wheel))
+                if (const db::Labels* l = app.db()->labels("WHEEL"))
+                    if (const std::string* name = l->label(db::part_row_id(part))) wheel = *name;
+        }
         // The car's lamp level (RaceBase::vf38 0x3882F8, through RaceCarModel::vf43): the course's night flag, but the pace car
         // (the program's name for it, 0x68D018) always lit: its glows and lit lenses in a daytime race too.
         const int lamp_level = night_ || entry->label == kPaceCar ? 1 : 0;
@@ -208,7 +216,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         std::shared_ptr<const race::ModCarBody> mod_body;
         if (std::optional<race::ModCarBody> b = race::mod_car_body(*app.db(), entry->label, false, night_ ? 2 : 0, e.paint))
             mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
-        const std::string key = entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
+        const std::string key = entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
         if (const auto [at, fresh] = job_of.try_emplace(key, jobs.size()); fresh) {
             jobs.push_back(std::make_unique<CarJob>());
             CarJob& job = *jobs.back();
@@ -224,6 +232,11 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             if (car::CarFile::is_car(*file)) o.reflection_c0 = reflection_c0, o.reflection_c1 = reflection_c1, o.mod_body = mod_body;
             if (!wing.empty()) job.wing = app.vfs()->read("wing/lod/" + wing);
             if (job.wing) o.wing = *job.wing;
+            if (!wheel.empty() && car::CarFile::is_car(*file)) {
+                job.wheel = app.vfs()->read("wheel/lod/" + wheel);
+                if (!job.wheel) LOG_WARN("Race car %s: no wheel model wheel/lod/%s", entry->label.c_str(), wheel.c_str());
+            }
+            if (job.wheel) o.wheel = *job.wheel;
             o.driver = setup.drivers;
             if (race::CarVisual::is_gt3_car(*file)) {
                 if (!brake_parts) brake_parts = app.vfs()->read("race/brake.bin");
@@ -528,6 +541,8 @@ void RaceWorld::build_simulation() {
                     pr.mode = computer_player_ ? 1 : 0; // (K +0xCBDC: a B-spec race)
                     pr.limit_minutes = u32(race::row_time_limit_ms(setup_.event_row) / 60000); // (the conductor's +0xF850)
                     pr.pit_menu = setup_.players < 2; // (a two-player battle has no pit menu: 0x32F028 makes none)
+                    if (std::any_of(setup_.entries.begin(), setup_.entries.end(), [](const WorldEntry& e) { return e.remote; }))
+                        for (const WorldEntry& e : setup_.entries) pr.box_places.push_back(std::max(e.grid_place, 0)); // (an online race's)
                     pit_asked_.assign(setup_.entries.size(), 0);
                     tires_fitted_ = pit_hooks.tires;
                     pits_ = std::make_unique<sim::ai::PitStops>(*field_, program, setup_.entries.size(), pit_hooks, pr);

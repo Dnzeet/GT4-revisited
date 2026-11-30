@@ -56,6 +56,7 @@ struct LiveWidget : script::Module {
     std::shared_ptr<LiveWidget> list_template;
     int list_first = 0, list_last = -1, list_was_first = 0, list_was_last = -1; // the rows in range, now and the picture before
     int list_told = -1;                                                       // the focus focus_callback last heard
+    int list_drag = -1;                                                       // the row being dragged (enterDragMode), -1 none
     bool list_redraw = false;                                                 // postRedraw: every row in range enters again
     float scroll = 0, scroll_target = 0; // of a scroll window or list: how far its content is moved
     float item_w = 16, item_h = 16;      // a select box's: the size of its rows (its first row's)
@@ -244,6 +245,9 @@ public:
     // Whether the music stream the scripts started still plays (MSound.isPlayingStream 0x23EA18, sound.stream.isPlaying
     // 0x2C3700: the stream's state through 0x2C3DF0); none: never.
     std::function<bool()> stream_playing;
+    // The fields of a row of the play lists' play_data (game_natives.cpp): 4 on the US and European discs, [place,
+    // played, enabled, the place's copy]; 3 on the Japanese disc, [played, enabled, place]. The configuration's rows say which.
+    int play_row_fields = 4;
     // The options as the rest of the game reads them (game_settings.h), given each time they may
     // have changed: at the end of the start, when a game is loaded, and when the scripts apply,
     // save or reset them. The app sets the menus' sound volumes from it.
@@ -345,6 +349,7 @@ private:
     void dispatch_key(Key pressed, const std::shared_ptr<LiveWidget>& to = nullptr);
     void dispatch_release(Key k, const std::shared_ptr<LiveWidget>& to = nullptr);
     bool keys_taken();
+    bool held() const;
     Pad pad_, pad_last_;
     void navigate(Key k);
     void unload_project();

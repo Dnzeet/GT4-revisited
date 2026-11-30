@@ -82,6 +82,9 @@ public:
     // The driving layout shows NOS, held the nitrous (input/player_controls.h kNitrousControl): while the player's own car,
     // driven, has nitrous to fire.
     virtual bool touch_nitrous() const { return false; }
+    // A finger that goes down at (x, y), UI units, on something of this screen's own drawn over the on-screen controls (the pit
+    // stop menu's items over the driving controls): this screen gets it, the controls do not.
+    virtual bool takes_touch(float /*x*/, float /*y*/) const { return false; }
     // Android's back button here: Start (a race the player drives pauses), else Triangle (back). Either is pressed for one frame
     // only, so what it closes does not see it held after (App::event).
     virtual bool back_is_start() const { return false; }
@@ -179,6 +182,11 @@ public:
     }
     // The page's "< Back" (page_header) as drawn this frame, UI units: a click or tap on it is Triangle on the next.
     void set_back_button(const gt3r::UiRect& r) { back_button_ = r; }
+    // Whether a point is on that "< Back" (the header's height, a little past its sides: a finger's reach).
+    bool on_back_button(float x, float y) const {
+        const gt3r::UiRect& b = back_button_;
+        return b.w > 0 && x >= b.x - 4 && x < b.right() + 4 && y >= 0 && y < 22;
+    }
     // The on-screen controls' overlay: a screen's own button moved clear of them (clear_above) or drawn in the window's bars
     // beside the game area (draw_whole_window).
     const gt3r::TouchOverlay& touch_overlay() const { return touch_; }
@@ -263,6 +271,9 @@ private:
     void layout_ui(bool game, bool view = false);
     void load_settings();
     void apply_frame_limit();
+    // A finger going down (SDL's own event or the mouse it makes of it) that the top screen takes over the on-screen controls
+    // (Screen::takes_touch).
+    bool screen_takes_touch(const SDL_Event& local) const;
     void reset_dynamic_scale();
     void apply_sound();
     void begin_gamma_frame();

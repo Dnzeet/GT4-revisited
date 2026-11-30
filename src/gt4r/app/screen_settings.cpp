@@ -557,11 +557,11 @@ private:
         PageRow& saves = rows_.action("Save folder", app.save_dir_chosen() ? app.save_dir() : std::string("the data folder"), "choose another", [this, a] { folder_.open_folder(*a); });
         if (app.save_dir_chosen()) saves.other = [this, a] { use_save_folder(*a, ""); }, saves.other_hint = "the data folder";
         rows_.action("Saved games", "", "open the list", [a] { a->push(make_saves_screen(*a)); });
-        // The server the races over the internet meet through (the Multi-LAN Race's page asks for one the first time, and takes a
-        // name typed): none is contacted before one is chosen.
+        // The server the races over the internet meet through (the offered one until another or none is chosen; the Multi-LAN
+        // Race's page takes a name typed).
         rows_.heading("Online races");
         {
-            const std::string now = app.config().get("online", "server").value_or("");
+            const std::string now = online_server(app.config());
             std::vector<std::pair<std::string, std::string>> servers{{"", "none"}, {kOfferedServer, kOfferedServer}};
             if (!now.empty() && now != kOfferedServer) servers.emplace_back(now, now);
             rows_.pick("Internet server", servers, now, [a](const std::string& v) {

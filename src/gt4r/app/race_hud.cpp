@@ -449,6 +449,11 @@ bool RaceHud::point_movie(const App& app, race::StrobePlayer& player) {
     return tapped;
 }
 
+bool RaceHud::movie_button_at(const race::StrobePlayer& player, float x, float y) {
+    const SDL_FRect c = canvas();
+    return c.w > 0 && c.h > 0 && player.button_under((x - c.x) * 640.0f / c.w, (y - c.y) * 480.0f / c.h);
+}
+
 bool RaceHud::event_line_at(const HudState& s, float& x, float& y) const {
     if (s.split) return false;
     const race::DisplayLayout& l = s.bspec && !s.replay && impl_->mode1.valid() ? impl_->mode1 : s.total_display && impl_->total.valid() ? impl_->total : impl_->layout;

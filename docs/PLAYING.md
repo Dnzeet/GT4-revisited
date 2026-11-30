@@ -149,11 +149,11 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
 - *Disc & saves*: the disc in use, whether its files are a tested release's own and whether the image is complete; the
   disc images opened before (Cross opens one, Square takes it off the list); the folder the games, replays and photos
   are kept in (a new one gets a copy of what it does not have; nothing is written over); the server of the races over the
-  internet (none until you choose one); what opens at the start; the data
+  internet (`gt3r.gameversions.com` until you choose another, or none); what opens at the start; the data
   folder; the log of this session and of the one before (`gt4r.log`, `gt4r.prev.log` in the data folder: an uncaught error or
   a crash is its last line; your name is taken out of the paths); the version. *Updates*: *Check for updates* at startup
-  (the default) or only when asked; at startup it asks only the internet server you chose, and *Check now* asks that one or
-  else `gt3r.gameversions.com`. When a newer release exists, or online races need a newer one, a window over the home
+  (the default) or only when asked; at startup it asks the internet server (none when you chose none), and *Check now* asks that
+  one or else `gt3r.gameversions.com`. When a newer release exists, or online races need a newer one, a window over the home
   screen or the title says so once per release, with *Download update*, *Later* and *Release notes*; playing on this
   machine and over the local network is never blocked.
 - *Mods*: below.
@@ -356,7 +356,7 @@ Copies of two versions of the game may not meet: the page says which must be upd
 
 ```
 [online]
-server =                 ; none until you choose one (Settings > Disc & saves, or the lobby's first page)
+server =                 ; gt3r.gameversions.com while unset; empty: none (Settings > Disc & saves, or the lobby's first page)
 port = 47634             ; the local network's (the next three are tried too)
 name = Player1           ; what the others see
 course = tsukuba         ; the host's

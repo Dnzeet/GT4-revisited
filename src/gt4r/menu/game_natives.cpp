@@ -499,7 +499,8 @@ for (const char* nothing : {"applyRaceDisplayMode", "applyMenuDisplayMode"})
     install_controllers(s, *option);
     // The music and slide-show play lists (GameState::PlayList): `play_data` is a row a piece of
     // the streamed `racing` group, each [place in the order, played, enabled, the place's copy]
-    // (the configuration's init_raceplaylist writes them: places for the region's pieces, -1 and
+    // ([played, enabled, place] on the Japanese disc, whose scripts write and read rows of three:
+    // Runtime::play_row_fields) (the configuration's init_raceplaylist writes them: places for the region's pieces, -1 and
     // disabled for the others). A list not filled yet has the group's count of rows (the disc's
     // bgm/<region>/ads.inf, its third group; ❓ the slide show's list as long, as a saved game
     // has it). ❓ initShuffle is taken as the program's making of the order again: position 0,
@@ -520,22 +521,29 @@ for (const char* nothing : {"applyRaceDisplayMode", "applyMenuDisplayMode"})
             }
             return std::min<u32>(l->rows, 128);
         };
-        p->property("play_data", [s, l, rows] {
+        p->property("play_data", [s, l, rows, r] {
             std::vector<Value> out;
             for (u32 i = 0; i < rows(); ++i) {
                 const GameState::PlayList::Row& row = l->row[i];
-                out.push_back(Value::array({number(row.order), number(row.played), number(row.enabled), number(row.order2)}));
+                if (r->play_row_fields == 3) out.push_back(Value::array({number(row.played), number(row.enabled), number(row.order)}));
+                else out.push_back(Value::array({number(row.order), number(row.played), number(row.enabled), number(row.order2)}));
             }
             return Value::array(std::move(out));
-        }, [s, l, rows](const Value& v) {
+        }, [s, l, rows, r](const Value& v) {
             const std::vector<Value>* items = v.items();
             if (!items) return;
             const u32 n = std::min<u32>(rows(), u32(items->size()));
             for (u32 i = 0; i < n; ++i) {
                 const std::vector<Value>* d = (*items)[i].items();
-                if (!d || d->size() < 4) continue;
+                if (!d || d->size() < 3) continue;
                 GameState::PlayList::Row& row = l->row[i];
-                row.order = gt3r::s8((*d)[0].as_float()), row.played = u8((*d)[1].as_float() != 0), row.enabled = u8((*d)[2].as_float() != 0), row.order2 = gt3r::s8((*d)[3].as_float());
+                if (d->size() == 3) {
+                    r->play_row_fields = 3;
+                    row.played = u8((*d)[0].as_float() != 0), row.enabled = u8((*d)[1].as_float() != 0), row.order = row.order2 = gt3r::s8((*d)[2].as_float());
+                } else {
+                    r->play_row_fields = 4;
+                    row.order = gt3r::s8((*d)[0].as_float()), row.played = u8((*d)[1].as_float() != 0), row.enabled = u8((*d)[2].as_float() != 0), row.order2 = gt3r::s8((*d)[3].as_float());
+                }
             }
             // ❓ "none" follows the rows given (a saved game after the configuration's list has 0).
             l->none = 1;
@@ -1140,17 +1148,22 @@ save::Result GameNatives::write_game(const std::string& title) {
     return r;
 }
 
-static void restore_career_page(GameState& s) {
-    // The course page needs the live event menu stack. On a fresh load the map also
-    // handles the prompt to resume a suspended championship.
-    if (s.major_menu_project == "gtmode" && s.major_menu_page == "EventCourseRoot") s.major_menu_page.clear();
+void restore_saved_page(GameState& s) {
+    // Gran Turismo mode's onLoad opens the page major_menu_page names (the map when there is none). The game's own saves name
+    // the map (TopRoot's checkAutoSave) or home (HomeRoot's Save), as saveAuto sets the page before saving. Every other page
+    // there is one the menus come back to from another project (a course's page before its Free Run or Practice, an event's,
+    // a dealer's) and reads where the menus came from (menuRef) when it opens: after a load the menu stack is empty, and
+    // CourseEntryRoot, EventCourseRoot and others stop on it. The app's own saves are made on any page and keep whichever page
+    // the scripts named last, so a game loaded from one opens on the map. (A championship left unfinished is offered again
+    // there.)
+    if (s.major_menu_project == "gtmode" && s.major_menu_page != "TopRoot" && s.major_menu_page != "HomeRoot") s.major_menu_page.clear();
 }
 
 save::Result GameNatives::load_game() {
     GameState& s = state();
     const save::Result r = card().load(s);
     if (r == save::Result::Ok) {
-        restore_career_page(s);
+        restore_saved_page(s);
         s.card.has_game_data = true, s.valid_game_data = true, saved_print = 0, prologue_from_state(*this), rt.options_changed();
     } else unreadable = true;
     return r;
@@ -1232,7 +1245,7 @@ Value GameNatives::make_card_manager(Args a) {
         if (!there()) return text(s->card.has_game_data ? "OK" : "FILE_NOT_FOUND");
         const save::Result r = self->card().load(*s);
         if (r == save::Result::Ok) {
-            restore_career_page(*s);
+            restore_saved_page(*s);
             s->card.has_game_data = true, self->saved_print = 0, prologue_from_state(*self), self->rt.options_changed();
         } else if (!console) self->unreadable = true;
         return text(r == save::Result::Ok || r == save::Result::DeviceError || r == save::Result::InvalidFile ? save::result_name(r) : "");

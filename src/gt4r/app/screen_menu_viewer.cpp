@@ -100,6 +100,7 @@ public:
             projects_.push_back({name, language});
         }
         // GT4R_MENU="project=boot,page=LanguageRoot,state=2,full=1,run=1": what a scripted run opens.
+        // "arg=MusicRoot": the project's argument, the page it opens on;
         // "boot=1": the menus run from the game's first project, as from power on; "card=none"
         // (no memory card), "card=saved" (one with a saved game), "credits=N" for that run;
         // "timing=1" logs the frame times and the pages' drawing every 300 frames.
@@ -120,6 +121,7 @@ public:
                 else if (key == "run") start_run_ = value != "0";
                 else if (key == "boot") start_boot_ = value != "0";
                 else if (key == "card") card_ = value;
+                else if (key == "arg") arg_ = value; // the project's argument (main::game.next_menu_arg)
                 else if (key == "credits") credits_ = std::atoll(value.c_str());
                 else if (key == "timing") timing_ = value != "0";
                 else if (key == "photo") start_photo_ = value; // a photo shoot on this course, of `car`
@@ -219,7 +221,10 @@ public:
     void render(App& app, Ui& ui) override {
         if (runtime_) return render_running(ui);
         if (player_) {
+            // Black before the menus start (the frame drawn before the first update) and after they end (before the pop);
+            // the message only when they failed to start.
             ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
+            if (error_.empty()) return;
             float y = Ui::kHeight / 2 - 20;
             for (const std::string& line : Ui::wrap("The game could not start: " + error_, ui.width() - 80)) ui.text_center(y, line, colors::kBad), y += 12;
             ui.footer("{Cross}: back");
@@ -310,6 +315,7 @@ private:
             if (card_ == "none") runtime_->game().card.connected = false;
             else if (card_ == "saved") runtime_->game().card.has_game_data = true, runtime_->game().username = "Player"; // a stand-in for a saved game
             if (credits_ >= 0) runtime_->game().money = credits_;
+            if (!arg_.empty()) runtime_->game().next_menu_arg = arg_, arg_.clear();
             app_ = &app;
             online_ = std::make_unique<OnlineMenus>(app, *runtime_);
             runtime_->stream_playing = [&app] { return app.sound() && app.sound()->menu().is_playing_stream(); };
@@ -952,7 +958,7 @@ private:
     bool full_ = false, start_run_ = false, start_boot_ = false;
     std::string start_photo_, start_car_;
     std::unique_ptr<PhotoFaces> photos_; // a photo's preview (Photo Lab)
-    std::string error_, start_project_, start_page_, card_;
+    std::string error_, start_project_, start_page_, card_, arg_;
     double step_time_ = 0; // display time not yet stepped by the menus
     bool timing_ = false;
     int timed_ = 0, uneven_ = 0; // (uneven_: frames that stepped the menus other than once)

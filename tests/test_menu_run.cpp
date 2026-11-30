@@ -845,6 +845,25 @@ TEST(disc_menu_gt_mode_places) {
         l.map_focus("License");
         l.press({menu::Key::Accept});
         CHECK(l.page() == "LicenseRoot" && l.focus() == "l0b");
+        // The focused license's cone hops (its chase actor, 8 degrees a picture: up 16 x |sin| from its place),
+        // the others stand.
+        {
+            const auto cone = [&](const char* name) {
+                for (const auto& c : l.rt->focused()->parent_widget()->children)
+                    if (c->name == name)
+                        for (const auto& k : c->children)
+                            if (k->name == "corn") return k->get("y").as_float();
+                return 1e9f;
+            };
+            const float at_rest = cone("l0a");
+            float lowest = 1e9f, highest = -1e9f;
+            for (int i = 0; i < 30; ++i) {
+                l.rt->update();
+                lowest = std::min(lowest, cone("l0b")), highest = std::max(highest, cone("l0b"));
+                CHECK(cone("l0a") == at_rest);
+            }
+            CHECK(highest == -28 && lowest < -28 - 15 && lowest >= -28 - 16);
+        }
         l.press({menu::Key::Accept, menu::Key::Accept});
         race = l.rt->race_request();
         CHECK(race && race->sequence == "license" && race->race == "l0b0001" && race->car == "demio_glx_99" && race->course == "testcourse_100m");
@@ -974,6 +993,34 @@ TEST(disc_menu_gt_mode_places) {
     CHECK(h.rt->game().garage_count() == 0 && h.rt->game().riding_car == -1 && h.rt->game().money > money);
     std::printf("  sold for %lld credits\n", static_cast<long long>(h.rt->game().money - money));
     CHECK(h.clean());
+}
+
+// Presses while the tune shop's "now working" wait holds the scripts are not kept for after it: the shop's "done" waits
+// for a press of its own, and once it is answered no "already installed" dialog follows.
+TEST(disc_menu_tune_shop_presses_during_the_wait) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow t(*disc);
+    CHECK(t.gt_mode_with_a_car());
+    t.map_focus("DealerItaly");
+    t.press({menu::Key::Accept, menu::Key::Accept});
+    CHECK(t.page() == "DealerRoot" && t.focus_on("Tuner"));
+    t.press({menu::Key::Accept});
+    t.press({menu::Key::Accept, menu::Key::Accept});
+    CHECK(t.page() == "TuningDialog");
+    t.press({menu::Key::Right, menu::Key::Accept}); // buy
+    t.rt->key(menu::Key::Accept);                   // yes
+    const size_t from = t.rt->log().size();
+    for (int i = 0; i < 90; ++i) {
+        if (i % 8 == 4) t.rt->key(menu::Key::Accept);
+        t.rt->update();
+    }
+    t.rt->settle();
+    CHECK(t.page() == "ConfirmDialog"); // the shop's "done", waiting for its own press
+    t.press({menu::Key::Accept});
+    int dialogs = 0;
+    for (size_t i = from; i < t.rt->log().size(); ++i) dialogs += t.rt->log()[i] == "page ConfirmDialog";
+    CHECK(t.page() == "TuningApplyRoot" && dialogs == 1 && t.clean());
 }
 
 // The real circuits' course page: Up and Down choose a course's direction; a course of one direction (an empty box of
@@ -1424,4 +1471,37 @@ TEST(disc_menu_wing_shop_car_face_wing) {
     CHECK(fitted == (u64(30) << 32 | 2)); // WING row 2, p002
     CHECK(a.page() == "GTAutoRoot" && face() && shown() == "(fitted)" && menu::car_face_wing(*face()) == s64(fitted));
     CHECK(a.clean());
+}
+
+// The strip at the bottom: an event hall's event puts its description in the shared tip; back on
+// the map the next place focused gives the strip its own words, not the event's.
+TEST(disc_menu_gt_mode_tooltip_follows_the_focus) {
+    int run = 0;
+    for (const auto& d : test::discs()) {
+        if (d->info().game != Game::GT4) continue;
+        Flow f(*d);
+        if (!f.gt_mode_with_a_car() || f.page() != "TopRoot") continue;
+        ++run;
+        auto tip = [&f]() -> std::string {
+            const auto page = f.rt->current_page();
+            const auto common = page ? page->child("Common") : nullptr;
+            const auto box = common ? common->child("ToolTip") : nullptr;
+            const auto face = box ? box->child("tip") : nullptr;
+            return face ? face->data.text("value") : "<no tip>";
+        };
+        f.map_focus("BeginnerHall");
+        f.press({menu::Key::Accept});
+        CHECK(f.page() == "EventHallRoot" && !tip().empty() && tip() != "<no tip>");
+        const std::string event = tip();
+        std::printf("  %s: the event's strip \"%s\"\n", d->info().region.c_str(), event.c_str());
+        f.press({menu::Key::Cancel});
+        CHECK(f.page() == "TopRoot");
+        for (const char* place : {"License", "Home"}) {
+            f.map_focus(place);
+            f.rt->settle();
+            CHECK(tip() != event && tip() != "<no tip>");
+        }
+        CHECK(f.clean());
+    }
+    if (!run) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
 }

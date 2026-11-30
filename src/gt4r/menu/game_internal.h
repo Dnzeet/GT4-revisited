@@ -242,6 +242,10 @@ void reset_controllers(GameState& s, const std::array<std::string, 2>& before);
 // The place of a course's record in the game's course records for the B-spec driver's marks (0x468690, 0x433C10).
 std::optional<size_t> bspec_course_unit(Database& d, const GameState& s, std::string label);
 
+// The page Gran Turismo mode opens on for a game just loaded: the saved one when it is one the game's own saves name, else the
+// map (see game_natives.cpp).
+void restore_saved_page(GameState& s);
+
 struct TransferState; // earlier_saves.cpp
 
 struct GameNatives {

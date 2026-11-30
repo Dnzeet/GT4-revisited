@@ -4,7 +4,9 @@
 // GT4R_RACE="course=tsukuba,car=<label>,cars=6,view=chase,drive=auto,skip=600,paint=1,wing=p001,wheel=bbs_001w,hud=1,sim=rail"
 // sets it up without the lists, for pictures: `course` a course file's name, `car` a car's label
 // (or its model's name), `cars` how many on the grid, `view` in | chase | roof | back, `drive`
-// auto (the computer drivers take the first car too; `ai=1` the same) or pad, `skip` simulation steps run before the
+// auto (the computer drivers take the first car too; `ai=1` the same), line or line:<pace> (the simple driver along the
+// middle of the road through the pad's frames, at that share of its pace, 0.9 when not given: a run the pad's features see
+// as the player's, as the best lap's ghost) or pad, `skip` simulation steps run before the
 // first picture (the start's hold is left out then), `paint` the first car's paint, `laps` the
 // race's length, `limit` a time limit in seconds (no laps then), `penalty` an arcade race's penalty option (0 none, 1 the speed limit, 2 the pit lane) over its row, `auto_after` the step from which the computer drives the player's car, `qualify=1` a Free Qualify's practice of the field, `start` the start: 10 or 8 (a hold of so many seconds with the opening shots),
 // <seconds> (a plain hold), none, rolling, course (the course's own: race/start_rule.h); `view=tv` the course's replay cameras;
@@ -126,6 +128,7 @@ struct Setup {
     // kept: for pictures matched against the original's saved states.
     std::optional<std::array<float, 9>> eye;
     bool auto_drive = false;
+    float line_pad = 0; // `drive=line[:<pace>]`: the simple driver's line driven through the pad's frames at that pace (0: not)
     bool pit = false;     // `pit=1`: its car asked into the pits from the start
     RaceWorld::PlayerChoice player; // the gearbox, the aids, the wheel's (`mt=1`, `asm=0`, `tcs=0`; a race of the menus: its choices)
     bool bspec = false;   // `bspec=1`: a B-spec run (the computer drives the player's car; its display and commands)
@@ -239,7 +242,10 @@ Setup setup_from_env() {
             if (v == "back") s.look_back = true;
             if (v == "tv") s.view = kTvView;
             if (!v.empty() && std::isdigit(static_cast<unsigned char>(v[0]))) s.view = std::atoi(v.c_str());
-        } else if (k == "drive") s.auto_drive = v == "auto";
+        } else if (k == "drive") {
+            s.auto_drive = v == "auto";
+            if (v.compare(0, 4, "line") == 0) s.line_pad = v.size() > 5 && v[4] == ':' ? std::clamp(float(std::atof(v.c_str() + 5)), 0.1f, 1.0f) : 0.9f;
+        }
         else if (k == "ai") s.auto_drive = v != "0";
         else if (k == "eye") {
             std::array<float, 9> e{0, 0, 0, 0, 0, 0, 0, 1, 0};
@@ -1275,6 +1281,15 @@ public:
         // (What the pad asks during the hand-over: "GET READY TO DRIVE" once the throttle is held.)
         // (The request's part of the input phase: B-spec's commands and the pit menu's choice in the frame, taken as a recording's are.)
         sim::rules::PadFrame pad = watched_ ? sim::rules::PadFrame{} : player.frame;
+        if (setup_.line_pad > 0 && !watched_ && !auto_drive && !hold) {
+            // `drive=line`: the simple driver's input as an analog pad's frame (steer, throttle, brake at 1 / 4096).
+            const race::CarInput l = race::follow_line(world_->line(), cars[0], 0.0f, setup_.line_pad);
+            pad = {};
+            pad.flags = 7, pad.kind = 3;
+            pad.steer = gt3r::s16(std::lround(std::clamp(-l.steer, -1.0f, 1.0f) * 4096.0f));
+            pad.throttle = u16(std::lround(std::clamp(l.throttle, 0.0f, 1.0f) * 4096.0f));
+            pad.brake = u16(std::lround(std::clamp(l.brake, 0.0f, 1.0f) * 4096.0f));
+        }
         sim::rules::post_mail(pad, mail_, watched_ ? 1 : 0, true);
         const auto pedal = [](bool analog, u16 v) { return analog ? float(v) / 4096.0f : v ? 1.0f : 0.0f; };
         if (handing_over()) throttle_held_ = pedal(pad.flags & 2, pad.throttle) > 0.5f;
@@ -1580,19 +1595,51 @@ public:
         s64 ms = -1;                              // the lap's time
         std::vector<s64> sections;                // its time at each split point (-1 not passed): the recorder's +0x928 ..
         replay::RecorderState moment{};           // the recorder header's clock fields (units, remainder, share)
+        // What the race gave the car each step besides its frame (its driver's line, the pit flow's flags): the ghost's car,
+        // alone, is given the same (the original's ghost entry has a driver of its own). Empty for a lap from a file.
+        std::vector<sim::Session::Given> given;
     };
+    // A lap's car run again: the lap's moment's copy of it, and for a lap that kept no record of what the race gave the car (a
+    // file's) a driver of its own that plans as the player's does (its line, for the active steering), as the original's ghost
+    // entry has. (The planner goes before the car it plans for.)
+    struct LapRun {
+        std::unique_ptr<sim::Session> car;
+        std::unique_ptr<sim::ai::Field> planner;
+        explicit operator bool() const { return car != nullptr; }
+    };
+    LapRun lap_run(const GhostLap& lap) const {
+        LapRun r;
+        if (!lap.seed || !(r.car = lap.seed->solo(0)) || !lap.given.empty() || !disc_) return r;
+        try {
+            const std::vector<size_t> one{0};
+            r.planner = sim::ai::Field::open(*disc_, setup_.course, *r.car, one);
+            r.planner->set_shadow(0);
+        } catch (const std::exception& e) {
+            LOG_WARN("Drive: the lap's car runs without a driver of its own: %s", e.what());
+        }
+        return r;
+    }
+    // A lap's step `k` on `run`: what the race gave the car then (or its own driver's plan), its controller's record.
+    static void step_lap(LapRun& run, const GhostLap& lap, size_t k) {
+        if (k < lap.given.size()) run.car->give(0, lap.given[k]);
+        const race::PadRecord& f = lap.frames[k];
+        race::CarInput in = sim::ai::pad_input(replay::PadRecord{f.bytes});
+        in.pad = &f;
+        if (run.planner) run.planner->step(*run.car, std::span<race::CarInput>(&in, 1), -1, 0);
+        else run.car->step_once(std::span<const race::CarInput>(&in, 1));
+    }
     static constexpr float kGhostAlpha = 0.5f;
     void set_ghost_option(bool on) { ghost_option_ = on; }
     void toggle_ghost() { ghost_shown_ = !ghost_shown_; }
     bool ghost_available() const { return ghost_best_ != nullptr; }
     const GhostLap* ghost_best() const { return ghost_best_.get(); }
     // The ghost while its lap runs: its car's state and its crossings (for the race display's Position and map).
-    const race::CarState* ghost_car() const { return ghost_run_ && ghost_shown_ ? &ghost_run_->cars()[0] : nullptr; }
+    const race::CarState* ghost_car() const { return ghost_run_ && ghost_shown_ ? &ghost_run_.car->cars()[0] : nullptr; }
     // The race display's Position with the ghost counted (25-sound-cars: 2 while the running ghost leads).
     int place_with_ghost(int place) const {
         if (!ghost_run_ || !ghost_on_) return place;
         const race::CarState& me = world_->cars()[0];
-        const race::CarState& g = ghost_run_->cars()[0];
+        const race::CarState& g = ghost_run_.car->cars()[0];
         const float len = world_->lap_length();
         const double mine = double(flow_.car(0).counter) * len + me.course_v, its = double(ghost_counter_at_start_) * len + double(g.course_v) + (g.course_v + 1.0f < ghost_v0_ ? len : 0.0f);
         return its > mine ? place + 1 : place;
@@ -1600,8 +1647,8 @@ public:
     void begin_ghost(bool watched_or_demo) {
         const std::string& q = setup_.sequence;
         ghost_on_ = ghost_option_ && !watched_or_demo && !gt3_road_ && world_->session() && (q == "time_trial" || q == "freerun" || q == "license");
-        ghost_frames_.clear(), ghost_sections_.clear(), ghost_seed_.reset(), ghost_lap_open_ = false, ghost_run_done_ = false, ghost_pads_ = true;
-        ghost_run_.reset(), ghost_at_ = 0;
+        ghost_frames_.clear(), ghost_given_.clear(), ghost_flags_ = 0, ghost_sections_.clear(), ghost_seed_.reset(), ghost_lap_open_ = false, ghost_run_done_ = false, ghost_pads_ = true;
+        ghost_run_ = {}, ghost_at_ = 0;
         ghost_counter_ = flow_.car(0).counter;
         world_->set_ghost(std::nullopt, kGhostAlpha);
     }
@@ -1620,11 +1667,13 @@ public:
         if (!ghost_seed_ || !ghost_pads_ || ghost_frames_.empty() || ms <= 0 || (ghost_best_ && ms >= ghost_best_->ms)) return;
         auto lap = std::make_shared<GhostLap>();
         lap->seed = std::move(ghost_seed_), lap->frames = std::move(ghost_frames_), lap->ms = ms, lap->moment = ghost_moment_;
-        lap->sections = ghost_sections_;
+        lap->sections = ghost_sections_, lap->given = std::move(ghost_given_);
         ghost_best_ = std::move(lap);
         ghost_frames_.clear();
         note_best(ms);
-        LOG_INFO("Drive: the ghost: a lap of %lld ms, %zu records", (long long)ms, ghost_best_->frames.size());
+        const race::CarState& c = world_->cars()[0];
+        LOG_INFO("Drive: the ghost: a lap of %lld ms, %zu records, over at (%.3f, %.3f, %.3f), %.2f km/h", (long long)ms, ghost_best_->frames.size(), double(c.position.x),
+                 double(c.position.y), double(c.position.z), double(c.speed) * 3.6);
     }
     // After a step: the lap's record kept (the input the player's car took this step), a crossing's lap kept or begun, the
     // ghost's car stepped by its lap's records.
@@ -1634,8 +1683,14 @@ public:
         const bool license = is_license(setup_.sequence);
         if (ghost_lap_open_) {
             if (inputs_.empty() || !inputs_[0].pad || inputs_[0].computer) ghost_pads_ = false;
-            else ghost_frames_.push_back(*inputs_[0].pad);
+            else {
+                ghost_frames_.push_back(*inputs_[0].pad);
+                sim::Session::Given g = world_->session()->given(0); // (the line its driver planned in this step)
+                g.pit_flags = ghost_flags_;                            // (the flags the step read)
+                ghost_given_.push_back(g);
+            }
         }
+        ghost_flags_ = world_->session()->given(0).pit_flags; // (the pit flow's, after the step: the next step's)
         bool start = false;
         if (license) {
             start = !hold && !ghost_lap_open_ && !ghost_run_done_;
@@ -1650,22 +1705,20 @@ public:
         }
         if (start) {
             // The recorder's moment (0x35AB08): the player's car alone as it stands now; the lap's records from the next step.
+            ghost_given_.clear();
             ghost_seed_ = world_->session()->solo(0), ghost_frames_.clear(), ghost_sections_.clear(), ghost_lap_open_ = ghost_seed_ != nullptr, ghost_pads_ = true;
             ghost_moment_ = crossing_moment();
             // The ghost's entry put at the best lap's moment, its playback from the start (0x3C08C0, 0x35ABA8).
-            ghost_run_ = ghost_best_ && ghost_best_->seed ? ghost_best_->seed->solo(0) : nullptr, ghost_at_ = 0;
+            ghost_run_ = ghost_best_ ? lap_run(*ghost_best_) : LapRun{}, ghost_at_ = 0;
             ghost_counter_at_start_ = c.counter, ghost_v0_ = world_->cars()[0].course_v;
             if (ghost_run_) LOG_INFO("Drive: the ghost's lap of %lld ms starts", (long long)ghost_best_->ms);
         } else if (ghost_run_ && !hold) {
             if (ghost_at_ < ghost_best_->frames.size()) {
-                const race::PadRecord& f = ghost_best_->frames[ghost_at_++];
-                race::CarInput in = sim::ai::pad_input(replay::PadRecord{f.bytes});
-                in.pad = &f;
-                ghost_run_->step_once(std::span<const race::CarInput>(&in, 1));
+                step_lap(ghost_run_, *ghost_best_, ghost_at_++);
             } else {
-                const race::CarState& g = ghost_run_->cars()[0];
+                const race::CarState& g = ghost_run_.car->cars()[0];
                 LOG_INFO("Drive: the ghost's lap over at (%.3f, %.3f, %.3f), %.2f km/h", double(g.position.x), double(g.position.y), double(g.position.z), double(g.speed) * 3.6);
-                ghost_run_.reset(); // (its lap over: gone until the next crossing)
+                ghost_run_ = {}; // (its lap over: gone until the next crossing)
             }
         }
         world_->set_ghost(ghost_car() ? std::optional<race::CarState>(*ghost_car()) : std::nullopt, kGhostAlpha);
@@ -1765,7 +1818,7 @@ public:
     const GhostLap* logger_lap(int t) const { return t == 0 ? ghost_best_.get() : logger_b_.get(); }
     // After a file loaded into Track A (whose car the race's entry 0 took, 0x3EB040): the entry put back and the race's
     // recorders emptied (0x3EB0D0): no best lap, no ghost, no loaded lap.
-    void forget_laps() { ghost_best_.reset(), logger_b_.reset(), ghost_run_.reset(), best_ms_ = -1; }
+    void forget_laps() { ghost_best_.reset(), logger_b_.reset(), ghost_run_ = {}, best_ms_ = -1; }
     bool load_logger_track(const replay::Demonstration& d, int t) {
         std::shared_ptr<GhostLap> lap = ghost_from(d);
         if (!lap) return false;
@@ -1776,8 +1829,8 @@ public:
     std::optional<menu::LoggerLap> logger_run(int t) const {
         const std::shared_ptr<const GhostLap> lap = t == 0 ? ghost_best_ : logger_b_;
         if (!lap || !lap->seed) return std::nullopt;
-        std::shared_ptr<sim::Session> run = lap->seed->solo(0);
-        if (!run) return std::nullopt;
+        auto run = std::make_shared<LapRun>(lap_run(*lap));
+        if (!*run) return std::nullopt;
         const float length = world_->lap_length();
         struct State {
             size_t at = 0;
@@ -1789,11 +1842,8 @@ public:
         out.frames = lap->frames.size();
         out.next = [lap, run, st, length](menu::LoggerPicture& p) {
             if (st->at >= lap->frames.size()) return false;
-            const race::PadRecord& f = lap->frames[st->at++];
-            race::CarInput in = sim::ai::pad_input(replay::PadRecord{f.bytes});
-            in.pad = &f;
-            run->step_once(std::span<const race::CarInput>(&in, 1));
-            const race::CarState& c = run->cars()[0];
+            step_lap(*run, *lap, st->at++);
+            const race::CarState& c = run->car->cars()[0];
             // (the laps before it: the distance goes on past the line)
             if (!st->first && length > 0) {
                 if (c.course_v < st->last - length * 0.5f) st->base += length;
@@ -3043,13 +3093,15 @@ private:
     sim::rules::PadMail mail_; // what the player asks for the next step (B-spec's commands, the pit menu's choice)
     std::vector<replay::PadRecord> records_; // the run's records, one a step
     std::shared_ptr<const GhostLap> ghost_best_; // the ghost's lap (kept for the sequence's next runs)
+    std::vector<sim::Session::Given> ghost_given_; // the open lap's (GhostLap::given)
+    u8 ghost_flags_ = 0;                           // the pit flow's flags the coming step reads
     s64 best_ms_ = -1;                           // the best-lap recorder's time (race +0x968): the visit's best, a loaded lap's
     std::vector<s64> ghost_sections_;            // the open lap's time at each split point so far
     std::shared_ptr<const GhostLap> logger_b_;  // the Analyzer's Track B (a lap loaded from the card)
     std::unique_ptr<sim::Session> ghost_seed_;   // the lap being driven: the car at its crossing,
     std::vector<race::PadRecord> ghost_frames_;  // its records since
     replay::RecorderState ghost_moment_{};
-    std::unique_ptr<sim::Session> ghost_run_;    // the ghost's car while its lap runs
+    LapRun ghost_run_;                           // the ghost's car while its lap runs
     bool ghost_option_ = true, ghost_on_ = false, ghost_shown_ = true, ghost_lap_open_ = false, ghost_run_done_ = false, ghost_pads_ = true;
     int ghost_counter_ = 0, ghost_counter_at_start_ = 0;
     float ghost_v0_ = 0;

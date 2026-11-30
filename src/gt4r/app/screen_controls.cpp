@@ -40,7 +40,7 @@ public:
             test_left_ -= dt;
             in.set_rumble(player_, test_left_ > 0 ? gt3r::PadRumble{160, 160} : gt3r::PadRumble{});
         }
-        if (capturing_) return capture(in);
+        if (capturing_) return capture(app, dt);
         const MenuInput& m = app.menu();
         if (confirm_.active) {
             for (const gt3r::PointerInput::Action& a : app.pointer()) {
@@ -122,7 +122,7 @@ public:
             for (const std::string& line : Ui::wrap(message_, w)) ui.text(x, y + 6, line, colors::kBad), y += 12;
         std::string hint = rows_.hint();
         if (rows_.selected >= 0 && rows_.selected < int(bound_.size()) && bound_[size_t(rows_.selected)]) hint += "  {Select|Delete}: clear";
-        ui.footer(capturing_ ? std::string("Press it now (Esc: leave it as it is)") : hint + (hint.empty() ? "" : "  ") + (to_game_ ? "{Triangle}: keep and go back to the game" : "{Triangle}: keep and go back"));
+        ui.footer(capturing_ ? "Press it now (Esc, Back or a tap: leave it as it is; " + std::to_string(int(std::ceil(std::max(0.0, capture_left_)))) + " s)" : hint + (hint.empty() ? "" : "  ") + (to_game_ ? "{Triangle}: keep and go back to the game" : "{Triangle}: keep and go back"));
         if (capturing_ && chord_ >= 0) {
             std::string held;
             for (const gt3r::InputSource& s : in.chord_so_far()) held += (held.empty() ? "" : " + ") + in.describe(player_, s);
@@ -140,7 +140,16 @@ private:
         int action = -1;    // a song's control
     };
 
-    void capture(gt3r::InputManager& in) {
+    // Waits for the input; Esc, Back (InputManager), a tap or a click (a phone has nothing else to press), or 6 s
+    // without one leave the binding as it is.
+    void capture(App& app, double dt) {
+        gt3r::InputManager& in = app.input();
+        capture_left_ -= dt;
+        const auto& pointer = app.pointer();
+        if (std::any_of(pointer.begin(), pointer.end(), [](const gt3r::PointerInput::Action& a) {
+                return a.kind == gt3r::PointerInput::Action::Kind::Click || a.kind == gt3r::PointerInput::Action::Kind::Back;
+            }) || (capture_left_ <= 0 && in.chord_so_far().empty()))
+            in.cancel_capture();
         if (chord_ >= 0) {
             if (const auto got = in.poll_chord()) {
                 in.bind_action(player_, gt3r::PadAction(chord_), *got, replace_);
@@ -156,7 +165,7 @@ private:
 
     void begin(gt3r::InputManager& in, const Binding& b, bool replace) {
         guard_edit(in, b, [this, &in, b, replace] {
-            target_ = b, replace_ = replace, capturing_ = true, chord_ = b.action;
+            target_ = b, replace_ = replace, capturing_ = true, chord_ = b.action, capture_left_ = 6.0;
             if (chord_ >= 0) in.begin_chord_capture(player_);
             else in.begin_capture(player_);
         });
@@ -384,6 +393,7 @@ private:
     PageRows rows_;
     std::vector<std::optional<Binding>> bound_; // per row: what it binds
     Binding target_;                            // being captured
+    double capture_left_ = 0;                   // seconds before the capture gives up
     int chord_ = -1;
     bool replace_ = true, capturing_ = false, changed_ = false, settle_ = false;
     double test_left_ = 0;

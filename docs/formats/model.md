@@ -214,8 +214,14 @@ race's driver sets.
 Code: `car_model.*` (the file, a still car), `src/gt4r/race/car_visual.*` (a car in the race
 view), `src/gt4r/race/car_spec.*` (its sizes from the database), `gt4tool race <disc> car <model>`.
 `car/menu/<model>` is a car's showroom model and `car/lod/<model>` its race
-model; `<model>` comes from the database ([database.md](database.md)). Offsets from the file's
-start:
+model; `<model>` comes from the database ([database.md](database.md)). A convertible's open body
+is `car/open/<model>` (77 on the US disc, each with its `.pat`), drawn in the race in place of
+`car/lod/<model>` when the program's rule asks for it (0x4541E0 picks the folder; RaceBase::vf38
+0x3882F8 decides each car, `race::open_body`): a car of open-top kind 2 (GENERIC_CAR +0x14) always,
+kind 1 in a race of at most two cars on a course that is not dirt (the COURSE row's +0x10 not 2)
+unless it is the split-screen battle (RaceSplitBattleBase::vf25 answers 1; RaceBase's and
+RaceLanBattle's 0). Arcade's open-top option is this rule: the race page's script only cuts the field
+to two cars when the open top is chosen. Offsets from the file's start:
 
 ```
 0x00 "CAR4"                      0x08 u32 file size

@@ -519,6 +519,16 @@ TEST(drive_camera) {
     CHECK(std::fabs(p.fovy() - 2 * std::atan(std::tan(p.fov / 2) * 0.75f)) < 1e-6f);
 }
 
+// Which body a race draws (car/open or car/lod): kind 2 always open; kind 1 open in a race of at most two cars on a course
+// that is not dirt, outside the split-screen battle; kind 0 never.
+TEST(race_open_body) {
+    CHECK(race::open_body(2, 6, false, false) && race::open_body(2, 2, true, true));
+    CHECK(race::open_body(1, 2, false, false) && race::open_body(1, 1, false, false));
+    CHECK(!race::open_body(1, 3, false, false) && !race::open_body(1, 6, false, false));
+    CHECK(!race::open_body(1, 2, true, false) && !race::open_body(1, 2, false, true));
+    CHECK(!race::open_body(0, 1, false, false) && !race::open_body(0, 2, false, false));
+}
+
 TEST(car_spec_disc) {
     if (test::discs().empty()) SKIP("set GT4R_DISC");
     size_t ran = 0;
@@ -558,6 +568,14 @@ TEST(car_spec_disc) {
         CHECK(std::fabs(r34.tire_width[0] - 0.245f) < 1e-3f && std::fabs(r34.rim_radius[0] - 0.2286f) < 1e-3f && std::fabs(r34.tire_radius[0] - 0.3266f) < 1e-3f);
         const std::vector<u32> paints = race::car_paints(sdb, label);
         CHECK(paints.size() == 7);
+        // The convertibles: every car of open-top kind 1 or 2 has its open body on the disc, and the R34 has none.
+        size_t open_cars = 0;
+        for (const db::CarEntry& c : sdb.cars())
+            if (race::open_top_kind(sdb, c.label) > 0) {
+                ++open_cars;
+                CHECK(vol->find("car/open/" + c.model) != nullptr);
+            }
+        CHECK(open_cars > 0 && race::open_top_kind(sdb, label) == 0);
         // Its camera places: the chase view 6 m behind and 1.7 m up.
         const std::vector<race::CameraMount> mounts = race::read_camera_mounts(vol->read(*vol->find("car/lod/niss0021")));
         CHECK(mounts.size() == 25);

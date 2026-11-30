@@ -524,6 +524,29 @@ TEST(disc_menu_arcade_to_race) {
     CHECK(!f.rt->advance() && f.clean());
 }
 
+// Back from Single Race's categories: the title with Mode Selection over it (startPage(TopRoot, GameRoot)), and back
+// again the title with its items (its onInitialize builds them before GameRoot's opens).
+TEST(disc_menu_arcade_categories_back) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow f(*disc);
+    CHECK(f.boot_to_title());
+    if (f.page() != "TopRoot") return;
+    const std::shared_ptr<menu::LiveWidget> top = f.rt->open_pages().back();
+    const std::shared_ptr<menu::LiveWidget> items = top->child("StartScroll")->child("SelectBox");
+    const size_t count = items->children.size();
+    CHECK(count >= 2);
+    f.press({menu::Key::Accept});
+    f.press({menu::Key::Accept});
+    CHECK(f.page() == "CategoryRoot");
+    f.press({menu::Key::Cancel});
+    CHECK(f.page() == "GameRoot" && f.rt->open_pages().size() == 2 && f.rt->open_pages().front() == top);
+    CHECK(items->children.size() == count);
+    f.press({menu::Key::Cancel});
+    CHECK(f.page() == "TopRoot" && f.rt->open_pages().size() == 1 && items->children.size() == count && f.rt->focused());
+    CHECK(f.clean());
+}
+
 // The options: from the title into the option project, a setting changed in its list and kept
 // (under the data folder), and back to the title.
 TEST(disc_menu_options_and_back) {

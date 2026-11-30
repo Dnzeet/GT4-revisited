@@ -151,6 +151,9 @@ next picture at 0x4A22C0). Here a call is a task that keeps its frames across th
   `leaveEventLoop()` (the dialogs: a function opens the dialog, waits there, and goes on with
   the answer).
 - `context.startPage(page)` with a transition set waits for the transition's first half.
+  `context.startPage(page, page2, ...)` opens the first page in place of those shown and each
+  after it over the one before (Arcade's `CategoryRoot` and `CourseRoot` go back with
+  `startPage(TopRoot, GameRoot)`: the title with Mode Selection over it).
 - A watcher (`menu::MScriptWatcher(function, interval)`, 0x2CEB78: calls `function(context)`
   and counts) is stepped once a turn of the event loop (0x251CE8, 0x250E08): every queued
   event first, then the watchers in the order they were appended (`interval` <= 0 every turn,

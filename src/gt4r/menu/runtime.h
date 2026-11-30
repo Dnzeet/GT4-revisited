@@ -263,7 +263,9 @@ public:
     // For the program's functions the scripts call (the natives):
     void sound(const std::string& object, const std::string& method, script::Args args);
     void note(std::string line);
-    void open_page(const std::shared_ptr<LiveWidget>& page, bool replace);
+    // then: called once the page's onInitialize has returned (a page opened after it runs its own then).
+    void open_page(const std::shared_ptr<LiveWidget>& page, bool replace, std::function<void()> then = {});
+    void open_pages(std::vector<std::weak_ptr<LiveWidget>> pages, size_t at, bool replace);
     void close_page(const std::shared_ptr<LiveWidget>& page);
     void set_focus(LiveWidget& page, const std::shared_ptr<LiveWidget>& w);
     void finish();

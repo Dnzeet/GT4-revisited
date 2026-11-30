@@ -270,7 +270,11 @@ to two cars when the open top is chosen. Offsets from the file's start:
   no name: callback 47 reads 0 (as built); an empty name: 2 (the spoiler taken off); a name:
   the set loaded (0x454378) and 1. The draw (0x4533A8, before the body) multiplies by
   translate(parts block +0xD0) and scale(+0xDC / 2) and draws the set's model 0. R34: (0, 1.10,
-  2.03), 1.6 wide.
+  2.03), 1.6 wide. A wing set is only the blade and its end plates (`p010`: 62 triangles); the
+  stays are the car's own, a shape of its body that callback 47's case 1 draws with culling off
+  (0x2E) and the common tail of the three cases after it (`mits0009`: 16 triangles, two flat
+  stays at x = -+0.48 from the boot to y = 1.10, the wing's place), so each is seen from both
+  sides.
 - **Fitted wheels**: the files `wheel/lod/<name>` (race) and `wheel/menu/<name>` (showroom),
   `<name>` the `WHEEL` row's label (`bbs_001w`, ...; a car's record keeps the part on each sheet
   at +0xF0, the wheel chosen for the sheet's front tires' category). They have the wheel set's
@@ -356,7 +360,7 @@ switch reads; ids not listed do nothing and read 0. Uses counted on the 807 `car
 | 20-35 | six open-wheel cars (one case) | Multiplies by suspension link id - 20's matrix, reads 0 |
 | 36-39 | all | Draws wheel id - 36: model id - 36 of the wheel set (the fitted wheel's set when one is fitted) |
 | 46 | 785 | Binds the wheel set's last texture set (the far level's turning face) to outside slot 2: the body's far level draws its wheels as shapes of its own with that picture (`0x50 2`) |
-| 47 | 588 (3 cases) | **Stock spoiler / wing**: 0 as built, 1 a wing is fitted (the game draws the wing set before the body, at the parts block's place), 2 the spoiler taken off |
+| 47 | 588 (3 cases) | **Stock spoiler / wing**: 0 as built, 1 a wing is fitted (the game draws the wing set before the body, at the parts block's place; the case draws the car's stays for it, with culling off), 2 the spoiler taken off |
 
 The second entry point (level of detail, command 0x07; 0x4539A8): a level forced by the race
 when model +0x8C is not negative (-1 when made); else, with T the car's threshold (model +0x90:

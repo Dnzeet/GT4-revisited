@@ -1425,3 +1425,36 @@ TEST(disc_menu_wing_shop_car_face_wing) {
     CHECK(a.page() == "GTAutoRoot" && face() && shown() == "(fitted)" && menu::car_face_wing(*face()) == s64(fitted));
     CHECK(a.clean());
 }
+
+// The strip at the bottom: an event hall's event puts its description in the shared tip; back on
+// the map the next place focused gives the strip its own words, not the event's.
+TEST(disc_menu_gt_mode_tooltip_follows_the_focus) {
+    int run = 0;
+    for (const auto& d : test::discs()) {
+        if (d->info().game != Game::GT4) continue;
+        Flow f(*d);
+        if (!f.gt_mode_with_a_car() || f.page() != "TopRoot") continue;
+        ++run;
+        auto tip = [&f]() -> std::string {
+            const auto page = f.rt->current_page();
+            const auto common = page ? page->child("Common") : nullptr;
+            const auto box = common ? common->child("ToolTip") : nullptr;
+            const auto face = box ? box->child("tip") : nullptr;
+            return face ? face->data.text("value") : "<no tip>";
+        };
+        f.map_focus("BeginnerHall");
+        f.press({menu::Key::Accept});
+        CHECK(f.page() == "EventHallRoot" && !tip().empty() && tip() != "<no tip>");
+        const std::string event = tip();
+        std::printf("  %s: the event's strip \"%s\"\n", d->info().region.c_str(), event.c_str());
+        f.press({menu::Key::Cancel});
+        CHECK(f.page() == "TopRoot");
+        for (const char* place : {"License", "Home"}) {
+            f.map_focus(place);
+            f.rt->settle();
+            CHECK(tip() != event && tip() != "<no tip>");
+        }
+        CHECK(f.clean());
+    }
+    if (!run) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+}

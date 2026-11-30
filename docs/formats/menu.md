@@ -1062,7 +1062,7 @@ original's does (to the pixel, `disc_menu_text_layout`).
 own text when there is none, and nothing when the key has no text either). A tip is its page's when it loads (0x24A020 calls attach,
 0x249FB8: the page's +0xEC), and then shows the focused widget's own tool tip (0x235CF8, called on focus entry by
 mWidget::vf81 0x265610: the root's focus +0xC8, its `tooltip` flag +0x98 bit 25 and its `tooltip_key` +0x8C; no parent's:
-with an option's list open, its rows have none and the strip is empty, as in the original's pictures); `remove()` takes it off the page (0x249FF0; here its text is
+with an option's list open, its rows have none and the strip is empty, as in the original's pictures). Each focus entry, before the widget's `onFocusEnter`, replaces the page's tip's text with that tip or none, so a text a script gave the tip (the event hall's descriptions in the shared `Common::ToolTip`) lasts until the focus moves; `remove()` takes it off the page (0x249FF0; here its text is
 cleared too) and `attach()` puts it back. It is not aligned (its style's `aligned` off,
 0x248DD0). Its motion (update 0x24A840, states 0x24A2F8 by the table at 0x699310; constructor
 0x248DD0: +0x148 8, +0x14C 10, +0x10C 1): a new text is measured; when it fits 95 % of the

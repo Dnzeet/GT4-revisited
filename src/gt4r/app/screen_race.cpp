@@ -3510,6 +3510,8 @@ public:
         return !race_ ? gt3r::TouchLayout::None : playing() ? gt3r::TouchLayout::Driving : gt3r::TouchLayout::Menu;
     }
     bool touch_nitrous() const override { return playing() && race_->world().nitrous_share(0).has_value(); } // (its meter shown)
+    // The pit stop menu's items, tapped over the driving controls (its look-round's open screen, the steering zone).
+    bool takes_touch(float x, float y) const override { return pit_open_ && pit_ && !race_->replaying() && RaceHud::movie_button_at(*pit_, x, y); }
     bool touch_top_row() const override { return race_ != nullptr; } // (its display's top corners under the menu layout's buttons)
     // A replay, a demonstration or a Prologue lesson's guide film watched: not a pause, a quick menu, the results or a replay
     // held still, which are used.

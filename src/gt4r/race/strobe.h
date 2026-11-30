@@ -162,6 +162,8 @@ public:
     // the button whose hit area is under it takes the focus (a hover, or a tap on a button not focused, its
     // focus conditions run), a tap on the focused button presses it as accept does. True when one is under it.
     bool point(float x, float y, bool tap);
+    // Whether a button's hit area is under (x, y) on the canvas (nothing changes).
+    bool button_under(float x, float y) const;
     // A button's hit area on the canvas (x0, y0, x1, y1) by its instance path ("DEFAULT"; empty: the focused
     // one), for tests and tools. False when there is none.
     bool button_box(const std::string& path, float box[4]) const;

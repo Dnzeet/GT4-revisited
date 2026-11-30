@@ -219,7 +219,10 @@ public:
     void render(App& app, Ui& ui) override {
         if (runtime_) return render_running(ui);
         if (player_) {
+            // Black before the menus start (the frame drawn before the first update) and after they end (before the pop);
+            // the message only when they failed to start.
             ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
+            if (error_.empty()) return;
             float y = Ui::kHeight / 2 - 20;
             for (const std::string& line : Ui::wrap("The game could not start: " + error_, ui.width() - 80)) ui.text_center(y, line, colors::kBad), y += 12;
             ui.footer("{Cross}: back");

@@ -1140,17 +1140,22 @@ save::Result GameNatives::write_game(const std::string& title) {
     return r;
 }
 
-static void restore_career_page(GameState& s) {
-    // The course page needs the live event menu stack. On a fresh load the map also
-    // handles the prompt to resume a suspended championship.
-    if (s.major_menu_project == "gtmode" && s.major_menu_page == "EventCourseRoot") s.major_menu_page.clear();
+void restore_saved_page(GameState& s) {
+    // Gran Turismo mode's onLoad opens the page major_menu_page names (the map when there is none). The game's own saves name
+    // the map (TopRoot's checkAutoSave) or home (HomeRoot's Save), as saveAuto sets the page before saving. Every other page
+    // there is one the menus come back to from another project (a course's page before its Free Run or Practice, an event's,
+    // a dealer's) and reads where the menus came from (menuRef) when it opens: after a load the menu stack is empty, and
+    // CourseEntryRoot, EventCourseRoot and others stop on it. The app's own saves are made on any page and keep whichever page
+    // the scripts named last, so a game loaded from one opens on the map. (A championship left unfinished is offered again
+    // there.)
+    if (s.major_menu_project == "gtmode" && s.major_menu_page != "TopRoot" && s.major_menu_page != "HomeRoot") s.major_menu_page.clear();
 }
 
 save::Result GameNatives::load_game() {
     GameState& s = state();
     const save::Result r = card().load(s);
     if (r == save::Result::Ok) {
-        restore_career_page(s);
+        restore_saved_page(s);
         s.card.has_game_data = true, s.valid_game_data = true, saved_print = 0, prologue_from_state(*this), rt.options_changed();
     } else unreadable = true;
     return r;
@@ -1232,7 +1237,7 @@ Value GameNatives::make_card_manager(Args a) {
         if (!there()) return text(s->card.has_game_data ? "OK" : "FILE_NOT_FOUND");
         const save::Result r = self->card().load(*s);
         if (r == save::Result::Ok) {
-            restore_career_page(*s);
+            restore_saved_page(*s);
             s->card.has_game_data = true, self->saved_print = 0, prologue_from_state(*self), self->rt.options_changed();
         } else if (!console) self->unreadable = true;
         return text(r == save::Result::Ok || r == save::Result::DeviceError || r == save::Result::InvalidFile ? save::result_name(r) : "");

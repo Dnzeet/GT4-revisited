@@ -4,7 +4,7 @@ Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLA
 
 - Gran Turismo 4 US v2.00 opens without the "not a tested release" warning and races online with v1.01 players
 - Time trials: a best lap's ghost drives the lap it recorded (it drifted off the line and into the walls)
-- Convertibles race with the top down when the open top is chosen (in a race of two cars off dirt, as the game does), and cars that are always open race open
+- Convertibles race with the top down when the open top is chosen (in a race of two cars, off dirt and outside 2 Player Battle, as the game does), and cars that are always open race open
 - License tests: Best Lap shows the visit's best graded run, also with the Ghost setting off; on a wide screen the gold, silver and bronze times sit under Best Lap at the right edge
 - A game saved on a course's, dealer's or event's page opens on Gran Turismo mode's map (it stopped with a script error), and such saves load again
 - Cars show their fitted wheels, in races and on the menus; the wheel shop shows the wheel being tried on

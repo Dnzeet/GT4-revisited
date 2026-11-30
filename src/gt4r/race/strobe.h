@@ -153,6 +153,9 @@ public:
     void go_to(int frame);
     // Time passes: a movie frame for every 1/fps seconds.
     void advance(float seconds);
+    // Drawn between frames: a playing clip's tracks are drawn part way to their next frame's place and colour,
+    // by the time passed since the last frame (the program draws whole frames only). Off by default.
+    void smooth(bool on);
     // A key (Flash's codes: 0x25 left, 0x26 up, 0x27 right, 0x28 down, 0x20 accept, 0x1B cancel).
     void key(int code);
     // A mouse or a finger on the canvas (canvas units; not the program's, whose pad drives a virtual pointer):

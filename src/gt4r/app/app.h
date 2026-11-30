@@ -182,6 +182,11 @@ public:
     }
     // The page's "< Back" (page_header) as drawn this frame, UI units: a click or tap on it is Triangle on the next.
     void set_back_button(const gt3r::UiRect& r) { back_button_ = r; }
+    // Whether a point is on that "< Back" (the header's height, a little past its sides: a finger's reach).
+    bool on_back_button(float x, float y) const {
+        const gt3r::UiRect& b = back_button_;
+        return b.w > 0 && x >= b.x - 4 && x < b.right() + 4 && y >= 0 && y < 22;
+    }
     // The on-screen controls' overlay: a screen's own button moved clear of them (clear_above) or drawn in the window's bars
     // beside the game area (draw_whole_window).
     const gt3r::TouchOverlay& touch_overlay() const { return touch_; }

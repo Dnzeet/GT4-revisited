@@ -726,12 +726,10 @@ SDL_AppResult App::iterate() {
         for (size_t b = 0; b < pad.pressure.size(); ++b) pad.pressure[b] = std::max(pad.pressure[b], scripted.pressure[b]);
         if (sticks) pad.set_axis(gt3r::PadAxis::LX, drive_.sticks[0]), pad.set_axis(gt3r::PadAxis::LY, drive_.sticks[1]);
         pad.connected = pad.connected || scripted.buttons != 0 || sticks;
-        // The mouse's right button goes back on the app's own pages, as does a click or a tap on their "< Back" (the header's
-        // height, a little past its sides: a finger's reach).
+        // The mouse's right button goes back on the app's own pages, as does a click or a tap on their "< Back".
         if (top && !top->follows_aspect())
             for (const gt3r::PointerInput::Action& a : pointer_actions_) {
-                const gt3r::UiRect& b = back_button_;
-                const bool on_back = a.kind == gt3r::PointerInput::Action::Kind::Click && b.w > 0 && a.x >= b.x - 4 && a.x < b.right() + 4 && a.y >= 0 && a.y < 22;
+                const bool on_back = a.kind == gt3r::PointerInput::Action::Kind::Click && on_back_button(a.x, a.y);
                 if (a.kind == gt3r::PointerInput::Action::Kind::Back || on_back) pad.buttons |= u16(1u << unsigned(PadButton::Triangle)), pad.connected = true;
             }
         menu_.update(pad, dt);

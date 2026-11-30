@@ -9,6 +9,7 @@
 #include "gt4r/race/car_light.h"
 #include "gt4r/race/car_spec.h"
 #include "gt4r/race/drive_camera.h"
+#include "gt4r/race/exhaust_flames.h"
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/mod_car_body.h"
 #include "gt4r/race/simulation.h"
@@ -136,6 +137,11 @@ public:
 
     // The model's frame in course space for a state: the body as drawn.
     render::Mat4 body_matrix(const CarState& s) const;
+    // The body's axes on the road under it (the plane through the tires' contacts), lifted 2 cm: where the shadows
+    // and the exhaust flames' glow are drawn. False when the car is not on a road.
+    bool ground_matrix(const CarState& s, render::Mat4& out) const;
+    // The car's exhaust ends (info +0x38), in the model's frame.
+    const std::vector<ExhaustEnd>& exhaust_ends() const { return exhausts_; }
     // The still figures' skeletons (the driver's, a co-driver's: in the figure's frame), and one set in place of a seat's
     // posture (a film's figure when it is developed).
     const posture::Skeleton* still_skeleton(size_t seat) const { return seat < still_.size() ? &still_[seat]->skeleton() : nullptr; }
@@ -197,6 +203,7 @@ private:
     float reflection_c0_ = -1, reflection_c1_ = 0;
     Shadow shadow_look_;
     std::vector<CameraMount> mounts_;
+    std::vector<ExhaustEnd> exhausts_;
     render::Vec3 min_, max_;
     render::Vec3 lod_centre_{0, 0, 0}; // the body program's level switch (0x07): its centre and size
     float lod_size_ = 0;

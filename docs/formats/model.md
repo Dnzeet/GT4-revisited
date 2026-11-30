@@ -533,6 +533,54 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   0 past the flash's length; else 1 - x² for x = t' / (length / 2) - 1. ✔ Ours by picture: the pace car's roof bar and
   rear lamps flashing in B-5 and with the car alone at Tsukuba (a daytime course).
 
+### The exhaust's flame (`race/after_fire.mdl`)
+
+The afterfire the player hears is the flame they see: one object per car (the sponsor's, its vf2 0x3D6C18 to start,
+vf3 0x3D6D30 to step) decides both, and the sound takes its "started" latch ([sound.md](sound.md), "The afterfire").
+
+**The object** (sponsor +0x10..+0x6B): four flames of {t, size, roll, rate, on} (0x14 bytes each from +0x10), the
+strength's last state (+0x60), the latch (+0x64) and a random seed (+0x68, 0x54321098 at the start, all flames off).
+
+**A step** (RaceCarModel::vf3 0x390C90 steps it by 1/60 s a frame): the strength s (0x3F33A8: the car's chance while
+the shift's moment is set, else 0); *rising* = s > 0.1 now and not last step (the state is kept). On a rise a random
+number r is drawn, and the rise starts nothing when s < r. Then for each of the four flames in order:
+- an **on** flame: t += step × rate; past 1 it goes off (t = 0).
+- an off flame, on a rise that starts: on; rate = 1 / (0.1 + 0.1 r₁) (it lasts 0.1 .. 0.2 s); t = −rate × (0.01 + 0.02 r₂)
+  (it shows 0.01 .. 0.03 s late); roll = 360 r₃ degrees; size = 0.8 + 0.4 r₄; the latch set. (r₁ .. r₄ drawn in that
+  order, so every flame that was off starts together, each with numbers of its own.)
+
+The latch is read and cleared by the sound (0x3D6F30, from 0x3B6B78).
+
+**The random number** (0x578598 on the seed): seed = seed × 17 + 17 (32 bits); v = seed xor (seed rotated 16 bits);
+the float is v / 2³² with the bit after v's top bit dropped: for v's top set bit h, 2^(h − 32) × (1 + m), m the bits
+below h − 1 as a fraction of 2^(h − 1), kept to 23 bits (0 for v = 0). Always under 1.
+
+**The draw** (0x452AC8 through RaceCarModel::vf28; the model set `race/after_fire.mdl`, loaded at 0x3EFB78): the car
+info's exhaust ends (+0x38), end i showing flame i mod 4 (its t, size, roll); nothing for a flame with t ≤ 0. Two passes,
+with the same callback (GT4Model::CarModel::AfterFireCallback, 0x452F28): asked for id 0 it answers int(6 t) and sets the
+morph weight (0x35 / 0x4C: the render state's +0xC30) to 6 t − int(6 t), clamped to 0 .. 1.
+- **The flame** (model 0): in the body's frame (the car model's own matrix), moved to the end's position, turned about
+  y by atan2(dx, dz) and about x by −asin(dy) (degrees, d the end's direction), so the model's +z runs along d, then
+  about z by the roll, scaled by the course's flame size (`Env0` +0x17C4) × size. The model: a flame along +z from
+  the end; its program switches on id 0 between six shapes (0 .. 5), each with two key shapes it blends by the morph
+  weight, each frame's second key its next's first, so over its life the flame grows smoothly from 0.04 m long to 1 m
+  (0.07 m to 0.34 m to a side).
+- **The glow** (model 1): in the car's ground frame (the sponsor's vf8 point and vf7 angles: the body's axes at the
+  point a film's CPRM virtual 8 gives, under the body), lifted 0.02 m with the depth bias the shadows take (0x452418),
+  moved to (x, 0, z) of the end, turned about y by atan2(dx, dz) only, scaled by the course's glow size (`Env0` +0x17C8)
+  × size. The model: a quad on y = 0, 1.12 m across, from 0.19 m in front of the end to 0.94 m behind it, with six
+  shapes (6 .. 11) chosen and blended the same way (the same quad in each).
+- Both under the course's flame color, `Env0` +0x17B4 .. +0x17C0 (RGBA; 0x8465C8, set at 0x398718), the sizes at
+  0x8465D8 / 0x8465DC; when the RGBA is all 0 the six values read 1 (0x397C38). Every course on the US disc looked at (Tsukuba,
+  Nürburgring, Deep Forest, Seoul, Grand Canyon, High Speed Ring) has 0.52, 0.47, 0.45, 1 and sizes 1, 1: about 1 under
+  the race picture's scale of 2.
+- Both models' programs set the blend to ALPHA 0x48 (Cs × As + Cd): the flame and the glow add to what is behind.
+- (The race view here: the flames are stepped by each car's sound (`CarSound`, once a 1/60 s step, and again from their
+  start in a replay of the run, from its recorded inputs), so the flame drawn is the one heard; the glow's ground frame is the plane through
+  the tires' contacts that the shadows take; the morph weight in 8 steps; the course's color multiplies the vertex
+  colors. ✔ By picture: the Camaro LM Race Car's two side exits and the M3 GTR's right one at Tsukuba, on upshifts at
+  full throttle, the flame and its glow on the road for about 0.15 s. Not compared with the original's picture.)
+
 ### What a car's script reads
 
 31 of the 807 race bodies carry a script (header +0x5C; the body's program runs it with 0x43

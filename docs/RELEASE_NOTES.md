@@ -1,3 +1,29 @@
+# GT4 Revisited 0.1.2
+
+Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLAYING.md](PLAYING.md).
+
+- Gran Turismo 4 US v2.00 opens without the "not a tested release" warning and races online with v1.01 players
+- Time trials: a best lap's ghost drives the lap it recorded (it drifted off the line and into the walls)
+- Convertibles race with the top down when the open top is chosen (in a race of two cars off dirt, as the game does), and cars that are always open race open
+- License tests: Best Lap shows the visit's best graded run, also with the Ghost setting off; on a wide screen the gold, silver and bronze times sit under Best Lap at the right edge
+- A game saved on a course's, dealer's or event's page opens on Gran Turismo mode's map (it stopped with a script error), and such saves load again
+- Cars show their fitted wheels, in races and on the menus; the wheel shop shows the wheel being tried on
+- Online races: each car has its own pit box (every car was sent to the same one)
+- B-spec: the Race Monitor closes at the finish, and a championship race run in B-spec keeps its record on the event page
+- The results page says "Running..." for cars still racing, and its rows move smoothly
+- The driver's-view meter shows the car's odometer
+- The roof and bumper views sound like the in-car view
+- Music Theater lists its titles and plays the selection; the Japanese disc's races play their music in order
+- Menus: the License center's cones and GT Auto's icons hop while focused; focusing an item clears the page's tool tip; a press made during a wait is not replayed after it (the tune shop's "you already installed this upgrade" after a double press)
+- Menus: the Driving Missions page no longer stutters, and pages with much text draw faster
+- Arcade: Triangle from Single Race goes back to Mode Selection
+- Numbers the game's scripts write as text come out as on the console
+- Online Battle uses the offered relay server without asking, until you choose another
+- Controls: a tap, a click or 6 seconds without a key ends a key capture
+- Save editor: Triangle in Add a car goes back one list (paint to car to maker), and the right mouse button no longer goes back twice
+- Touch controls: a NOS button fires the nitrous, and the pit stop menu's items can be tapped
+- No empty "The game could not start" message flashes as the menus start and end
+
 # GT4 Revisited 0.1.1
 
 Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLAYING.md](PLAYING.md).

@@ -160,6 +160,11 @@ next picture at 0x4A22C0). Here a call is a task that keeps its frames across th
   else every interval-th), then the wait for the next picture. A call waiting in `sync` holds
   the loop, so no watcher runs or counts meanwhile; inside `enterEventLoop` they do. What a
   watcher queues is dispatched on the next turn.
+- Here a key pressed while a call waits outside an event loop (a `sync`, a page's transition, the tune shop's "now
+  working") is not taken: it does not wait in the queue for the call to go on. Keys pressed before the wait, and
+  every key inside `enterEventLoop` (a dialog's), are queued as above. ❓ Where the program turns the pad into key
+  events (the table at 0x6192A0 is read by 0x251EF0, under `mUpdateContextPS2` slot 64) is not followed to the thread
+  that runs it.
 
 ### Events and keys
 

@@ -1152,8 +1152,16 @@ bool Runtime::keys_taken() {
     return !mask.is_number() || s32(mask.as_float()) != 0 || mask.as_float() != 0;
 }
 
+// A call waiting outside an event loop (`context.sync`, a page's transition, the tune shop's "now working") holds the
+// event thread: the loop takes no key until the call goes on (docs/formats/menu.md "Scripts wait").
+bool Runtime::held() const {
+    if (running_.empty()) return false;
+    const Running& top = running_.back();
+    return top.task && top.task->state == script::Task::State::Waiting && !top.looping;
+}
+
 void Runtime::key(Key k, bool repeat) {
-    if (!keys_taken()) return;
+    if (!keys_taken() || held()) return;
     Event e;
     e.kind = Event::Kind::Key, e.key = k, e.repeat = repeat;
     events_.push_back(std::move(e));

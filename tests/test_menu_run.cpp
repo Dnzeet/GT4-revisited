@@ -976,6 +976,34 @@ TEST(disc_menu_gt_mode_places) {
     CHECK(h.clean());
 }
 
+// Presses while the tune shop's "now working" wait holds the scripts are not kept for after it: the shop's "done" waits
+// for a press of its own, and once it is answered no "already installed" dialog follows.
+TEST(disc_menu_tune_shop_presses_during_the_wait) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow t(*disc);
+    CHECK(t.gt_mode_with_a_car());
+    t.map_focus("DealerItaly");
+    t.press({menu::Key::Accept, menu::Key::Accept});
+    CHECK(t.page() == "DealerRoot" && t.focus_on("Tuner"));
+    t.press({menu::Key::Accept});
+    t.press({menu::Key::Accept, menu::Key::Accept});
+    CHECK(t.page() == "TuningDialog");
+    t.press({menu::Key::Right, menu::Key::Accept}); // buy
+    t.rt->key(menu::Key::Accept);                   // yes
+    const size_t from = t.rt->log().size();
+    for (int i = 0; i < 90; ++i) {
+        if (i % 8 == 4) t.rt->key(menu::Key::Accept);
+        t.rt->update();
+    }
+    t.rt->settle();
+    CHECK(t.page() == "ConfirmDialog"); // the shop's "done", waiting for its own press
+    t.press({menu::Key::Accept});
+    int dialogs = 0;
+    for (size_t i = from; i < t.rt->log().size(); ++i) dialogs += t.rt->log()[i] == "page ConfirmDialog";
+    CHECK(t.page() == "TuningApplyRoot" && dialogs == 1 && t.clean());
+}
+
 // The real circuits' course page: Up and Down choose a course's direction; a course of one direction (an empty box of
 // directions) stays on it, so every course opens its entry buttons and Cancel goes back to the list.
 TEST(disc_menu_course_directions) {

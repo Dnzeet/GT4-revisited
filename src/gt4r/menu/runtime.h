@@ -345,6 +345,7 @@ private:
     void dispatch_key(Key pressed, const std::shared_ptr<LiveWidget>& to = nullptr);
     void dispatch_release(Key k, const std::shared_ptr<LiveWidget>& to = nullptr);
     bool keys_taken();
+    bool held() const;
     Pad pad_, pad_last_;
     void navigate(Key k);
     void unload_project();

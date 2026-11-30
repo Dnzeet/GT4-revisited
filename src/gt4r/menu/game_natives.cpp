@@ -499,7 +499,8 @@ for (const char* nothing : {"applyRaceDisplayMode", "applyMenuDisplayMode"})
     install_controllers(s, *option);
     // The music and slide-show play lists (GameState::PlayList): `play_data` is a row a piece of
     // the streamed `racing` group, each [place in the order, played, enabled, the place's copy]
-    // (the configuration's init_raceplaylist writes them: places for the region's pieces, -1 and
+    // ([played, enabled, place] on the Japanese disc, whose scripts write and read rows of three:
+    // Runtime::play_row_fields) (the configuration's init_raceplaylist writes them: places for the region's pieces, -1 and
     // disabled for the others). A list not filled yet has the group's count of rows (the disc's
     // bgm/<region>/ads.inf, its third group; ❓ the slide show's list as long, as a saved game
     // has it). ❓ initShuffle is taken as the program's making of the order again: position 0,
@@ -520,22 +521,29 @@ for (const char* nothing : {"applyRaceDisplayMode", "applyMenuDisplayMode"})
             }
             return std::min<u32>(l->rows, 128);
         };
-        p->property("play_data", [s, l, rows] {
+        p->property("play_data", [s, l, rows, r] {
             std::vector<Value> out;
             for (u32 i = 0; i < rows(); ++i) {
                 const GameState::PlayList::Row& row = l->row[i];
-                out.push_back(Value::array({number(row.order), number(row.played), number(row.enabled), number(row.order2)}));
+                if (r->play_row_fields == 3) out.push_back(Value::array({number(row.played), number(row.enabled), number(row.order)}));
+                else out.push_back(Value::array({number(row.order), number(row.played), number(row.enabled), number(row.order2)}));
             }
             return Value::array(std::move(out));
-        }, [s, l, rows](const Value& v) {
+        }, [s, l, rows, r](const Value& v) {
             const std::vector<Value>* items = v.items();
             if (!items) return;
             const u32 n = std::min<u32>(rows(), u32(items->size()));
             for (u32 i = 0; i < n; ++i) {
                 const std::vector<Value>* d = (*items)[i].items();
-                if (!d || d->size() < 4) continue;
+                if (!d || d->size() < 3) continue;
                 GameState::PlayList::Row& row = l->row[i];
-                row.order = gt3r::s8((*d)[0].as_float()), row.played = u8((*d)[1].as_float() != 0), row.enabled = u8((*d)[2].as_float() != 0), row.order2 = gt3r::s8((*d)[3].as_float());
+                if (d->size() == 3) {
+                    r->play_row_fields = 3;
+                    row.played = u8((*d)[0].as_float() != 0), row.enabled = u8((*d)[1].as_float() != 0), row.order = row.order2 = gt3r::s8((*d)[2].as_float());
+                } else {
+                    r->play_row_fields = 4;
+                    row.order = gt3r::s8((*d)[0].as_float()), row.played = u8((*d)[1].as_float() != 0), row.enabled = u8((*d)[2].as_float() != 0), row.order2 = gt3r::s8((*d)[3].as_float());
+                }
             }
             // ❓ "none" follows the rows given (a saved game after the configuration's list has 0).
             l->none = 1;

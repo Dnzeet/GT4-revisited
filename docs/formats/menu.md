@@ -439,6 +439,8 @@ bottom; `spacing` between two.
   (`setItemUpdate(i, n)`) falls by one a picture while in range and at 0 the row goes to
   `update_callback(context, [indexes])`; a focus other than the last one told goes to
   `focus_callback(context, new, old)`. All three are queued as events (visible, focus, update).
+  The three are the box's own attributes before the names of its script: the music list's
+  `list_box.visible_callback = visible_callback` gives the box the script function of that name.
 - **Drawn** (slot 93, 0x2B3848 / 0x2B3670): each row in range, its widget at the item's place and
   size with the item's flags; while the list has the focus the cursor points at the focused
   row's widget (0x230B68).
@@ -448,7 +450,11 @@ bottom; `spacing` between two.
   does not happen and the key goes on to the page. A move plays the page's `navigate_sound`.
   `incIndex(n)` / `decIndex(n)` the same; `focus_index = i` sets it (kept among the rows).
 - `getItemVisible`, `getItemUpdate`, `getItemActive`, `getItemInsensitive` and their setters
-  read and write the item's flags. ❓ Drag mode (`enterDragMode`, `drag_index`) is not written.
+  read and write the item's flags.
+- **Drag mode**: `enterDragMode(context, icon)` takes the focused row as the one dragged,
+  `leaveDragMode(context)` ends it; `drag_index` is that row, -1 out of drag mode (the music
+  list's Cross moves the selected rows to the focused one when it is 0 or more, else selects).
+  ❓ The icon is not drawn.
 
 Faces: `TextFace` (`getTextSize`, `abbreviate`, `adjustScale`: the text made narrower to fit
 its rectangle), `ImageFace` (`adjustSize`), `InputTextFace` (`putString`, `backspace`,

@@ -4,6 +4,7 @@
 // car. tests/menu_run_flow.h runs the menus and the race sequence's part around a race.
 
 #include "menu_run_flow.h"
+#include "gt4r/audio/race_playlist.h"
 
 #include "gt4r/menu/game_internal.h"
 
@@ -689,4 +690,67 @@ TEST(disc_gt_mode_photo_travel) {
     CHECK(r && r->sequence == "photo_shoot" && !r->course.empty() && r->car == f.rt->game().garage[0].car);
     if (r) std::printf("  photo travel asks for %s at %s with %s\n", r->sequence.c_str(), r->course.c_str(), r->car.c_str());
     CHECK(f.clean());
+}
+
+// The races' play list on every release: the configuration's rows give places to pieces and the
+// list plays them (the Japanese disc's rows are three values, [played, enabled, place]: 22 pieces,
+// the first row 18; the US and European discs' four).
+TEST(disc_menu_race_playlist_every_release) {
+    int runs = 0;
+    for (const auto& d : test::discs()) {
+        if (d->info().game != Game::GT4) continue;
+        Flow f(*d);
+        f.rt->boot();
+        const menu::GameState::PlayList& list = f.rt->game().bgm_playlist;
+        audio::RacePlaylist p(list.rows);
+        int enabled = 0;
+        for (u32 i = 0; i < list.rows; ++i) {
+            p.rows()[i].enabled = list.row[i].enabled != 0, p.rows()[i].played = list.row[i].played != 0, p.rows()[i].order = list.row[i].order;
+            enabled += list.row[i].enabled;
+        }
+        p.set_position(list.position);
+        const int first = p.next();
+        std::printf("  %s: %u rows, %d enabled, the first piece %d\n", d->info().product.c_str(), list.rows, enabled, first);
+        CHECK(enabled > 0 && first >= 0 && list.row[size_t(first)].order == 0 && !list.none);
+        if (d->info().region == "jp") CHECK(enabled == 22 && first == 18);
+        ++runs;
+    }
+    if (!runs) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+}
+
+// Music Theater's library (the slide project's MusicRoot): every row shows its piece's title and
+// artist (the list box's visible_callback, set by the script to its function of that name), and
+// Cross on a row selects it without a script error (drag_index -1: not dragging).
+TEST(disc_menu_jukebox_library) {
+    int runs = 0;
+    for (const auto& d : test::discs()) {
+        if (d->info().game != Game::GT4) continue;
+        Flow f(*d);
+        f.rt->game().next_menu_arg = "MusicRoot";
+        f.rt->boot();
+        f.rt->start_project("slide");
+        f.rt->settle();
+        for (int i = 0; i < 30; ++i) f.rt->update();
+        CHECK(f.page() == "MusicRoot");
+        std::function<menu::LiveWidget*(menu::LiveWidget&)> find = [&](menu::LiveWidget& w) -> menu::LiveWidget* {
+            if (w.name == "list_box" && w.is("ListBox")) return &w;
+            for (const auto& c : w.children)
+                if (menu::LiveWidget* l = find(*c)) return l;
+            return nullptr;
+        };
+        menu::LiveWidget* list = f.rt->current_page() ? find(*f.rt->current_page()) : nullptr;
+        CHECK(list && !list->list_items.empty());
+        if (!list || list->list_items.empty()) continue;
+        int titled = 0;
+        for (int i = list->list_first; i <= list->list_last; ++i)
+            if (const auto& w = list->list_items[size_t(i)].widget; w && w->child("title") && w->child("title")->data.text("text").find(" / ") != std::string::npos) ++titled;
+        std::printf("  %s: %zu rows, %d of rows %d..%d titled\n", d->info().product.c_str(), list->list_items.size(), titled, list->list_first, list->list_last);
+        CHECK(list->list_last >= 0 && titled == list->list_last - list->list_first + 1);
+        f.press({menu::Key::Right});
+        CHECK(f.focus() == "list_box");
+        f.press({menu::Key::Accept, menu::Key::Down, menu::Key::Accept});
+        CHECK(f.clean() && list->list_drag == -1);
+        ++runs;
+    }
+    if (!runs) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
 }

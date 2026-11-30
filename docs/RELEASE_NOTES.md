@@ -24,6 +24,13 @@ Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLA
 - Touch controls: a NOS button fires the nitrous, and the pit stop menu's items can be tapped
 - No empty "The game could not start" message flashes as the menus start and end
 
+### From GT3 Revisited's engine (0.9.2 and the changes after it)
+
+The engine changes that reach GT4 Revisited:
+
+- With vsync on, a key you let go no longer reads as pressed for a frame now and then. By @apex-late ([GT3 Revisited #573](https://github.com/matt-pulsipher/GT3-revisited/pull/573))
+- Touch controls: a place in the driving layout for an extra button, which the NOS button uses. By Matthew Pulsipher ([GT3 Revisited #572](https://github.com/matt-pulsipher/GT3-revisited/pull/572))
+
 # GT4 Revisited 0.1.1
 
 Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLAYING.md](PLAYING.md).

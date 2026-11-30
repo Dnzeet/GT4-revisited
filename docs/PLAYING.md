@@ -82,7 +82,7 @@ Triangle and Square go back). In races, unless you change it:
 | Reverse | L1 | R | Triangle |
 | Change view | Triangle (Y), Select | C, Tab | Select |
 | Look back | right stick pressed | X | the direction buttons' Down |
-| Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*) |
+| Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*); a touch screen's NOS |
 | Pause | Start | Escape, P | Start |
 
 Menus on a keyboard: arrows move, Enter (or W) is Cross, Escape and Backspace Triangle, Space Circle, S Square,
@@ -598,7 +598,9 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
   the save folder's documents and the user data folder in the Files app are the shared engine's Java, compiled from the
   submodule; the app is ours (`GT4Activity`, the manifest, `org.gt4revisited.gt4r`). The on-screen touch controls are the
   shared engine's (`input/touch_controls`, `app/screen_touch_overlay`): its D-pad and buttons over the game's menus and pauses,
-  its driving controls while the player drives (`Screen::touch_layout`); the title's hint is a button there. Ours: Select and
+  its driving controls while the player drives (`Screen::touch_layout`); the title's hint is a button there. Ours: NOS above
+  shift down while the player's own car has nitrous (its meter shown), held the nitrous (`Screen::touch_nitrous`, the engine's
+  extra button for kNitrousControl, `[touch] drive.extra`; always shown in the layout editor); Select and
   Start under L1 and R1 at the screen's sides over the menus, the four in one row at the top's middle over a race's display
   (`Screen::touch_top_row`: its pause, replays; clear of the place and the lap times at the corners); the race display's lower corner parts (meters, signs, fuel) moved
   sideways just clear of the controls (`race::set_touch_shift`; the upper blocks stay); the race's pause, PIT STOP menu and

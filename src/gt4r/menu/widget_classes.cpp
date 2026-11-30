@@ -1653,7 +1653,25 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
         if (n == "setItemActive") return fn([row_of](Vm&, const Value&, Args a) { if (ListItem* it = row_of(a)) it->active = arg_int(a, 1, 1) != 0; return Value{}; });
         if (n == "getItemInsensitive") return fn([row_of](Vm&, const Value&, Args a) { const ListItem* it = row_of(a); return Value::integer(it && it->insensitive); });
         if (n == "setItemInsensitive") return fn([row_of](Vm&, const Value&, Args a) { if (ListItem* it = row_of(a)) it->insensitive = arg_int(a, 1, 1) != 0; return Value{}; });
-        if (n == "enterDragMode" || n == "leaveDragMode") return nothing();
+        // Drag mode: enterDragMode(context, icon) takes the focused row as the one dragged,
+        // leaveDragMode(context) drops it; drag_index is that row, -1 out of drag mode (the music
+        // list's Cross drops the rows when it is 0 or more). ❓ The icon is not drawn.
+        if (n == "enterDragMode")
+            return fn([w](Vm&, const Value&, Args) {
+                w->list_drag = list_focus_index(*w);
+                return Value{};
+            });
+        if (n == "leaveDragMode")
+            return fn([w](Vm&, const Value&, Args) {
+                w->list_drag = -1;
+                return Value{};
+            });
+        if (n == "drag_index") {
+            auto a = std::make_shared<Accessor>();
+            a->read = [w] { return Value::integer(w->list_drag); };
+            a->write = [w](const Value& v) { w->list_drag = v.is_number() ? int(v.as_float()) : -1; };
+            return a;
+        }
     }
 
     if (type == "ScrollWindow" || type == "ScrollBox") {

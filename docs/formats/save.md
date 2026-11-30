@@ -550,7 +550,9 @@ MPlayList: u32 rows (the streamed `racing` group's pieces, 65; 0 in a new game u
 menus fill it), u16 the position in the order, u8 shuffled, u8 no row enabled, u16 the shuffle's
 seed (a new game's 0x3355 and 0x3476), a word; then 128 rows of 16 bytes: 8 bytes (❓ kept),
 u8 played this round, u8 enabled, s8 the place in the order (-1 none), s8 its copy, 4 bytes. The
-scripts' `play_data` rows are [place, played, enabled, copy]. A saved game made by the original
+scripts' `play_data` rows are [place, played, enabled, copy] on the US and European discs and
+[played, enabled, place] on the Japanese disc (its configuration and Music Theater write and read
+rows of three; its list is 100 rows, 22 enabled, place 0 at row 18). A saved game made by the original
 after its first race has the US list: 36 of the 65 pieces, the first 15 disabled, place 0 at
 row 15 (the configuration's init_raceplaylist gives the same here).
 

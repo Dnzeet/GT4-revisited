@@ -864,6 +864,13 @@ void App::place_touch_top(bool row) {
     touch_.controls().configure(tc);
 }
 
+bool App::screen_takes_touch(const SDL_Event& local) const {
+    if (screens_.empty()) return false;
+    if (local.type == SDL_EVENT_FINGER_DOWN && local.tfinger.touchID != SDL_MOUSE_TOUCHID) return screens_.back()->takes_touch(local.tfinger.x, local.tfinger.y);
+    if (local.type == SDL_EVENT_MOUSE_BUTTON_DOWN && local.button.which == SDL_TOUCH_MOUSEID) return screens_.back()->takes_touch(local.button.x, local.button.y);
+    return false;
+}
+
 SDL_AppResult App::event(const SDL_Event& e) {
     if (e.type == SDL_EVENT_QUIT) return SDL_APP_SUCCESS;
     // Android's back button: not a key of the controls (where it would be Triangle, a race's reverse too, held as long as the system
@@ -915,7 +922,7 @@ SDL_AppResult App::event(const SDL_Event& e) {
 #if GT3R_XR
     if (xr_) mirror_pointer(local);
 #endif
-    if (touch_ui_ && touch_.event(local)) return SDL_APP_CONTINUE; // a finger on the on-screen controls
+    if (touch_ui_ && !screen_takes_touch(local) && touch_.event(local)) return SDL_APP_CONTINUE; // a finger on the on-screen controls
     if (!scripted_) pointer_.event(local); // (a scripted run's mouse is its script's)
     if (!screens_.empty()) screens_.back()->on_event(*this, local);
     return SDL_APP_CONTINUE;

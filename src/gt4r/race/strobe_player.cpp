@@ -908,6 +908,8 @@ bool StrobePlayer::point(float x, float y, bool tap) {
     return true;
 }
 
+bool StrobePlayer::button_under(float x, float y) const { return impl_->button_at(x, y) != nullptr; }
+
 bool StrobePlayer::button_box(const std::string& path, float box[4]) const {
     const Clip* c = impl_->focus;
     if (!path.empty()) { // (the button whose named instances read as `path`, as focus() names it)

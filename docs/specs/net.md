@@ -181,6 +181,9 @@ state, and the prediction's own run cannot make it (the stop is its owner's race
 it happens, by the race's clock, and the others put it into their prediction at the same moment of the car's run
 (`net/car_service.*`; `RaceWorld::take_service`, `NetRace::service`, `RemoteCar::add_service`).
 
+Each car's box is the stop line's point 8 less its place on the race's grid (`PitRace::box_places`), not its number in a
+machine's session, where every machine's own car is car 0: the boxes are the same on every machine, one to a car.
+
 | Event | When | Value |
 |---|---|---|
 | Hold | before the car's step from the clock | the counter, and whether it stands (else counted down one a step, to 0); only a change of course is sent: about five a stop |

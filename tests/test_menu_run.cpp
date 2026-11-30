@@ -845,6 +845,25 @@ TEST(disc_menu_gt_mode_places) {
         l.map_focus("License");
         l.press({menu::Key::Accept});
         CHECK(l.page() == "LicenseRoot" && l.focus() == "l0b");
+        // The focused license's cone hops (its chase actor, 8 degrees a picture: up 16 x |sin| from its place),
+        // the others stand.
+        {
+            const auto cone = [&](const char* name) {
+                for (const auto& c : l.rt->focused()->parent_widget()->children)
+                    if (c->name == name)
+                        for (const auto& k : c->children)
+                            if (k->name == "corn") return k->get("y").as_float();
+                return 1e9f;
+            };
+            const float at_rest = cone("l0a");
+            float lowest = 1e9f, highest = -1e9f;
+            for (int i = 0; i < 30; ++i) {
+                l.rt->update();
+                lowest = std::min(lowest, cone("l0b")), highest = std::max(highest, cone("l0b"));
+                CHECK(cone("l0a") == at_rest);
+            }
+            CHECK(highest == -28 && lowest < -28 - 15 && lowest >= -28 - 16);
+        }
         l.press({menu::Key::Accept, menu::Key::Accept});
         race = l.rt->race_request();
         CHECK(race && race->sequence == "license" && race->race == "l0b0001" && race->car == "demio_glx_99" && race->course == "testcourse_100m");

@@ -970,7 +970,7 @@ void RaceHud::Impl::draw_chase_panel(const HudState& s) {
 
 // The panels' smaller parts at the places the panels give them (docs/formats/race_display.md
 // "Driver's views", "Chase views"): the warning signs, the shift lamp, the sideways G meter, and in
-// the driver's views the trip meter, in the chase views the pedals, the tire wear and the fuel.
+// the driver's views the odometer, in the chase views the pedals, the tire wear and the fuel.
 // ❓ How each part's value moves its picture is judged (their drawing routines are not read) but for the G meter's
 // (below): a sign unlit at a third (the aids'
 // work is not given by the simulation), the shift lamp lit past 97 % of the red line, the bars
@@ -1038,9 +1038,10 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
         }
     }
     if (driver) {
-        // The trip meter: whole miles or kilometres of this race, six digits.
+        // The odometer, six digits: the car's (race::odometer_figure); without one, the miles or kilometers of this race.
         char buf[16];
-        std::snprintf(buf, sizeof buf, "%06d", std::clamp(int(s.trip_m / (mph ? 1609.344f : 1000.0f)), 0, 999999));
+        const int whole = s.odometer_m ? race::odometer_figure(*s.odometer_m, mph) : int(s.trip_m / (mph ? 1609.344f : 1000.0f));
+        std::snprintf(buf, sizeof buf, "%06d", std::clamp(whole, 0, 999999));
         draw_text(font("GT4meter", 60, 1), float(C - 103), float(B - 45), kCentered, kMeterBlue, o, buf);
         return;
     }

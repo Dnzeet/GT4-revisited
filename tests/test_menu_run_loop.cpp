@@ -465,6 +465,28 @@ TEST(disc_gt_mode_loop_championship_left) {
     CHECK(f.clean());
 }
 
+// A game saved while the scripts still named a course's page (as after its Free Run) and loaded later, when the menu stack
+// that page reads is empty: Gran Turismo mode opens on the map. The game's own pages to save on, the map and home, are kept.
+TEST(disc_gt_mode_loaded_on_a_course_page) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    for (const char* page : {"CourseEntryRoot", "EventCourseRoot", "DealerRoot", "TopRoot", "HomeRoot"}) {
+        Flow f(*disc);
+        CHECK(f.gt_mode_with_a_car());
+        if (f.page() != "TopRoot") return;
+        menu::GameState& g = f.rt->game();
+        g.major_menu_project = "gtmode", g.major_menu_page = page, g.menu_stack.clear();
+        menu::restore_saved_page(g);
+        const bool kept = std::string(page) == "TopRoot" || std::string(page) == "HomeRoot";
+        CHECK(g.major_menu_page == (kept ? page : ""));
+        f.rt->start_project("gtmode");
+        f.rt->settle();
+        std::printf("  saved on %s: opens %s\n", page, f.page().c_str());
+        CHECK(f.page() == (kept ? page : "TopRoot"));
+        CHECK(f.clean());
+    }
+}
+
 // The garage's change of the car driven: to a car never driven its record is made as sold and
 // cancelRidingCar takes the change back; a car already driven keeps its record and a cancel
 // leaves it (0x435388, 0x435418, 0x435568).

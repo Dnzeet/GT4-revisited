@@ -683,7 +683,8 @@ sequence starts when the scripts that asked for it finish (a new work object, 0x
 - **A championship's race** (0x119CB8; the last, 0x119F28): every entrant's points by the
   finishing order from the program's table (0x6A6EF0: 10, 6, 4, 3, 2, 1; 0x3EEFE0; when the
   player did not finish, none for the player and the others move up, 0x3EF1E8); the race's
-  prize and record as an event's (a watched run leaves the record). On the last race the
+  prize, record and score as an event's (0x119CB8: the score only for a driven run, race information +0xCC8 0 or 2; the
+  record for a B-spec run too). On the last race the
   championship is won when no other of the first six entrants has as many points as the player
   (0x3EF298): its own record unit gets "1" and `GrandPrize` the row's +0x2C x 100;
   `SeriesRank` is the number of the others with at least the player's points (0x3EF2D8); the

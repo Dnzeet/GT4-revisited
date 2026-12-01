@@ -132,8 +132,18 @@ public:
     bool add_mirror_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, const Motion* motion = nullptr) const;
     // That mirror (course space to course space).
     bool road_mirror(const CarState& s, render::Mat4& out) const;
-    // `light`: the light it stands in (null: the course's, in full).
-    void add_shadow_items(std::vector<render::DrawItem>& items, const CarState& s, const CarLight* light = nullptr) const;
+    // The view a race draws the shadows for: its eye and its projection's near plane (metres). The race's shadows are drawn
+    // with the projection's near and far planes kShadowDepthBias further out, which puts them in front of the ground under
+    // them by a part of their distance from the eye; drawn here at the same place on the picture, nearer the eye by
+    // near / (near + kShadowDepthBias).
+    struct ShadowView {
+        render::Vec3 eye;
+        float near = 0;
+    };
+    static constexpr float kShadowDepthBias = 0.008f;
+    // `light`: the light it stands in (null: the course's, in full). `view`: a race's view (null: no depth bias).
+    void add_shadow_items(std::vector<render::DrawItem>& items, const CarState& s, const CarLight* light = nullptr,
+                          const ShadowView* view = nullptr) const;
 
     // The model's frame in course space for a state: the body as drawn.
     render::Mat4 body_matrix(const CarState& s) const;

@@ -270,7 +270,11 @@ to two cars when the open top is chosen. Offsets from the file's start:
   no name: callback 47 reads 0 (as built); an empty name: 2 (the spoiler taken off); a name:
   the set loaded (0x454378) and 1. The draw (0x4533A8, before the body) multiplies by
   translate(parts block +0xD0) and scale(+0xDC / 2) and draws the set's model 0. R34: (0, 1.10,
-  2.03), 1.6 wide.
+  2.03), 1.6 wide. A wing set is only the blade and its end plates (`p010`: 62 triangles); the
+  stays are the car's own, a shape of its body that callback 47's case 1 draws with culling off
+  (0x2E) and the common tail of the three cases after it (`mits0009`: 16 triangles, two flat
+  stays at x = -+0.48 from the boot to y = 1.10, the wing's place), so each is seen from both
+  sides.
 - **Fitted wheels**: the files `wheel/lod/<name>` (race) and `wheel/menu/<name>` (showroom),
   `<name>` the `WHEEL` row's label (`bbs_001w`, ...; a car's record keeps the part on each sheet
   at +0xF0, the wheel chosen for the sheet's front tires' category). They have the wheel set's
@@ -356,7 +360,7 @@ switch reads; ids not listed do nothing and read 0. Uses counted on the 807 `car
 | 20-35 | six open-wheel cars (one case) | Multiplies by suspension link id - 20's matrix, reads 0 |
 | 36-39 | all | Draws wheel id - 36: model id - 36 of the wheel set (the fitted wheel's set when one is fitted) |
 | 46 | 785 | Binds the wheel set's last texture set (the far level's turning face) to outside slot 2: the body's far level draws its wheels as shapes of its own with that picture (`0x50 2`) |
-| 47 | 588 (3 cases) | **Stock spoiler / wing**: 0 as built, 1 a wing is fitted (the game draws the wing set before the body, at the parts block's place), 2 the spoiler taken off |
+| 47 | 588 (3 cases) | **Stock spoiler / wing**: 0 as built, 1 a wing is fitted (the game draws the wing set before the body, at the parts block's place; the case draws the car's stays for it, with culling off), 2 the spoiler taken off |
 
 The second entry point (level of detail, command 0x07; 0x4539A8): a level forced by the race
 when model +0x8C is not negative (-1 when made); else, with T the car's threshold (model +0x90:
@@ -499,8 +503,18 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
 - **Body**: the wing (callback 47's state 1), then model 0 with the callback above. The body's
   level of detail is the first 0x07 switch at the program's top level (size 3). `car/lod` is
   the race's file, `car/menu` the showroom's.
-- **Shadows**, in a frame of their own (a position and angles the sponsor gives: the road
-  under the car), lifted 0.02 m, with a depth bias:
+- **Shadows** (0x451D18), in a frame of their own that the sponsor gives (`RaceCarParamSponsor`): its place (virtual 8)
+  the car's point below its body's place (car + 0x894: [photo.md](photo.md)), its angles (virtual 7) the car's heading
+  and two tilts, car + 0x678 and + 0x67C, which 0x35D350 makes from the four wheels' ground heights (front pair against
+  rear, left pair against right; 🔎 the measures they are divided by not followed): one flat plane through the ground
+  under the tires, off the road as on it. In that frame the shadows are lifted by the sponsor's virtual 16 (0.02 m), and
+  the projection is changed for them (0x452418 then 0x49AB58): its near and far planes are taken from it, each moved
+  0.008 m further out, and it is made again from those. The shadows' depths therefore come out as those of points
+  nearer the eye: a point d from the eye gets about the depth of one d x n / (n + 0.008) away, n the view's near
+  plane (0.1 m for a car's own cameras, [camera.md](camera.md): 7.4% of the way to the eye, 0.4 m at 6 m), which
+  keeps the shadow whole over ground that rises a few centimetres above the plane. A wall or curb nearer the eye than
+  that shows the shadow through it too. The showroom's draw (0x451EE0) makes the same projection change with 0.005 m
+  and lifts 0.02 m. The race draws the shadows after the course and before any car. Drawn:
   - model 1 flattened onto y = 0 along the light: x += lx x y, z += lz x y, y = 0, (lx, lz)
     the race's light vector taken into that frame; colour offset = the race's shadow colour,
     alpha = shadow alpha x a second factor;
@@ -512,6 +526,12 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   of `Env0` for them (+0xA60 colour, +0xA6C alpha, +0xA70 / +0xA74 / +0xA78 direction and
   length) and for model 1's second factor the lit shade factor +0xAB0 over the picture's scale
   +0x38 (2.0 / 2.0 on Tsukuba: taken at face value the shadow comes out solid black) 🔎 by eye.
+  Here the plane is the one through the four tire contacts, lifted 0.02 m, and the projection change is made by drawing
+  the shadows scaled toward the eye by n / (n + 0.008) (`CarVisual::ShadowView`): the same picture with the depth of
+  the projection's change when its far plane is far away, n the view's near plane (the mirror's 0.1 m); they are drawn
+  in the list's order, after the course and before the cars, so a car covers them. ✔ Motegi West, the car stopped on
+  the grass of the verge: the shadow whole under it, which broke up in patches without the change; on the road and by
+  the wall beside the verge as before.
 - (The race view here: the lamp lists go to the shared engine's car lamp glows with the lamp's
   first axis, its third axis as the viewing axis, its place, half sizes and test point; the
   glow's color white for the first list and red for the other two 🔎 by eye, the record's own

@@ -224,7 +224,8 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
         const bool open = !app.db()->prologue() && race::open_body(race::open_top_kind(*app.db(), entry->label), setup.entries.size(), dirt_course, setup.split_screen) &&
                           app.vfs()->exists("car/open/" + entry->model);
-        const std::string folder = open ? "car/open/" : "car/lod/";
+        const bool showroom = setup.showroom_cars && app.vfs()->exists("car/menu/" + entry->model);
+        const std::string folder = showroom ? "car/menu/" : open ? "car/open/" : "car/lod/";
         const std::string key = folder + entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
         if (const auto [at, fresh] = job_of.try_emplace(key, jobs.size()); fresh) {
             jobs.push_back(std::make_unique<CarJob>());
@@ -242,8 +243,9 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             if (!wing.empty()) job.wing = app.vfs()->read("wing/lod/" + wing);
             if (job.wing) o.wing = *job.wing;
             if (!wheel.empty() && car::CarFile::is_car(*file)) {
-                job.wheel = app.vfs()->read("wheel/lod/" + wheel);
-                if (!job.wheel) LOG_WARN("Race car %s: no wheel model wheel/lod/%s", entry->label.c_str(), wheel.c_str());
+                const std::string wheel_path = (showroom ? "wheel/menu/" : "wheel/lod/") + wheel;
+                job.wheel = app.vfs()->read(wheel_path);
+                if (!job.wheel) LOG_WARN("Race car %s: no wheel model %s", entry->label.c_str(), wheel_path.c_str());
             }
             if (job.wheel) o.wheel = *job.wheel;
             o.driver = setup.drivers;
@@ -1467,7 +1469,8 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         m.lights[i] = race::car_light(course_->road(), env, at, at.y + 1.0f);
         // (A Gran Turismo 3 car file's shadows go with its body, as its program draws them: none for the in-car view's own car.)
         if (int(i) == hidden && car_visuals_[i]->gt3_file()) continue;
-        car_visuals_[i]->add_shadow_items(m.items, cars[i], &m.lights[i]);
+        const race::CarVisual::ShadowView shadow_view{pose.eye, pose.near};
+        car_visuals_[i]->add_shadow_items(m.items, cars[i], &m.lights[i], &shadow_view);
     }
     // The afterfire's glow on the road under each exhaust end, with the shadows.
     const auto flames_of = [&](size_t i) -> const race::ExhaustFlames* {
@@ -1812,7 +1815,8 @@ void RaceWorld::render_mirror(Ui& ui, const SDL_FRect& rect, std::span<const rac
     for (size_t i = 0; i < n; ++i) {
         if (int(i) == hidden) continue;
         const race::CarLight* light = i < m.lights.size() ? &m.lights[i] : nullptr;
-        car_visuals_[i]->add_shadow_items(m.mirror_items, cars[i], light);
+        const race::CarVisual::ShadowView shadow_view{pose.eye, race::kScreenNear}; // (the mirror's projection: the screen's near plane)
+        car_visuals_[i]->add_shadow_items(m.mirror_items, cars[i], light, &shadow_view);
         const size_t first = m.mirror_items.size();
         m.add_drivers(m.mirror_items, i, cars[i], pose.eye, &lod_view);
         car_visuals_[i]->add_items(m.mirror_items, cars[i], pose.eye, half <= 0 ? kStep : 0.0f, &lod_view, true, m.motion(i));

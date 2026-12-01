@@ -2093,14 +2093,18 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         p->set("value", Value::number(0));
         return object_value(p);
     };
-    // The USB camera (EyeToy). Gran Turismo mode's USA dealers page opens it and, when `connected`, offers the Nike dealer
-    // (NationRoot's onInitialize; its check_camera opens the T-shirt page, EyetoyRoot, the same way). There is no camera
-    // here: it is never connected, and its calls do nothing.
-    make_class(menu, "MEyetoy")->construct = [](Vm&, Args) {
-        auto p = std::make_shared<Object>("MEyetoy");
-        p->set("connected", Value::integer(0));
-        for (const char* nothing : {"initialize", "start_camera", "update_camera", "stop_camera", "finalize"})
-            p->method(nothing, [](Vm&, const Value&, Args) { return Value{}; });
+    // The USB camera (EyeToy). Gran Turismo mode's USA dealers page asks it whether it is `connected` and offers the Nike
+    // dealer when it is (NationRoot's onInitialize); the dealer's check_camera asks the same, then opens the T-shirt page,
+    // EyetoyRoot, which gives the Nike One 2022 once its recognizer sees the GT T-shirt (step_eyetoy_face). The camera here
+    // is always connected and sees the shirt, so the car is there for every player through the game's own pages.
+    make_class(menu, "MEyetoy")->construct = [](Vm&, Args) { return object_value(make_camera()); };
+    // The T-shirt recognizer (EyetoyRoot's `gtshirt`, the camera face's `processor`): the page sets its thresholds and turns
+    // `recognizing` on once the page is up.
+    make_class(menu, "MGTShirt")->construct = [](Vm&, Args) {
+        auto p = std::make_shared<Object>("MGTShirt");
+        p->set("recognizing", Value::integer(0));
+        p->set("threshold", Value::integer(0));
+        p->set("threshold_pattern_base", Value::number(0));
         return object_value(p);
     };
     make_class(menu, "MGpb")->construct = [](Vm&, Args) {
@@ -2108,6 +2112,22 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         for (const char* nothing : {"load", "unload", "get"}) p->method(nothing, [](Vm&, const Value&, Args) { return Value{}; });
         return object_value(p);
     };
+}
+
+std::shared_ptr<Object> make_camera() {
+    auto p = std::make_shared<Object>("MEyetoy");
+    p->set("connected", Value::integer(1));
+    for (const char* attribute : {"mirror", "led_on", "led_off"}) p->set(attribute, Value::integer(0));
+    for (const char* nothing : {"initialize", "start_camera", "update_camera", "stop_camera", "finalize"})
+        p->method(nothing, [](Vm&, const Value&, Args) { return Value{}; });
+    return p;
+}
+
+void step_eyetoy_face(Runtime& rt, LiveWidget& face) {
+    const Value processor = rt.vm().attribute(widget_value(face.self()), "processor");
+    const std::shared_ptr<Object> shirt = processor.as<Object>();
+    if (!shirt || shirt->label != "MGTShirt" || !shirt->get("recognizing").truthy()) return;
+    rt.call_now(face, "onGTShirtRecognized", {rt.context(), face.get("x"), face.get("y"), face.get("w"), face.get("h")});
 }
 
 } // namespace gt4r::menu

@@ -301,9 +301,17 @@ The whole suite (all four discs, `GT4R_STUB_LOG`) reaches three more, on the kno
 for Japan's program only, ❓ the other programs' `MOption` not read), `MActivateEvent.can_focus` (❓ the script that asks it is
 not traced). Korea read as `us` also reaches the car lists above.
 
-- `MEyetoy` is the USB camera. Gran Turismo mode's NationRoot opens it on the USA dealers page and offers the Nike dealer
-  when it is `connected`; its `check_camera` opens the T-shirt page (EyetoyRoot) the same way. The stand-in tested true, so
-  the USA page had a Nike dealer. Now a camera that is never connected (`game_natives.cpp`).
+- `MEyetoy` is the USB camera; the Nike One 2022 (`nike_one_04`) is given only through it. Gran Turismo mode's NationRoot
+  opens it on the USA dealers page and offers the Nike dealer when it is `connected` (or the car is already won). Choosing
+  the dealer runs `check_camera` ("now checking USB Camera", up to 180 pictures of `update_camera` until `connected`), then
+  "USB Camera found. Go to next phase" and the T-shirt page, EyetoyRoot. That page gives its camera face (`EyetoyFace`) a
+  `processor`, an `MGTShirt` recognizer, and turns its `recognizing` on; the program calls the face's
+  `onGTShirtRecognized(context, x, y, w, h)` when it sees the GT T-shirt. The script takes it once nothing has been pressed
+  for 4 seconds (`time_after_last_input > 4`), turns `recognizing` off and runs `getting_action`: the logos, "you got a
+  car", `game.setCarAvailable`, `garage.addNewCar` and `calendar.putPresentCarEvent` of the car, then its OK.
+  The stand-in tested true, so the dealer showed, but what the page did with a stand-in camera was not the program's.
+  Ours (`game_natives.cpp`): the camera is always connected (a camera face's `device` is one too) and always sees the
+  shirt (`step_eyetoy_face`: each picture while `recognizing`), so every player gets the car through the game's own pages.
 - `MBox` is Prologue's name for the class the later programs call `MMBox`; now registered.
 - Prologue's options page lines up its pages by `MGame.getVersionBranch()`: `"subaru"` or `"subaru-tms"` (the show
   builds) Network, LAN, Screen, Sound, Load, Save; `"prologue"` (or coming from the prologue project) Screen, Game, Sound,

@@ -117,11 +117,21 @@ Inventory run_flows(Disc& disc) {
                                   "RaceEuropean", "BeginnerHall", "ProfessionalHall", "ExtremeHall", "PowerAndSpeed", "Rally", "Mission", "Endurance",
                                   "License", "ReplayTheater", "MusicTheater", "GTAuto"})
             visit(f, place, {menu::Key::Accept, menu::Key::Down, menu::Key::Accept});
-        // No camera: the USA dealers have no Nike dealer (NationRoot offers it with a camera connected or the Nike car won).
+        // The camera is connected and sees the T-shirt: the USA dealers offer Nike, whose page gives the Nike One 2022 once
+        // nothing has been pressed for a while (EyetoyRoot's onGTShirtRecognized), and its OK goes back.
         if (f.page() == "TopRoot") {
             f.map_focus("DealerUSA");
             f.press({menu::Key::Accept});
-            CHECK(f.page() == "NationRoot" && f.focus_on("cadillac") && !f.focus_on("nike"));
+            CHECK(f.page() == "NationRoot" && f.focus_on("nike"));
+            const int cars = f.rt->game().garage_count();
+            f.press({menu::Key::Accept}); // "now checking USB Camera", then "USB Camera found"
+            for (int i = 0; i < 4 && f.page() != "EyetoyRoot"; ++i) f.press({menu::Key::Accept});
+            std::printf("    Nike: %s", f.page().c_str());
+            CHECK(f.page() == "EyetoyRoot");
+            for (int i = 0; i < 60 * 40 && f.focus() != "OK"; ++i) f.rt->update();
+            std::printf(" [%s], %d cars\n", f.focus().c_str(), f.rt->game().garage_count());
+            CHECK(f.focus() == "OK" && f.rt->game().garage_count() == cars + 1);
+            f.press({menu::Key::Accept});
             to_map(f);
         }
         // The car's maker's tune shop: a part bought and fitted (its "now working" wait).

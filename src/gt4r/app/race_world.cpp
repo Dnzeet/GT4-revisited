@@ -1458,7 +1458,8 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         m.lights[i] = race::car_light(course_->road(), env, at, at.y + 1.0f);
         // (A Gran Turismo 3 car file's shadows go with its body, as its program draws them: none for the in-car view's own car.)
         if (int(i) == hidden && car_visuals_[i]->gt3_file()) continue;
-        car_visuals_[i]->add_shadow_items(m.items, cars[i], &m.lights[i]);
+        const race::CarVisual::ShadowView shadow_view{pose.eye, pose.near};
+        car_visuals_[i]->add_shadow_items(m.items, cars[i], &m.lights[i], &shadow_view);
     }
     // The cars' levels of detail by their size on screen (race::CarVisual::level): K, the program's
     // factor of the view (0x456918), one unit's height at depth 1 on a picture 448 lines high x 10 / 7:
@@ -1790,7 +1791,8 @@ void RaceWorld::render_mirror(Ui& ui, const SDL_FRect& rect, std::span<const rac
     for (size_t i = 0; i < n; ++i) {
         if (int(i) == hidden) continue;
         const race::CarLight* light = i < m.lights.size() ? &m.lights[i] : nullptr;
-        car_visuals_[i]->add_shadow_items(m.mirror_items, cars[i], light);
+        const race::CarVisual::ShadowView shadow_view{pose.eye, race::kScreenNear}; // (the mirror's projection: the screen's near plane)
+        car_visuals_[i]->add_shadow_items(m.mirror_items, cars[i], light, &shadow_view);
         const size_t first = m.mirror_items.size();
         m.add_drivers(m.mirror_items, i, cars[i], pose.eye, &lod_view);
         car_visuals_[i]->add_items(m.mirror_items, cars[i], pose.eye, half <= 0 ? kStep : 0.0f, &lod_view, true, m.motion(i));

@@ -1042,8 +1042,10 @@ bool CarVisual::add_mirror_items(std::vector<render::DrawItem>& items, const Car
     return true;
 }
 
-void CarVisual::add_shadow_items(std::vector<render::DrawItem>& items, const CarState& s, const CarLight* light) const {
+void CarVisual::add_shadow_items(std::vector<render::DrawItem>& items, const CarState& s, const CarLight* light,
+                                 const ShadowView* view) const {
     if (!shadow_[0] && !shadow_[1] && !shadow_[2]) return;
+    const size_t first = items.size();
     // On the road under the car: the plane through the tires' contacts, lifted 2 cm.
     render::Vec3 contact{0, 0, 0};
     render::Vec3 c[4];
@@ -1078,6 +1080,18 @@ void CarVisual::add_shadow_items(std::vector<render::DrawItem>& items, const Car
     }
     if (shadow_[1]) items.push_back({shadow_[1].get(), ground, 0});
     if (shadow_[2]) items.push_back({shadow_[2].get(), ground, 0});
+    if (view && view->near > 0) {
+        // The depth bias: scaled toward the eye, which leaves the picture as it is and brings the depth nearer. Drawn at
+        // their place in the list, before the cars, which cover them where they stand in front of the shadow's depth.
+        const float k = view->near / (view->near + kShadowDepthBias);
+        const render::Vec3 o = view->eye * (1 - k);
+        Mat4 pull;
+        pull.m = {k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, o.x, o.y, o.z, 1};
+        for (size_t i = first; i < items.size(); ++i) {
+            items[i].transform = pull * items[i].transform;
+            items[i].in_order = true;
+        }
+    }
 }
 
 // Judged: on the US disc's 807 race bodies every level has a quarter or more of level 0's triangles but the 1886

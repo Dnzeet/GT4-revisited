@@ -1050,7 +1050,9 @@ still, and takes the screen at once (❓ the program fades the page out in 0.25 
   one more across after a glyph) from the language's double-byte font, then the font's wide
   step (+0x14, the cell's width in every font of both discs). The font: Gran Turismo 4 loads
   `jp_menu.kf`, `kr_menu.kf` or `tw_menu.kf` by its region and none for the US and Europe
-  (0x108D80); Prologue `unicode.kf` (languages 0, 8, 9) or `big5.kf` (10) (0x4439D8). The cell
+  (0x108D80; its race display `jp_race.kf`, `kr_race.kf` or `tw_race.kf` by the same choice);
+  its system font is `system.fnt`, or Korea's `kr_system.fnt` and Taiwan's `tw_system.fnt` in its
+  place (0x108CB8: the same ten fonts, other glyph pictures; `menu::system_font_path`); Prologue `unicode.kf` (languages 0, 8, 9) or `big5.kf` (10) (0x4439D8). The cell
   is the face's picture in the face's pair of palettes, the even one for a font's outlined
   variant (`#0`), the odd one otherwise, in the text's colour; ❓ of a font with two faces, the
   face whose cells are nearest the font's cell. A full-width form no font has is drawn as its

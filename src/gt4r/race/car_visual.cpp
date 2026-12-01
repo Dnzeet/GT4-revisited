@@ -151,6 +151,9 @@ gt3r::gtm1::Options car_options() {
     o.program_alpha_test = true;
     o.weighted_reflection = true;
     o.gs_mip_levels = true;
+    // Parts the program draws with culling off are seen from both sides (a fitted wing's stays,
+    // callback 47's case 1: each a flat shape, the far one seen from its inner face).
+    o.program_cull = true;
     use_node_fog(o);
     return o;
 }

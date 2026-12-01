@@ -220,7 +220,8 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
         const bool open = !app.db()->prologue() && race::open_body(race::open_top_kind(*app.db(), entry->label), setup.entries.size(), dirt_course, setup.split_screen) &&
                           app.vfs()->exists("car/open/" + entry->model);
-        const std::string folder = open ? "car/open/" : "car/lod/";
+        const bool showroom = setup.showroom_cars && app.vfs()->exists("car/menu/" + entry->model);
+        const std::string folder = showroom ? "car/menu/" : open ? "car/open/" : "car/lod/";
         const std::string key = folder + entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
         if (const auto [at, fresh] = job_of.try_emplace(key, jobs.size()); fresh) {
             jobs.push_back(std::make_unique<CarJob>());
@@ -238,8 +239,9 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             if (!wing.empty()) job.wing = app.vfs()->read("wing/lod/" + wing);
             if (job.wing) o.wing = *job.wing;
             if (!wheel.empty() && car::CarFile::is_car(*file)) {
-                job.wheel = app.vfs()->read("wheel/lod/" + wheel);
-                if (!job.wheel) LOG_WARN("Race car %s: no wheel model wheel/lod/%s", entry->label.c_str(), wheel.c_str());
+                const std::string wheel_path = (showroom ? "wheel/menu/" : "wheel/lod/") + wheel;
+                job.wheel = app.vfs()->read(wheel_path);
+                if (!job.wheel) LOG_WARN("Race car %s: no wheel model %s", entry->label.c_str(), wheel_path.c_str());
             }
             if (job.wheel) o.wheel = *job.wheel;
             o.driver = setup.drivers;

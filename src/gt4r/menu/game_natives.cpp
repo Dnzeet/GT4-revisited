@@ -1516,7 +1516,8 @@ constexpr u64 kTuneFill = 36, kTuneShown = 60;
 void shorten_tune_shop_wait(Runtime& rt, Vm& vm) {
     // (Widgets: their script's names are their members. The routine is the page's select box's.)
     const Value page = vm.lookup("GTmodeProject::TuningApplyRoot"), box = vm.lookup("GTmodeProject::TuningApplyRoot::ScrollBox::SelectBox");
-    const std::shared_ptr<script::Reference> slot = page.p && box.p ? vm.member(box, "dummyProgress") : nullptr;
+    const std::shared_ptr<script::Reference> slot =
+        page.p && box.p && vm.lookup("GTmodeProject::TuningApplyRoot::ScrollBox::SelectBox::dummyProgress").p ? vm.member(box, "dummyProgress") : nullptr;
     const std::shared_ptr<script::Function> was = slot ? slot->get(vm).as<script::Function>() : nullptr;
     if (!was || was->native) return; // (not loaded yet, or ours already)
     slot->set(vm, Vm::native("dummyProgress", [&rt, page](Vm& v, const Value&, Args a) {
@@ -1591,6 +1592,10 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
                 if (r->reader()(std::string("config/") + name + ".adc")) return text(name);
             return text("config-main");
         });
+        // Prologue's options ask the build (the show builds' "subaru" and "subaru-tms" have the network's pages; "prologue"
+        // Screen, Game, Sound, Pad and Default). Prologue's program answers "prologue" (SCPS-15055 v1.01: 0x113FB8, registered
+        // by 0x126860).
+        static_fn(*cls, "getVersionBranch", [](Vm&, const Value&, Args) { return text("prologue"); });
     }
     make_class(menu, "MSound")->construct = [n](Vm&, Args) { return n->make_sound(); };
     make_class(menu, "MOption")->construct = [n](Vm&, Args) { return n->make_option(); };
@@ -2086,6 +2091,16 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
     make_class(menu, "MProgress")->construct = [](Vm&, Args) {
         auto p = std::make_shared<Object>("MProgress");
         p->set("value", Value::number(0));
+        return object_value(p);
+    };
+    // The USB camera (EyeToy). Gran Turismo mode's USA dealers page opens it and, when `connected`, offers the Nike dealer
+    // (NationRoot's onInitialize; its check_camera opens the T-shirt page, EyetoyRoot, the same way). There is no camera
+    // here: it is never connected, and its calls do nothing.
+    make_class(menu, "MEyetoy")->construct = [](Vm&, Args) {
+        auto p = std::make_shared<Object>("MEyetoy");
+        p->set("connected", Value::integer(0));
+        for (const char* nothing : {"initialize", "start_camera", "update_camera", "stop_camera", "finalize"})
+            p->method(nothing, [](Vm&, const Value&, Args) { return Value{}; });
         return object_value(p);
     };
     make_class(menu, "MGpb")->construct = [](Vm&, Args) {

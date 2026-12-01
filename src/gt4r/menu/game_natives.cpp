@@ -1439,10 +1439,14 @@ void complete_race_request(Runtime& rt, RaceRequest& r) {
     // Prologue's arcade races are their events': the grid (RACE +0x3E, 1 on "gt4p_dirt", the run
     // without opponents) and the laps (+0x43, 2), which its scripts do not set.
     // docs/formats/prologue.md "The menus".
-    if (d.db && d.db->prologue() && row.size() > 0x43) {
+    const bool prologue = d.db && d.db->prologue();
+    if (prologue && row.size() > 0x43) {
         if (row[0x3E]) r.max_entry = std::min(r.max_entry > 0 ? r.max_entry : 99, int(row[0x3E]));
         if (r.laps <= 0 && row[0x43]) r.laps = row[0x43];
     }
+    // Gran Turismo 4's Arcade single race runs the Options' Race laps (race_laps), not its row's laps (sample_entry_6: 2);
+    // its scripts do not set the laps. docs/formats/menu.md "Options".
+    if (!prologue && r.sequence == "single_race" && r.laps <= 0) r.laps = std::clamp(s.option_int("race_laps", 2), 1, 99);
     // The B-spec driver's book and the course's marks (0x468690: a label ending in "24" is looked up without it;
     // 0x433C10 finds the course's record, none: no marks).
     // The race's course flag (cond + 0xCBE7, 0x468A40; set by 0x34C7E0 from the course's attribute text, 0x447F08: its

@@ -6,6 +6,7 @@
 // docs/formats/model.md "Wheels as the game places them", "A car in a race".
 
 #include "gt4r/base/types.h"
+#include "gt4r/formats/model/car_model.h"
 #include "gt4r/race/car_light.h"
 #include "gt4r/race/car_spec.h"
 #include "gt4r/race/drive_camera.h"
@@ -196,6 +197,9 @@ private:
     std::array<std::unique_ptr<render::GpuModel>, 2> body_;        // [brake lamps lit]
     std::array<std::unique_ptr<render::GpuModel>, 4> brakes_;      // the brake parts per wheel
     std::array<std::unique_ptr<render::GpuModel>, 4> glows_;       // their glow: the added shapes, drawn at the heat's strength
+    // The suspension links (open-wheel cars) and their parts: the shapes the body's program draws in each link's frame.
+    std::vector<car::SuspensionLink> links_;
+    std::vector<std::unique_ptr<render::GpuModel>> link_parts_;
     float glow_gain_ = 0;
     std::array<std::array<std::unique_ptr<render::GpuModel>, 2>, 4> wheels_; // [wheel][turning]: tire and wheel
     // The body's shape thrown flat along the light (model 1) and the shadow under the car (model 2):

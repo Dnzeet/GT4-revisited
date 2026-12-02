@@ -524,6 +524,44 @@ TEST(disc_menu_arcade_to_race) {
     CHECK(!f.rt->advance() && f.clean());
 }
 
+// Arcade's cars, maker after maker: from one maker's last car, back and into the next maker, whose list starts at its
+// first car (the list emptied is at its first row). On the Japanese disc Toyota's 25 cars are followed by Daihatsu's 3.
+TEST(disc_menu_arcade_next_maker_starts_at_its_first_car) {
+    int run = 0;
+    for (const auto& d : test::discs()) {
+        if (d->info().game != Game::GT4) continue;
+        Flow f(*d);
+        if (!f.boot_to_title()) continue;
+        f.press({menu::Key::Accept, menu::Key::Accept, menu::Key::Accept, menu::Key::Accept}); // single race, a category, a course
+        if (f.page() == "CourseRoot") f.press({menu::Key::Accept});                             // its direction
+        if (f.page() != "MakerRoot") continue;
+        ++run;
+        f.press({menu::Key::Accept}); // down into the makers
+        std::string before;
+        int makers = 0, longest = 0;
+        for (int m = 0; m < 6; ++m) {
+            const std::string maker = f.focus();
+            if (maker == before) break;
+            f.press({menu::Key::Accept});
+            CHECK(f.page() == "CarRoot");
+            if (f.page() != "CarRoot") break;
+            const std::shared_ptr<menu::LiveWidget> scroll = f.rt->current_page()->child("CarScroll");
+            const std::shared_ptr<menu::LiveWidget> box = scroll ? scroll->child("SelectBox") : nullptr;
+            CHECK(box && box->index() == 0 && f.clean());
+            if (!box || !f.clean()) break;
+            ++makers;
+            const int cars = int(box->children.size());
+            longest = std::max(longest, cars);
+            for (int i = 1; i < cars; ++i) f.press({menu::Key::Right});
+            f.press({menu::Key::Cancel});
+            before = maker;
+            f.press({menu::Key::Right});
+        }
+        CHECK(makers >= 2 && longest >= 2);
+    }
+    if (!run) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+}
+
 // Back from Single Race's categories: the title with Mode Selection over it (startPage(TopRoot, GameRoot)), and back
 // again the title with its items (its onInitialize builds them before GameRoot's opens).
 TEST(disc_menu_arcade_categories_back) {

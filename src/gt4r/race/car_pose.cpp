@@ -50,6 +50,12 @@ Mat4 wheel_matrix(const CarState& s, const CarSpec& spec, int w) {
     return m;
 }
 
+void scale_wheel_normals(gt3r::scene::Model& m, float rim_radius) {
+    for (gt3r::scene::Mesh& mesh : m.meshes)
+        for (gt3r::scene::Vertex& v : mesh.vertices)
+            for (float& c : v.normal) c *= rim_radius;
+}
+
 std::vector<Mat4> link_frames(const CarState& s, const CarSpec& spec, const std::vector<car::SuspensionLink>& links) {
     std::vector<Mat4> out;
     if (links.empty()) return out;

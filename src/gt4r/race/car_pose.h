@@ -8,6 +8,7 @@
 #include "gt4r/race/car_spec.h"
 #include "gt4r/race/simulation.h"
 #include "render/math3d.h"
+#include "scene/model.h"
 
 #include <vector>
 
@@ -28,6 +29,11 @@ gt3r::render::Mat4 wheel_frame(const CarState& s, const CarSpec& spec, int w);
 // the rim's radius (the models' unit), the right side's turned half round (the models are a left
 // wheel's).
 gt3r::render::Mat4 wheel_matrix(const CarState& s, const CarSpec& spec, int w);
+// Readies a tire and wheel model for that matrix: its normals times the rim's radius, which the
+// draw's normal matrix (the inverse transpose, 1 / radius) brings back to their stored length.
+// The reflection passes use the normals as stored, not normalized: without this a wheel's came
+// out five times too long and its reflection flashed white on the spokes.
+void scale_wheel_normals(gt3r::scene::Model& m, float rim_radius);
 
 // The suspension links' frames in the model's frame (the body draws link k's part under
 // body_matrix x frame k): origin at the first point, x towards the second, z square to x and

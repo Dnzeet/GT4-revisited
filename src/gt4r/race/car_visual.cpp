@@ -568,6 +568,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                 }
                 bool any = false;
                 for (const scene::Mesh& mesh : both.meshes) any |= !mesh.indices.empty();
+                scale_wheel_normals(both, spec.rim_radius[axle]);
                 if (any) to_gpu(wheels_[w][size_t(turning)], std::move(both));
             }
         }

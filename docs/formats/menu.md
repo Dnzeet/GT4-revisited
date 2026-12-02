@@ -991,12 +991,18 @@ Portuguese ❓ `british`).
 **The release's region and language** (`DiscInfo::region` / `language`): `MSystem::GetRegionCode` answers "us" on
 SCUS-97328, "uk" on SCES-51719, "jp" on SCPS-17001 and Prologue (each program's own string, 0x68BB20 in the US one). The
 projects' language folders are the release's: US, JP, or Europe's GB, FR, DE, IT, ES (with PT and DB, the text's ids,
-which the game never offers). On "uk" the boot project opens `LanguageRoot` before anything else at every start (its
-`start_next`), five buttons; the one chosen calls `MSystem::SetLanguage` with its code (0x436170: the language index by the
+which the game never offers). The boot project loads the game first (`LoadRoot`); on "uk", when there is no game to load
+(or it cannot be read), it opens `LanguageRoot` (its `start_next`), five buttons; the one chosen calls `MSystem::SetLanguage` with its code (0x436170: the language index by the
 table 0x6AE404, JP US GB FR DE IT ES PT KR CN TW DB, kept in the game data) and `SyncUnitWithLanguage` (0x4361D0 ->
 0x472528: the units by the language's locale, 0x472408: US mph HP ft.lb; GB mph BHP kgf.m; FR km/h ch kgf.m t/min; DE km/h
 PS kgf.m U/min; IT km/h CV kgf.m G/min; ES and PT km/h CV kgf.m; JP KR CN TW km/h PS kgf.m), then starts `boot` again in
-that language. Japan's program has no `SyncUnitWithLanguage`: its units follow `language_for_unit` (MOption, 0x17E6F0;
+that language. The language is the game data's (Option +0x0C): a game loaded brings its own, and the menus are in it
+(ours: the save's language when the disc's projects have that folder; ✔ `disc_menu_no_card_europe_language_kept`).
+The options' Language (`OptionProject::LanguageRoot`, offered when `main::UsingLanguages` has more than one) applies a
+new one by ending the project with no next project asked for, then `SetLanguage`: the menu sequence runs the project
+named next (0x108224 with Status + 0x3A368 + 0x54), which keeps the running project's name until a script asks for
+another, so the options run again in the new language (ours: `Runtime::advance` runs the project that ended when the
+menus asked for none; ✔ `disc_regions_europe_options_language`). Japan's program has no `SyncUnitWithLanguage`: its units follow `language_for_unit` (MOption, 0x17E6F0;
 Option +0x10, a u32 language), a new game's the console's language (the reset 0x42EEC0), set by the option's apply (0x42F0E8)
 and a change of language (0x42ECC8 -> 0x42EC28) through 0x46A868 and Japan's own cases (0x46A760): as above but British
 English km/h with BHP and kgf.m (Arcade's OptionPopup offers it, `LanguageForUnit`; no script opens the popup). Ours:

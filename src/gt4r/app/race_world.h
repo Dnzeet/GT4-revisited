@@ -210,6 +210,9 @@ public:
         if (sim_ && (session_ ? rolling(car) : car < pace_kmh_.size() && pace_kmh_[car] > 0)) sim_->release_start(int(car));
         if (car < pace_kmh_.size()) pace_kmh_[car] = 0;
     }
+    // The input a car took in the last step: its driver's decision where its driver drove it (a car held to its start's pace,
+    // F +0x467 = 1, takes its driver's outputs whatever its controller gives), else the input it was given.
+    const race::CarInput* taken(size_t car) const { return car < taken_.size() ? &taken_[car] : nullptr; }
     // Whether a car is still held to the start's pace (its driver kind 1, F +0x467).
     bool rolling(size_t car) const {
         if (session_ && sim_ && car < sim_->cars().size()) return sim_->cars()[car].rolling;
@@ -568,6 +571,7 @@ private:
     void plan_starts(const sim::Program& program, std::vector<sim::Entry>& entries);
     void first_lines(const sim::Program& program);
     std::vector<float> pace_kmh_; // each car's rolling start speed until released (0: none)
+    std::vector<race::CarInput> taken_; // the inputs the cars took in the last step (taken)
     race::GadgetBodies gadget_bodies_; // the cones and boards as the cars leave them
     unsigned gadget_hits_ = 0;
     std::vector<std::optional<WorldEntry>> overrides_;

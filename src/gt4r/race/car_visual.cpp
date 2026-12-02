@@ -552,12 +552,14 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     reshape_tire(tire, spec.tire_width[axle], spec.rim_radius[axle], spec.tire_radius[axle]);
                     gt3r::course::append_model(both, std::move(tire));
                 }
-                // The face is drawn through outside slot 2: the level's still picture or the one
-                // after it, the turning one (sets 3 / 4 for the nearest level, 5 / 6, 7 / 8).
+                // The face is drawn through outside slot 2: the still picture the level asks for or the
+                // one after it, the turning one (sets 3 / 4 for the nearest level, 5 / 6, 7 / 8; on a set
+                // with 15, the rear wheels' 9 / 10, 11 / 12, 13 / 14).
                 for (int lod = 0; lod < kWheelLevels; ++lod) {
                     mdls::Scene ws;
                     ws.resolve_callbacks = true;
                     ws.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet + 2 * lod + turning;
+                    ws.wheel_face = turning; // the set the level asks for (the rear wheels' own on some sets)
                     gt3r::gtm1::Options o = car_options();
                     o.node = int(w);
                     o.run.lod = lod;

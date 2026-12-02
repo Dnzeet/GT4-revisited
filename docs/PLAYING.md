@@ -3,7 +3,8 @@
 GT4 Revisited runs Gran Turismo 4 from your own disc image. This page says how to start, how to
 play, what works and what does not yet. It describes the US disc (SCUS-97328); the European (SCES-51719) and Japanese
 (SCPS-17001) discs and the Japanese Prologue disc start the same way. The European disc asks for its language (English,
-Français, Deutsch, Italiano, Español) at every start, as the console does, and sets the units by it.
+Français, Deutsch, Italiano, Español) when there is no saved game and sets the units by it; a saved game keeps its
+language, and the options' Language changes it.
 
 ## Starting
 

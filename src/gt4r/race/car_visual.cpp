@@ -399,12 +399,21 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         still_registers[size_t(brake)] = mdls::still_registers(script, hosts);
     }
     mdls::RegisterReads reads;
-    if (!script.empty()) {
-        try {
-            reads = mdls::register_reads(body, 0);
-        } catch (const std::exception&) {
-        }
+    try {
+        reads = mdls::register_reads(body, 0);
+    } catch (const std::exception&) {
     }
+    // The wheels the body draws: each where its program calls callback 11 + wheel, in the program's matrix there (the
+    // three-wheelers leave the front right out; the Daimler draws its front axle as wheel 0, moved to the middle).
+    // A body that calls none of them has all four.
+    bool any_wheel = false;
+    for (u16 w = 0; w < 4; ++w) any_wheel |= reads.callbacks.count(u16(11 + w)) != 0;
+    for (u16 w = 0; w < 4 && any_wheel; ++w) {
+        const auto it = reads.callbacks.find(u16(11 + w));
+        wheel_drawn_[w] = it != reads.callbacks.end();
+        if (wheel_drawn_[w]) wheel_program_[w] = Mat4::from(it->second); // (row vectors: the same order as Mat4's columns)
+    }
+    if (script.empty()) reads.turns.clear(), reads.weights.clear();
     if (!reads.turns.empty() || !reads.weights.empty()) {
         moving_ = std::make_unique<Moving>();
         Moving& mv = *moving_;
@@ -1023,10 +1032,13 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
             it.alpha = glow;
             items.push_back(it);
         }
-        if (!wheels) continue;
+        if (!wheels || !wheel_drawn_[size_t(w)]) continue;
         const bool turning = wheel_turning(s.wheels[w], step);
         const render::GpuModel* wheel = wheels_[size_t(w)][turning ? 1 : 0] ? wheels_[size_t(w)][turning ? 1 : 0].get() : wheels_[size_t(w)][0].get();
-        if (wheel) items.push_back({wheel, wheel_matrix(s, spec_, w), std::min(lod, kWheelLevels - 1)});
+        // (The program's matrix at the wheel's callback is in the body's frame: taken into the course's around the body.)
+        Mat4 m = wheel_matrix(s, spec_, w);
+        if (wheel_program_[size_t(w)].m != Mat4{}.m) m = body * wheel_program_[size_t(w)] * render::inverse(body) * m;
+        if (wheel) items.push_back({wheel, m, std::min(lod, kWheelLevels - 1)});
     }
 }
 

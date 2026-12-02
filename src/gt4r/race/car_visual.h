@@ -222,6 +222,9 @@ private:
     render::Vec3 lod_centre_{0, 0, 0}; // the body program's level switch (0x07): its centre and size
     float lod_size_ = 0;
     std::array<bool, 4> body_shown_{true, true, true, true}; // per level: the body draws shapes there
+    // Per wheel: whether the body's program draws it (calls 11 + wheel), and the program's matrix there (body frame).
+    std::array<bool, 4> wheel_drawn_{true, true, true, true};
+    std::array<render::Mat4, 4> wheel_program_{};
     bool far_wheel_face_ = true; // the body's far level draws its wheels as its own shapes (callback 46)
     // The driver's models, and the figures (a co-driver's too) of a car whose driver sits still.
     std::unique_ptr<DriverModels> driver_models_;

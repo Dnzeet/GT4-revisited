@@ -44,7 +44,8 @@ int command_operand_bytes(u8 op);
 // What a model's draw program reads of its script's registers to place and blend its shapes: each matrix command by a
 // register (0x44 .. 0x4B but 0x47, once per register: the first on any path) with the program's matrix just before it (row
 // vectors, as the shapes are decoded: Scene::turned splits off the shapes under it), and the registers its morph weights
-// come from (0x4C). Throws FormatError.
+// come from (0x4C). Also each callback a switch (0x06) asks, with the program's matrix there (the first on any path): a
+// car's wheel is drawn only where its body calls 11 + wheel, in that matrix. Throws FormatError.
 struct RegisterTurn {
     u8 op = 0;
     u16 cell = 0;
@@ -53,6 +54,7 @@ struct RegisterTurn {
 struct RegisterReads {
     std::vector<RegisterTurn> turns;
     std::vector<u16> weights;
+    std::map<u16, std::array<float, 16>> callbacks; // callback id -> the program's matrix at its switch (row vectors)
 };
 RegisterReads register_reads(ByteSpan mdls, u32 model);
 // The matrix command 0x48 makes of its four registers (an angle in degrees, then the axis), in row vectors (v' = v M).

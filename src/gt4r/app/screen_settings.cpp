@@ -665,7 +665,7 @@ private:
         });
         if (!gt3r::platform::is_mobile()) // (PCSX2's packs are on computers)
             rows_.action("Convert a PCSX2 texture pack", "into a mod", "choose its folder", [this, a] {
-                question_.ask("Convert a PCSX2 texture pack?", {"Choose the pack's folder in PCSX2's textures folder (" + a->disc()->info().key + "),", "with its replacements and PCSX2's dumps of the same pictures.", "The pictures become a mod; reading the disc takes a few minutes."}, "Choose folder", "Cancel",
+                question_.ask("Convert a PCSX2 texture pack?", {"Choose the pack's folder in PCSX2's textures folder (" + a->disc()->info().key + "),", "with its replacements folder (PCSX2's dumps are not needed).", "The pictures become a mod; reading the disc takes a few minutes."}, "Choose folder", "Cancel",
                               [this, a] { pack_.open_folder(*a); });
             });
         if (!app.vfs() || app.vfs()->mods().empty()) return;

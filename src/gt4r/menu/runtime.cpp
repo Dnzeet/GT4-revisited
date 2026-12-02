@@ -709,8 +709,9 @@ void Runtime::finish() {
         game_->race_session.license_open = race->sequence == "license";
         start_quick_work(*this, *race);
         // What the race's side reads of the request that the scripts do not set themselves (game().race: RaceScreen, the
-        // result routines): the garage car's place, the B-spec driver's book and the course's marks.
-        game_->race.garage_slot = race->garage_slot;
+        // result routines): the car raced (a test's own, a garage car), the garage car's place, the B-spec driver's book and the
+        // course's marks. (Not the car of the race before: a test run by Next Test leaves its car in the request.)
+        game_->race.car = race->car, game_->race.garage_slot = race->garage_slot;
         game_->race.bspec_book = race->bspec_book, game_->race.bspec_course_marks = race->bspec_course_marks;
         game_->race.bspec_course_known = race->bspec_course_known;
     }

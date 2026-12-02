@@ -354,6 +354,10 @@ float needle_angle(float value, float min, float max, float a0, float a1) {
     const float a = a0 + (a1 - a0) * (value - min) / std::max(max - min, 1e-6f);
     return std::clamp(a, a0, a1 + 2.0f) + 90.0f;
 }
+DisplayPlace boost_gauge_place(bool nitrous) {
+    constexpr int C = 320, B = 452; // (the driver's panel's middle and bottom)
+    return {0x964, C + 175 + (nitrous ? 8 : 0), B - 21, 54, 54, 0, 1};
+}
 
 std::string format_lap_time(s64 ms) {
     if (ms < 0 || ms > 359999998) return "\x7F'\x7F\x7F.\x7F\x7F\x7F";

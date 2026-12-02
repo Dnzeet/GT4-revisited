@@ -137,6 +137,9 @@ const DialFace* pick_face(const std::vector<DialFace>& faces, float value);
 float rev_dial_maximum(float rev_limit);
 // A needle's direction for a value: degrees clockwise on the screen from the +x axis.
 float needle_angle(float value, float min, float max, float a0, float a1);
+// The driver's panel's boost gauge (RaceOnboardPanel's member 0x964, 54 x 54, its left edge and bottom at the place): right of
+// the rev counter, 8 further right while the panel shows the nitrous arc (its flag +0x1C).
+DisplayPlace boost_gauge_place(bool nitrous);
 
 // A lap time as the display writes it: M'SS.mmm; no time (negative, or past 99 hours):
 // -'--.--- with the font's dash (character 0x7F).

@@ -240,6 +240,12 @@ TEST(race_display_numbers) {
     CHECK(std::fabs(race::needle_angle(0, 0, 240, 56, 276) - 146) < 1e-4f);
     CHECK(std::fabs(race::needle_angle(240, 0, 240, 56, 276) - 366) < 1e-4f);
     CHECK(std::fabs(race::needle_angle(999, 0, 240, 56, 276) - 368) < 1e-4f); // two degrees past the end at most
+    // The boost gauge: x 495-549, y 377-431 on 4:3, 8 further right beside the nitrous arc; 1 (no boost) a quarter turn
+    // from straight down, to the left.
+    r = race::place_rect(race::boost_gauge_place(false), 54, 54, false);
+    CHECK(r.x == 495 && r.y == 377 && r.w == 54 && r.h == 54);
+    CHECK(race::place_rect(race::boost_gauge_place(true), 54, 54, false).x == 503);
+    CHECK(std::fabs(race::needle_angle(1, 0, 2.4f, 0, 216) - 180) < 1e-3f);
     // The map's numbers: the middle of the course at the middle of the picture, turned.
     race::CourseMap m;
     m.image.width = 180, m.image.height = 180;

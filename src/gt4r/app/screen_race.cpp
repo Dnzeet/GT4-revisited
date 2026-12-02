@@ -354,15 +354,6 @@ void apply_course_start(App& app, Setup& setup, bool start) {
 // The disc's region ("us", "uk", "jp"): the prefix of its license tests' and missions' labels.
 std::string region_of(App& app) { return app.disc() ? app.disc()->info().region : std::string("us"); }
 
-// An event by its label, or by the scripts' code of a test or mission under the region's prefix (0x430D20: the program's
-// region, then "jp").
-std::optional<db::RaceEvent> find_event(const db::RaceEvents& events, const std::string& label, const std::string& region) {
-    if (label.empty()) return std::nullopt;
-    for (const std::string& l : db::race_labels(label, region))
-        if (std::optional<db::RaceEvent> e = events.event(l)) return e;
-    return std::nullopt;
-}
-
 // A license test's, pace car test's or mission's event: its row, rules, target times and start. The conductors' starts
 // (0x3F6278) never read the course's start code: a place of the row's own (moving when it has a speed), else the grid; a
 // standing start holds 8 s (start type 1: the demonstrations' recordings run a 480-step hold before the car moves).
@@ -376,7 +367,7 @@ void load_test(App& app, Setup& setup, const std::string& code) {
     try {
         gt3r::Vfs* vfs = app.vfs();
         const db::RaceEvents events(*sdb, [vfs](const std::string& path) { return vfs->read(path); });
-        if (const std::optional<db::RaceEvent> e = find_event(events, code, region_of(app))) {
+        if (const std::optional<db::RaceEvent> e = db::find_event(events, code, region_of(app))) {
             setup.event_row = e->bytes;
             if (!test) { // (an event by its label without the menus: its row and its drivers' pace)
                 setup.pace = sim::ai::pace_for(*e);
@@ -440,7 +431,7 @@ void draw_grid(App& app, Setup& setup, const menu::RaceRequest& q) {
             asked.overwrite_enemy_num = s32(paints.size());
         }
         sim::ai::RaceRandom& random = sim::ai::race_random(); // (the program's one generator, kept while the app runs)
-        const std::optional<db::RaceEvent> event = find_event(events, q.race, region_of(app));
+        const std::optional<db::RaceEvent> event = db::find_event(events, q.race, region_of(app));
         const std::string& sequence = q.sequence.empty() ? setup.sequence : q.sequence;
         const bool prologue_test = event && sdb->prologue() && event->label.rfind("l0p", 0) == 0;
         const bool training = event && !sdb->prologue() && (sequence == "mission" || is_license(sequence)); // (no draw: the pool in its order)
@@ -492,7 +483,7 @@ void draw_grid(App& app, Setup& setup, const menu::RaceRequest& q) {
         if (!setup.opponents.empty()) setup.cars = int(setup.opponents.size()) + 1;
         // (An arcade race of a car without an event's row: sample_entry_6, the original's, whatever its number of cars; it counts fuel.)
         const std::string race = q.race.empty() && (q.sequence == "single_race" || setup.sequence == "single_race") ? std::string("sample_entry_6") : q.race;
-        if (const std::optional<db::RaceEvent> e = find_event(events, race, region_of(app))) setup.pace = sim::ai::pace_for(*e), setup.event_row = e->bytes;
+        if (const std::optional<db::RaceEvent> e = db::find_event(events, race, region_of(app))) setup.pace = sim::ai::pace_for(*e), setup.event_row = e->bytes;
         LOG_INFO("Drive: the event's row %s (%zu bytes)", race.c_str(), setup.event_row.size());
     } catch (const std::exception& e) {
         LOG_WARN("Drive: the event's grid: %s", e.what());
@@ -508,7 +499,7 @@ void test_car(App& app, Setup& setup, const menu::RaceRequest& q) {
     try {
         gt3r::Vfs* vfs = app.vfs();
         const db::RaceEvents events(*sdb, [vfs](const std::string& path) { return vfs->read(path); });
-        const std::optional<db::RaceEvent> e = find_event(events, q.race, region_of(app));
+        const std::optional<db::RaceEvent> e = db::find_event(events, q.race, region_of(app));
         if (!e) return;
         const std::vector<db::Opponent> pool = events.pool(*e);
         if (pool.empty() || pool[0].car != (q.car.empty() ? setup.car : q.car)) return; // (Prologue's lessons name none: the event's)
@@ -2128,6 +2119,10 @@ public:
         // (Both only for a car a player drives, by the pad or in B-spec (0x3451D8: F +0x466 0, 1 or 4): not for another car followed.)
         const bool own = shown_car == 0;
         h.nitrous = own && !h.replay ? world_->nitrous_share(shown_car) : std::nullopt;
+        // The boost gauge: the shown car's turbocharger (the display's set-up, 0x3F3790: P +0x230 not 0) and its intake pressure
+        // (RaceDisplay::vf2 through 0x3446B0: F +0x508).
+        h.turbo = false, h.boost = 0;
+        if (!replaying_) world_->boost(shown_car, h.turbo, h.boost);
         h.tires_on = !replaying_ && !demo && world_->wears_tires() && own;
         for (int w = 0; w < 4; ++w) h.tire_rgb[w] = h.tires_on ? race::tire_color(world_->tire_level(shown_car, w)) : 0;
         h.pit_command = watched_ && !replaying_ && world_->pit_requested(shown_car);
@@ -3314,7 +3309,7 @@ public:
         if (chosen) {
             setup_.course = chosen->course, setup_.car = chosen->car;
             setup_.paint = u32(std::max(0, chosen->paint));
-            setup_.cars = std::clamp(chosen->cars, 1, 16), setup_.laps = std::clamp(chosen->laps, 1, 99);
+            setup_.cars = std::clamp(chosen->cars, 1, 16), setup_.laps = db::event_laps(chosen->laps);
             setup_.scripted = true;
             from_menus_ = true;
             // GT4R_AUTODRIVE=1: the computer drives the player's car in every race the menus start (scripted
@@ -3372,7 +3367,7 @@ public:
                         gt3r::Vfs* vfs = app.vfs();
                         try {
                             const db::RaceEvents events(*sdb, [vfs](const std::string& path) { return vfs->read(path); });
-                            if (const std::optional<db::RaceEvent> e = find_event(events, q.race, region_of(app))) laps = e->laps;
+                            if (const std::optional<db::RaceEvent> e = db::find_event(events, q.race, region_of(app))) laps = e->laps;
                         } catch (const std::exception& e) {
                             LOG_WARN("Drive: the event's laps: %s", e.what());
                         }
@@ -3381,7 +3376,7 @@ public:
                         if (const auto it = setup_.options.find("race_laps"); it != setup_.options.end())
                             if (const s32* v = std::get_if<s32>(&it->second)) laps = *v;
                     if (laps <= 0 && (is_license(sequence_) || sequence_ == "mission")) laps = 1; // (a test: one run)
-                    if (laps > 0) setup_.laps = std::clamp(laps, 1, 99);
+                    if (laps > 0) setup_.laps = db::event_laps(laps);
                 }
             }
             setup_.course_start = !setup_.online;
@@ -3430,7 +3425,7 @@ public:
             if (db::SpecDb* sdb = app.db(); sdb && !sdb->prologue()) {
                 gt3r::Vfs* vfs = app.vfs();
                 const db::RaceEvents events(*sdb, [vfs](const std::string& path) { return vfs->read(path); });
-                if (const std::optional<db::RaceEvent> e = find_event(events, "photo_drive", region_of(app))) {
+                if (const std::optional<db::RaceEvent> e = db::find_event(events, "photo_drive", region_of(app))) {
                     const race::RowStart rs = race::RowStart::from_row(e->bytes);
                     if (rs.distance[0] != 0 && rs.speed[0] > 0) {
                         setup_.start = race::StartType::Moving;
@@ -5380,7 +5375,7 @@ private:
         // The race again on the new course: a championship's with the same entrants, a test with its own car and field.
         report();
         setup_.course = q.course, setup_.race = q.race;
-        if (q.laps > 0) setup_.laps = std::clamp(q.laps, 1, 99);
+        if (q.laps > 0) setup_.laps = db::event_laps(q.laps);
         if (sequence_ == "license") {
             setup_.car = q.car, setup_.paint = u32(std::max(0, q.paint)), setup_.player_equipment.reset(), setup_.player_condition.reset(), test_car(app, setup_, q);
             // The next test's own field, not the last test's: a pace car test's cars from its pool, else the player's car alone.

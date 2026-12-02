@@ -139,7 +139,8 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
   rate counter; gamma over the whole picture; anti-aliasing; anisotropic filtering; the 3D views' resolution, and
   whether it is lowered while the GPU is too slow; the menus' cars and prizes at the screen's resolution or the
-  console's 640x448; the 3D renderer.
+  console's 640x448; showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
+  wheels, flat rims with painted spokes; on except on phones and tablets); the 3D renderer.
 - *Audio*: the output device; the music's and the effects' volume, on top of the game's own options (both at 100% to start, so the
   game's own option levels are what plays); whether sounds behind you
   are sent as the console sends them (one side turned over, for a surround decoder) or plain. *Your music* (below).
@@ -174,6 +175,7 @@ dynamic_resolution = off ; on | off
 menu_models = screen     ; screen | console
 gpu = auto               ; auto | gles | gles_driver | off
 texture_packs = on       ; on | off
+showroom_wheels = on     ; on | off (phones and tablets: off)
 heat_haze = off          ; on | off (replays, as the three below)
 replay_vignette = on     ; on | off
 replay_trail = on        ; on | off

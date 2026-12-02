@@ -43,6 +43,13 @@ public:
         // A fitted wheel's model set (wheel/lod/<label>, wheel/menu/<label>: a WHEEL row's label), drawn in place of the
         // car file's own wheel set (the same four models and texture sets). Empty: the car's own.
         ByteSpan wheel;
+        // Showroom wheels in races ([video] showroom_wheels, ours): the nearest level's wheels and tires are the showroom
+        // model's (`showroom_car`, car/menu/<model>: its wheel set and tire sets), a fitted wheel's `showroom_wheel`
+        // (wheel/menu/<label>) in place of its wheel set; the farther level keeps the race's. A fitted wheel without a
+        // showroom file keeps the race's wheel set. A spinning showroom rim is blurred by turned copies of itself
+        // (render::DrawItem::spin_turn). Empty `showroom_car`: the race's wheels at every level.
+        ByteSpan showroom_car;
+        ByteSpan showroom_wheel;
         // The driver: a character file's set for a car without its own (driver_figure.h
         // character_driver_file). Empty: the car's own set alone / no figure.
         ByteSpan driver_set;
@@ -202,6 +209,10 @@ private:
     std::vector<std::unique_ptr<render::GpuModel>> link_parts_;
     float glow_gain_ = 0;
     std::array<std::array<std::unique_ptr<render::GpuModel>, 2>, 4> wheels_; // [wheel][turning]: tire and wheel
+    // Showroom wheels (Options::showroom_car): the nearest level's tire and wheel per wheel, and the masks of their spin
+    // blur's filter (render::DrawItem::spin_mask_shape) for the face on the -x side [0] and the +x side [1].
+    std::array<std::unique_ptr<render::GpuModel>, 4> showroom_wheels_;
+    std::array<std::array<std::unique_ptr<render::GpuModel>, 2>, 4> spin_masks_;
     // The body's shape thrown flat along the light (model 1) and the shadow under the car (model 2):
     // as read, to recolor, and as drawn.
     // ... and the headlamps' light on the road (model 3), drawn when the course asks for it.

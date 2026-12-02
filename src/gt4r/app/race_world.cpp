@@ -70,7 +70,7 @@ constexpr float kPi = 3.14159265f;
 // A car being made for the race: what it is made from, and its shapes while a thread decodes them.
 struct CarJob {
     std::string key, label;
-    std::optional<Bytes> file, pat, wing, wheel;
+    std::optional<Bytes> file, pat, wing, wheel, showroom_car, showroom_wheel; // (showroom_*: Options::showroom_car, showroom_wheel)
     race::CarSpec spec;
     race::CarVisual::Options options;
     std::future<std::unique_ptr<race::CarVisual>> made; // (after what it reads: it ends before that goes)
@@ -190,6 +190,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
     std::vector<std::pair<const db::CarEntry*, std::string>> entries; // each entry's car and its visual's key
     // The open bodies (car/open/<model>): by the race's cars, its course's surface and the split screen (race::open_body).
     const bool dirt_course = !app.db()->prologue() && race::course_start(*app.db(), setup.course).kind == 2;
+    const bool showroom_wheels = app.video().showroom_wheels; // ([video] showroom_wheels)
     for (const WorldEntry& e : setup.entries) {
         const size_t index = size_t(&e - setup.entries.data());
         const db::CarEntry* entry = nullptr;
@@ -246,6 +247,15 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 if (!job.wheel) LOG_WARN("Race car %s: no wheel model %s", entry->label.c_str(), wheel_path.c_str());
             }
             if (job.wheel) o.wheel = *job.wheel;
+            // Showroom wheels in races: the showroom model's wheels and tires up close (a fitted wheel's showroom file).
+            if (showroom_wheels && !showroom && car::CarFile::is_car(*file)) {
+                job.showroom_car = app.vfs()->read("car/menu/" + entry->model);
+                if (job.showroom_car && car::CarFile::is_car(*job.showroom_car)) {
+                    o.showroom_car = *job.showroom_car;
+                    if (!wheel.empty()) job.showroom_wheel = app.vfs()->read("wheel/menu/" + wheel);
+                    if (job.showroom_wheel) o.showroom_wheel = *job.showroom_wheel;
+                }
+            }
             o.driver = setup.drivers;
             if (race::CarVisual::is_gt3_car(*file)) {
                 if (!brake_parts) brake_parts = app.vfs()->read("race/brake.bin");

@@ -556,8 +556,11 @@ std::shared_ptr<script::Reference> common_member(const W& w, const std::string& 
         });
     if (n == "clearChildren" || n == "clearWindow")
         return fn([w, n](Vm&, const Value&, Args) {
-            if (n == "clearChildren") w->remove_children();
-            else {
+            if (n == "clearChildren") {
+                w->remove_children();
+                // A select box emptied starts again at its first row (0x2DB870).
+                if (is_select_box(*w)) w->set_property("index", Value::integer(0));
+            } else {
                 // The windows go; the faces (the box's own pictures) stay.
                 std::vector<W> gone;
                 for (const auto& c : w->children)

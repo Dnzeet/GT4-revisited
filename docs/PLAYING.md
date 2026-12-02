@@ -211,12 +211,16 @@ below; their events and liveries are not read.
 
 **PCSX2 texture packs**: *Convert a PCSX2 texture pack* (on computers) makes a pack made for PCSX2's texture replacement
 into a mod. Choose the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
-`textures` folder itself. Beside the pack's `replacements/` it needs PCSX2's `dumps/` of the same pictures: PCSX2 names a
-picture after the console's video memory, so each is recognized by its original in `dumps/` (if a pack comes without
-them, turn on texture dumping in PCSX2 and play the parts of the game the pack covers). The pictures become the mod
-`pcsx2_<folder>`, turned on, whose `pcsx2-import.txt` lists the pictures left out: the menus' pictures, the fonts and the
-race display (not replaced by packs), images the game composes while it runs, another release's textures where they differ
-from the disc in use, DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opaque) is converted,
+`textures` folder itself. Only the pack's `replacements/` is needed: PCSX2 names a picture after the console's video
+memory as the game leaves it to draw the texture, and the converter names each of the disc's textures the same way, so a
+picture is recognized by its name (GT3 Revisited's MODDING.md, "PCSX2 texture packs", has the names' makeup). Pictures of
+textures the game changes or makes while it runs have names the disc's data does not give; a pack's `dumps/`, if it has
+one, adds those, each recognized by its original under the same name (turn on texture dumping in PCSX2 and play the parts
+of the game the pack covers to make them). Checked against PCSX2's own dumps of a race, five in six of the pictures PCSX2
+dumped are recognized by name. The pictures become the mod `pcsx2_<folder>`, turned on, whose `pcsx2-import.txt` lists the pictures
+left out: the menus' pictures, the fonts and the race display (not replaced by packs), images the game composes or
+changes while it runs that have no dump in the pack, another release's textures where they differ from the disc in use,
+DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opaque) is converted,
 and a picture of part of a texture is placed into a picture of the whole at the same scale. From the command line:
 `gt4tool pcsx2-pack <disc> <PCSX2 textures/<serial> folder> <mod folder>`.
 

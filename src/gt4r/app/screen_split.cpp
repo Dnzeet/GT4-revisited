@@ -253,6 +253,7 @@ public:
                 return;
             }
             ++replay_at_;
+            world_->animate_colors(kStep);
             for (size_t i = 0; i < kPlayers; ++i) step_half(i, history_[replay_at_][i]);
             if (audio::RaceSound* sound = world_->sound()) sound->set_replay_shot(half_[0].tv_valid && !half_[0].start_camera.active());
             hear(history_[replay_at_], false);
@@ -320,6 +321,7 @@ public:
     void start_replay() {
         if (history_.empty() || replaying_) return;
         replaying_ = true, replay_done_ = false, replay_at_ = 0;
+        world_->begin_colors(float(flow_.hold_total()) / 60), world_->animate_colors(kStep); // (the replay's first picture: the run's first step)
         prev_cars_.clear();
         if (audio::RaceSound* sound = world_->sound()) sound->replay();
         world_->clear_effects();

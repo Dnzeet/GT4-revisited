@@ -1248,6 +1248,7 @@ public:
                 return;
             }
             ++replay_at_;
+            world_->animate_colors(kStep);
             step_behind();
             start_camera_.step();
             step_view(history_[replay_at_]);
@@ -1882,6 +1883,7 @@ public:
             else sound->replay();
         }
         replay_at_ = 0;
+        world_->begin_colors(float(flow_.hold_total()) / 60), world_->animate_colors(kStep); // (the replay's first picture: the run's first step)
         begin_behind();
         camera_.reset(history_[0][0]);
         replay_camera_.reset();

@@ -600,5 +600,16 @@ TEST(disc_course_color_animations) {
         }
         CHECK(arrows == 1);
         CHECK(groups[0] == 12 && groups[1] == 6); // (group 1: the start signal)
+        // Route 5's road reflection (slot 9) has one animated set too.
+        if (const gt3r::Volume::Entry* r5 = disc->volume().find("crs/route5")) {
+            const Bytes d5 = disc->volume().read(*r5);
+            const course::CourseFile c5 = course::CourseFile::parse(d5);
+            const gt3r::gtm1::Gtm1 g5 = gt3r::gtm1::Gtm1::parse(mdls::to_gtm1(c5.section(d5, course::kSlotReflection)));
+            std::vector<gt3r::gtm1::ClutSet> wet;
+            gt3r::gtm1::Options o5;
+            o5.clut_sets = &wet;
+            gt3r::gtm1::build_model(g5, o5, "route5/reflection");
+            CHECK(wet.size() == 1);
+        }
     }
 }

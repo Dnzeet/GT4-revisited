@@ -180,6 +180,7 @@ depth_of_field = high    ; off | standard | high
 [cameras]
 race_views = original    ; original | all
 in_car_shake = on        ; on | off
+last_view =              ; the last race's view (written by the game; with race_views = all, the next race starts in it)
 [audio]
 device =                 ; an output device's name; empty: the system's
 music_volume = 1.00

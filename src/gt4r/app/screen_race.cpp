@@ -3093,6 +3093,12 @@ public:
     size_t car_count() const { return world_->car_count(); }
     const race::CourseScene& course() const { return world_->course(); }
     int mount() const { return mount_; }
+    // The view the player drives with: not the course's cameras of a results page or a B-spec run (the view before them).
+    std::optional<int> player_view() const {
+        if (own_view_) return *own_view_;
+        if (mount_ == kTvView) return before_tv_;
+        return mount_;
+    }
     bool opening() const { return start_camera_.active(); }
     bool menu_scene() const { return menu_scene_; }
 
@@ -3539,8 +3545,17 @@ public:
             setup_.player.wheel_assist = gt3r::s16(input::get_feedback(wheel, input::Device::Cheetah, "POWER_ASSIST"));
         }
         // The first view of a race of the menus: the options' (view_type: SUBJECTIVE the nose,
-        // BONNET the higher one, OVERLOOK the chase view).
-        if (from_menus_ && (!setup_.online || !setup_.options.empty())) setup_.view = settings_.view == "OVERLOOK" ? race::DriveCamera::kChase : settings_.view == "BONNET" ? race::DriveCamera::kRoof : race::DriveCamera::kInCar;
+        // BONNET the higher one, OVERLOOK the chase view), which the last race left as its player's view. With all
+        // the views on ([cameras] race_views), ours: the last race's own view ([cameras] last_view) while view_type
+        // is still the one it left.
+        if (from_menus_ && (!setup_.online || !setup_.options.empty())) {
+            setup_.view = race::DriveCamera::of_option(settings_.view);
+            const auto camera = [&](const char* key) { return gt3r::to_lower(app.config().get("cameras", key).value_or("")); };
+            const std::string last = camera("last_view");
+            const int own = last.empty() ? -1 : std::atoi(last.c_str());
+            const bool known = own == race::DriveCamera::kInCarNoMirror || own == race::DriveCamera::kBumper || own == race::DriveCamera::kFarChase;
+            if (camera("race_views") == "all" && known && settings_.view == race::DriveCamera::option(own)) setup_.view = own;
+        }
         if (sequence_ == "race_view") setup_.view = kTvView;
         // A race without the menus: the races' music by the play list a new game has (the
         // configuration script's, run by menus booted for it).
@@ -4966,9 +4981,25 @@ private:
         return c;
     }
 
+    // A run's end (0x388CC8: a race's or a B-spec race's, not a replay's): the player's view is the next race's first, the next
+    // race of the sequence's and, through the options' view_type, the next race the menus start; ours exactly ([cameras] last_view).
+    void keep_player_view() {
+        if (!race_ || demo_ || sequence_ == "replay" || sequence_ == "race_view") return;
+        const std::optional<int> view = race_->player_view();
+        if (!view) return;
+        setup_.view = *view;
+        if (menus_) menus_->game().options["view_type"] = std::string(race::DriveCamera::option(*view));
+        if (const std::string own = std::to_string(*view); app_.config().get("cameras", "last_view").value_or("") != own) {
+            app_.config().set("cameras", "last_view", own);
+            app_.save_config();
+        }
+        LOG_INFO("Drive: the player's view %d kept for the next race (view_type %s)", *view, race::DriveCamera::option(*view));
+    }
+
     // The run is over (its results page left and its replay played, or the pause's Exit): its
     // result to Gran Turismo mode, then the sequence's menus.
     void run_over() {
+        keep_player_view();
         if (setup_.qualify) return end_qualify(app_);
         // The photo drive's driven run (0x11ABE0, its command 1): its replay at once, with the photo pause; then its menus.
         if (sequence_ == "photo_drive" && !spectator_ && !demo_ && !photo_drive_replayed_ && race_->has_run()) {
@@ -5561,6 +5592,7 @@ private:
             menu::GameState& g = menus_->game();
             if (setup_.playlist) playlist_to(*setup_.playlist, g.bgm_playlist);
             pictures_to_options(g.options);
+            keep_player_view();
             g.during_quick_menu = false;
             g.next_sequence.clear();
             g.last_sequence = sequence_;

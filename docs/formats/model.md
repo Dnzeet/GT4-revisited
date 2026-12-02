@@ -329,9 +329,17 @@ Offsets inside the block are from the block's start; the offsets it holds are fr
   views. 🔎 Which driving view takes which mount has not been read.
 - **Suspension link** (0x38 bytes): three points of 0x10 bytes, `f32 x3, s16 kind, s16 index`:
   kind 0 a point of the body, 1 a point in wheel `index`'s frame (the frame callback 11 + index
-  sets), 2 a point in link `index`'s frame. The game builds a matrix per link each frame (at
-  most 16): origin at the first point, x axis towards the second, the third fixing the roll;
-  the body's program draws the link's part under it (callback 20 + link).
+  sets), 2 a point in link `index`'s frame. The game builds a matrix per link each frame
+  (0x4517E0, at most 16, in the file's order, so a link's points may use an earlier link's
+  frame), in the body's frame (0x451670): origin p0 at the first point, **x** = the unit vector
+  from p0 to the second point, **z** = the unit vector of x × (third point − p0), **y** = z × x
+  (rows x, y, z, p0). A wheel's point goes through the frame callback 11 + index sets (steps
+  1-4 below). The body's program draws the link's part under it (callback 20 + link). Six cars
+  have links, their `menu` and `lod` files alike: `chry0001` 8, `cthm0001` 8, `ford0013` 12,
+  `jay_0001` 13 (the Tank Car: its front beam axle is link 12, from the left wheel's frame to
+  the right's), `nike0001` 4, `toyt0030` 4 (test `disc_suspension_links`). The race view and
+  showroom here: each link's shapes an item of their own (`race::link_frames`), with the wheel
+  frames' camber left out as for the brake parts.
 - **Parts block** (0x100 bytes): the cockpit's places the driver's posture reads (below, "The
   driver in the car"), `+0xD0 f32 x3` where a fitted wing goes, `+0xDC f32` its width (the wing
   model is drawn scaled by half of it).

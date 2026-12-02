@@ -474,6 +474,17 @@ TEST(car_pose) {
     CHECK(race::wheel_turning(w, 1.0f / 60));
 }
 
+// The options' view_type and the views (0x388D40, 0x388D80): the race's first view from it, and the player's last view written
+// back into it; ours as the game's nearest view.
+TEST(drive_camera_view_type) {
+    using race::DriveCamera;
+    for (int v : DriveCamera::kViews) CHECK(DriveCamera::of_option(DriveCamera::option(v)) == v);
+    CHECK(std::string(DriveCamera::option(DriveCamera::kChase)) == "OVERLOOK" && std::string(DriveCamera::option(DriveCamera::kRoof)) == "BONNET");
+    CHECK(std::string(DriveCamera::option(DriveCamera::kInCar)) == "SUBJECTIVE" && DriveCamera::of_option("anything") == DriveCamera::kInCar);
+    CHECK(std::string(DriveCamera::option(DriveCamera::kFarChase)) == "OVERLOOK");
+    CHECK(std::string(DriveCamera::option(DriveCamera::kInCarNoMirror)) == "SUBJECTIVE" && std::string(DriveCamera::option(DriveCamera::kBumper)) == "SUBJECTIVE");
+}
+
 TEST(drive_camera) {
     race::CarSpec spec;
     race::CarState s = standing_car(spec, false);

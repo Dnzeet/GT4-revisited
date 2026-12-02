@@ -69,13 +69,6 @@ struct Setup {
     std::shared_ptr<audio::RacePlaylist> playlist;
 };
 
-int view_of(const std::string& option) { // (0x388D40)
-    return option == "OVERLOOK" ? race::DriveCamera::kChase : option == "BONNET" ? race::DriveCamera::kRoof : race::DriveCamera::kInCar;
-}
-std::string option_of(int view) { // (0x388D80)
-    return view == race::DriveCamera::kChase ? "OVERLOOK" : view == race::DriveCamera::kRoof ? "BONNET" : "SUBJECTIVE";
-}
-
 Setup setup_from_env() {
     Setup s;
     s.scripted = true;
@@ -618,7 +611,7 @@ public:
                 const std::string* v = it == setup_.options.end() ? nullptr : std::get_if<std::string>(&it->second);
                 return v ? *v : std::string();
             };
-            setup_.view = {view_of(text("view_type")), view_of(text("view_type_2p"))};
+            setup_.view = {race::DriveCamera::of_option(text("view_type")), race::DriveCamera::of_option(text("view_type_2p"))};
             const auto flag = [&](const char* name, bool otherwise) {
                 const auto it = setup_.options.find(name);
                 const s32* v = it == setup_.options.end() ? nullptr : std::get_if<s32>(&it->second);
@@ -904,7 +897,7 @@ private:
             menu::GameState& g = menus_->game();
             if (setup_.playlist) playlist_to(*setup_.playlist, g.bgm_playlist);
             pictures_to_options(g.options);
-            if (race_) g.options["view_type"] = option_of(race_->mount(0)), g.options["view_type_2p"] = option_of(race_->mount(1)); // (0x32F838)
+            if (race_) g.options["view_type"] = std::string(race::DriveCamera::option(race_->mount(0))), g.options["view_type_2p"] = std::string(race::DriveCamera::option(race_->mount(1))); // (0x32F838)
             g.during_quick_menu = false;
             g.next_sequence.clear();
             g.last_sequence = "split_battle";

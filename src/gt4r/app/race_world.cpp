@@ -730,6 +730,8 @@ void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool pla
         for (race::CarInput& in : held) in = {}, in.brake = 1;
         sim_->step(held, kStep);
     } else sim_->step(inputs, kStep);
+    if (field_ && session_) taken_ = std::move(driven); // (the drivers' decisions written in)
+    else taken_.assign(inputs.begin(), inputs.end());
     if (!hold && pits_ && session_) pits_->after(*session_, *field_);
     // (an online race: the pace and shift factor its drivers gave the player's car for the step, for the others)
     if (service_on_ && session_ && !hold && service_.size() < 256)

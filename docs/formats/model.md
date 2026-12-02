@@ -259,11 +259,16 @@ to two cars when the open top is chosen. Offsets from the file's start:
   wheel is the mirror image: after the half turn the game also mirrors it front to back and
   swaps the culled face). The wheel set's extension record 0x800000 is a float d for the
   test of the eye being behind the wheel (0 on 768 cars, up to 0.31; -1 on nine: no test).
-  The wheel set's texture sets (9 on 715 cars; 15 on 72 ❓): 0, 1 and 2 the rim band of the
+  The wheel set's texture sets (9 on 715 cars; 15 on 72): 0, 1 and 2 the rim band of the
   three levels of detail, then a pair of face pictures per level, still and turning (3 / 4,
-  5 / 6, 7 / 8). A level's draw program asks the set's callback with the still set's number
-  (0x06 with id 3, 5 or 7, one case; checked on 786 sets) and draws the face through outside
-  slot 2.
+  5 / 6, 7 / 8). A level's draw program asks the set's callback with the still set's number n
+  (0x06 with id n, one case), the callback binds set n (still) or n + 1 (turning) to outside
+  slot 2, and the level draws the face through it. Every wheel model on the US disc asks an odd
+  n whose turning set follows it. 3, 5, 7 on every wheel of 714 sets; on the sets of 15 the
+  rear wheels ask 9, 11, 13, their own pictures, on 46 (`mazd0013`, the 787B: gold five-spoke
+  rear wheels behind covered front wheels), the right wheels (models 1 and 3) on 25, and `daih0017`'s rear
+  wheels 9 and 13; sets of fewer levels ask fewer (3 and 5 on the sets of 7), and those of 13 the
+  rear wheels' own 9 and 11 (test `disc_wheel_face_sets`).
 - **Wing**: no race car file carries one (+0x28 is 0 on all 807); fitted wings are the files
   `wing/lod/<name>`, `wing/menu/<name>`, `<name>` the `WING` row's label (`p001` .. `p021`; a
   car's record keeps the part at +0x100). The race model's wing (RaceCarModel vf20, 0x390340):

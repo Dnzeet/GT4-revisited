@@ -129,6 +129,7 @@ gt3r::scene::Model build_car(ByteSpan file, ByteSpan pat, const Wheels* wheels, 
             mdls::Options wo = mo;
             wo.model = axle * 2 + side;
             wo.scene.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet;
+            wo.scene.wheel_face = 0; // each wheel's still face: the set its program asks for
             gt3r::scene::Model w = mdls::build_model(file.subspan(c.wheel), wo, "wheel");
             place(w, sx, sr, side == 1, x, radius, z);
             for (gt3r::scene::Mesh& mesh : w.meshes) mesh.name = "wheel";

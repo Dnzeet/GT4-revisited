@@ -1023,6 +1023,33 @@ TEST(disc_menu_tune_shop_presses_during_the_wait) {
     CHECK(t.page() == "TuningApplyRoot" && dialogs == 1 && t.clean());
 }
 
+// A car of a dealer's sub-tuner (NISMO's at Nissan, TRD's at Toyota): the dealer's tune shop sells it parts. The shop asks
+// canTune with the dealer and its sub-tuner; the car's tuner is the second.
+TEST(disc_menu_tune_shop_of_a_sub_tuner) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    const struct {
+        const char *car, *dealer;
+    } cases[] = {{"nismo270r_94", "nissan"}, {"trd_celica_sportm_00", "toyota"}};
+    for (const auto& c : cases) {
+        Flow t(*disc);
+        CHECK(t.gt_mode_with_a_car());
+        menu::GarageEntry e;
+        e.used = true, e.car = c.car;
+        t.rt->game().riding_car = t.rt->game().add_car(e);
+        t.map_focus("DealerJapan");
+        t.press({menu::Key::Accept});
+        CHECK(t.page() == "NationRoot" && t.focus_on(c.dealer));
+        t.press({menu::Key::Accept});
+        CHECK(t.page() == "DealerRoot" && t.focus_on("Tuner"));
+        t.press({menu::Key::Accept});
+        CHECK(t.page() == "TuningRoot" && t.focus() == "Muffler");
+        t.press({menu::Key::Accept}); // the exhausts' list, not the "cannot be tuned at this shop" dialog
+        std::printf("  %s at %s's tune shop: %s [%s]\n", c.car, c.dealer, t.page().c_str(), t.focus().c_str());
+        CHECK(t.page() == "TuningApplyRoot" && t.clean());
+    }
+}
+
 // The real circuits' course page: Up and Down choose a course's direction; a course of one direction (an empty box of
 // directions) stays on it, so every course opens its entry buttons and Cancel goes back to the list.
 TEST(disc_menu_course_directions) {

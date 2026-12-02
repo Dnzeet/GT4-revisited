@@ -186,7 +186,9 @@ looks back at it.
 
 ### In-car view (view 0)
 
-The car's own body is not drawn. The eye is at mount 0 in the body's frame (heading, pitch and
+The car's own body is not drawn, nor its shadows (✔ Tsukuba, RX-8 '03 in the nose view through the hairpin: the
+original's road is clear to the picture's bottom edge, `~/gt4re-out/reference/25-sound-cars/rx8_03_tsukuba_tt.mp4` at
+~22 s; with the shadows ours drew a dark arch there, and on other courses a large dark patch under the gauges). The eye is at mount 0 in the body's frame (heading, pitch and
 roll), looking ahead. On top of that, in the order they turn the view (first is nearest the
 eye):
 

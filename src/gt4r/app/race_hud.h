@@ -41,6 +41,7 @@ struct HudState {
     std::string message;              // the big middle message ("3", "START", "FINISH"); UTF-8
     float message_opacity = 0;
     std::string event;                // the line under the times ("L1/3   1'23.456")
+    bool event_notice = false;        // the line is a notice of the race's (shown in a replay with its display off too)
     float event_opacity = 0;
     std::string event_gap;            // a section time's gap to the car ahead at the split ("+0'05.800"), under the line
     float event_gap_opacity = 0;
@@ -59,7 +60,7 @@ struct HudState {
     float logo_opacity = 0;           // a replay's opening: the course's logo at the bottom right
     std::string caption_title, caption_artist; // a replay: the music's caption at the bottom left
     float caption_opacity = 0;
-    bool replay = false;              // a replay: its sign in place of the position, laps and times
+    bool replay = false;              // a replay (its opening card, caption, logo and mode's plate)
     bool replay_display = false;      // the replay's display on (else only the logo)
     std::string mode_text;            // a replay: its playback mode's plate
     float mode_opacity = 0;

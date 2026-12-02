@@ -930,8 +930,8 @@ public:
         world_->set_equipment(0, eq);
         stale_ = true;
     }
-    // The race's flow of a run.
-    race::FlowSetup flow_setup() const {
+    // The race's flow of a run (a replay's: its cars' crossings by its first state's places).
+    race::FlowSetup flow_setup(std::span<const race::CarState> first = {}) const {
         race::FlowSetup fs;
         fs.start = setup_.skip > 0 ? race::StartType::None : setup_.start;
         fs.start_seconds = setup_.start_seconds;
@@ -951,9 +951,10 @@ public:
             fs.sectors = world_->start_race().sectors;
             fs.section_start = world_->start_race().section_start;
             for (size_t i = 0; i < world_->car_count(); ++i) {
-                fs.crossings.push_back(world_->start_crossings(i));
+                const bool at = i < first.size();
+                fs.crossings.push_back(at ? world_->start_crossings(i, first[i].course_v) : world_->start_crossings(i));
                 fs.marks.push_back(world_->start_of(i).start.mark);
-                fs.back.push_back(u8(world_->start_back(i)));
+                fs.back.push_back(u8(at ? world_->start_back(i, first[i].course_v) : world_->start_back(i)));
             }
             if (setup_.conductor != race::Conductor::Other) fs.test_kind = setup_.rules.kind, fs.mission = setup_.conductor == race::Conductor::Mission;
             fs.timed_from_start = setup_.row_start_kmh > 0;
@@ -1247,6 +1248,7 @@ public:
                 return;
             }
             ++replay_at_;
+            step_replay_lines(replay_flow_.step(history_[replay_at_]));
             step_behind();
             start_camera_.step();
             step_view(history_[replay_at_]);
@@ -1417,10 +1419,10 @@ public:
                      (long long)flow_.run_ms(0), demo_run_->recorded_ms());
         }
         if (demo_run_ && ev.lap_done(0)) LOG_INFO("Drive: the demonstration %s: lap %d in %lld ms, at step %zu", demo_run_->label.c_str(), flow_.car(0).laps_done, (long long)flow_.car(0).last_lap_ms, demo_step_ - 1);
-        step_lap_gaps();
+        step_lap_gaps(flow_);
         // The lap's line is the display's car's (RaceDisplayGeneralTimeEvent with the display's target, +0x2E).
         if (ev.lap_done(display_car())) event_steps_ = 0, event_lap_ = flow_.car(display_car()).laps_done, split_steps_ = -1, license_line_ms_ = -1;
-        step_splits();
+        step_splits(flow_, world_->cars());
         step_pace_lists();
         if (const int mark = world_->pit_mark(0), stage = world_->pit_stage(0); mark != logged_mark_ || stage != logged_stage_) {
             LOG_INFO("Drive: the player's pit mark %d, pit stage %d at %.1f m, %.2f s", mark, stage, double(world_->cars()[0].course_v), double(flow_.time_ms()) / 1000);
@@ -1488,10 +1490,10 @@ public:
     // Each car's laps: the race clock when the first car completed each lap (a car's crossing, F +0x614), and the player's
     // gap to it at his own (the lap line's gap: ✔ the original's chase race, "+0'14.284" at lap 1 and the winner's
     // "+0'25.374" at the finish; ❓ the DiffEvent's partner in the program, 0x35E5FC, not read: taken as the section times').
-    void step_lap_gaps() {
+    void step_lap_gaps(const race::RaceFlow& flow) {
         laps_seen_.resize(world_->car_count(), 0);
         for (size_t i = 0; i < laps_seen_.size(); ++i) {
-            const race::RaceFlow::CarRecord& r = flow_.car(i);
+            const race::RaceFlow::CarRecord& r = flow.car(i);
             if (r.laps_done <= laps_seen_[i]) continue;
             laps_seen_[i] = r.laps_done;
             const auto [it, first] = lap_first_.try_emplace(r.laps_done, std::pair<s64, size_t>{r.base_ms, i});
@@ -1500,7 +1502,7 @@ public:
             // while it has none: 0x35E740 from DynamicsConductorFreeRun::vf21 and the license's end 0x3F8AB0)
             if (const std::string& q = setup_.sequence; i == display_car() && (q == "time_trial" || q == "freerun" || is_license(q))) {
                 event_gap_ms_ = 0, event_gap_car_ = -1, event_to_best_ = false;
-                const s64 ms = is_license(q) ? flow_.run_ms(0) : r.last_lap_ms;
+                const s64 ms = is_license(q) ? flow.run_ms(0) : r.last_lap_ms;
                 if (i == 0 && ghost_best_ && ghost_best_->ms > 0 && ms > 0) event_to_best_ = true, event_gap_ms_ = ms - ghost_best_->ms;
             } else if (i == display_car()) {
                 event_to_best_ = false;
@@ -1514,28 +1516,28 @@ public:
     // time trial's and the free run's (DynamicsConductorLicense vf19 / vf21, DynamicsConductorFreeRun vf19 -> 0x35E6B0): the gap
     // to the race's best-lap recorder's time at that split (race +0x928 + 4 x the split), none while it has none, so never to
     // another car (a test's pace car included) and none on a first run.
-    void step_splits() {
-        if (splits_.empty() || flow_.steps_since_start() < 0) return;
-        if (const int kind = flow_.setup().test_kind; kind != 0 && kind != 6 && world_->car_count() > 1) return; // (0x3F63A0: no section times in a test with other cars)
+    // (A replay's from its own count over the recorded states: replay_flow.)
+    void step_splits(const race::RaceFlow& flow, std::span<const race::CarState> cars) {
+        if (splits_.empty() || flow.steps_since_start() < 0) return;
+        if (const int kind = flow.setup().test_kind; kind != 0 && kind != 6 && world_->car_count() > 1) return; // (0x3F63A0: no section times in a test with other cars)
         // (a test's section times only while its laps x sectors are at most 16, 0x3F6320; SCPS-17001 v1.05's at most 4, 0x3EF010)
-        if (flow_.setup().test_kind != 0 && std::max(1, flow_.setup().laps) * (int(splits_.size()) + 1) > (release_ == sim::Release::Japan ? 4 : 16)) return;
-        const std::span<const race::CarState> cars = world_->cars();
+        if (flow.setup().test_kind != 0 && std::max(1, flow.setup().laps) * (int(splits_.size()) + 1) > (release_ == sim::Release::Japan ? 4 : 16)) return;
         split_prev_.resize(cars.size(), -1);
         for (size_t i = 0; i < cars.size(); ++i) {
             const float v = cars[i].course_v, before = split_prev_[i];
             split_prev_[i] = v;
-            const int counter = flow_.car(i).counter;
-            if (before < 0 || counter < 1 || !(v > before) || flow_.car(i).finished) continue;
+            const int counter = flow.car(i).counter;
+            if (before < 0 || counter < 1 || !(v > before) || flow.car(i).finished) continue;
             for (size_t k = 0; k < splits_.size(); ++k) {
                 if (!(before < splits_[k] && splits_[k] <= v)) continue;
-                const s64 t = flow_.time_ms();
+                const s64 t = flow.time_ms();
                 auto [it, first] = split_first_.try_emplace({counter, int(k)}, std::pair<s64, size_t>{t, i});
-                if (i == 0 && ghost_lap_open_) {
+                if (i == 0 && ghost_lap_open_ && !replaying_) {
                     if (ghost_sections_.size() <= k) ghost_sections_.resize(k + 1, -1);
-                    ghost_sections_[k] = flow_.lap_ms(0);
+                    ghost_sections_[k] = flow.lap_ms(0);
                 }
                 if (i == display_car()) {
-                    split_index_ = int(k), split_ms_ = flow_.lap_ms(i), split_steps_ = 0;
+                    split_index_ = int(k), split_ms_ = flow.lap_ms(i), split_steps_ = 0;
                     split_gap_ms_ = first ? 0 : t - it->second.first, split_gap_car_ = first ? -1 : int(it->second.second);
                     split_to_best_ = false;
                     if (const std::string& q = setup_.sequence; q == "time_trial" || q == "freerun" || is_license(q)) {
@@ -1881,11 +1883,26 @@ public:
             else sound->replay();
         }
         replay_at_ = 0;
+        // The race's count again over the recorded states (the display's place, laps and times), from its start.
+        // Its lap and section lines from that count (the gaps to the first car through each line counted anew).
+        split_prev_.clear(), split_first_.clear(), lap_first_.clear(), laps_seen_.clear();
+        event_steps_ = split_steps_ = -1, license_line_ms_ = -1, machine_line_.clear();
+        event_gap_ms_ = 0, event_gap_car_ = -1, event_to_best_ = split_to_best_ = false;
+        replay_flow_.begin(flow_setup(history_[0]), history_[0]);
+        step_replay_lines(replay_flow_.step(history_[0]));
         begin_behind();
         camera_.reset(history_[0][0]);
         replay_camera_.reset();
         world_->clear_effects();
         begin_start_camera(true);
+    }
+    // A replay's lap and section lines (✔ the original's replay in Display: "T2 0'53.364" with "+ 0'05.058" under it), as the race's.
+    void step_replay_lines(const race::RaceFlow::Events& ev) {
+        step_lap_gaps(replay_flow_);
+        if (ev.lap_done(display_car())) event_steps_ = 0, event_lap_ = replay_flow_.car(display_car()).laps_done, split_steps_ = -1;
+        step_splits(replay_flow_, history_[replay_at_]);
+        if (event_steps_ >= 0) ++event_steps_;
+        if (split_steps_ >= 0) ++split_steps_;
     }
     // A saved replay's race run again behind it from its recording, for what its states do not hold (the sound's inputs: hits, wheels,
     // the engine's torques); left when the states are not its.
@@ -2009,6 +2026,7 @@ public:
         for (size_t k = 0; k < order.size(); ++k)
             if (order[k] == focus()) at = k;
         replay_focus_ = order[(at + order.size() + size_t(dir > 0 ? 1 : order.size() - 1)) % order.size()];
+        event_steps_ = split_steps_ = -1; // (the display set up for another car: its lines cleared, vf54)
         camera_.reset(cars[replay_focus_]);
         camera_prev_ = camera_;
         replay_camera_.reset();
@@ -2160,32 +2178,33 @@ public:
             std::swap(h.cars[0], h.cars[target]);
             if (target < h.letters.size()) std::swap(h.letters[0], h.letters[target]);
         }
-        h.place = flow_.place(target);
+        const race::RaceFlow& flow = shown_flow();
+        h.place = flow.place(target);
         // The best lap's ghost while its lap runs: counted in Position, and its mark on the map (✔ 25-sound-cars: Position 2 and
         // the ghost's mark beside the player's).
         if (target == 0 && !replaying_ && ghost_car()) h.place = place_with_ghost(h.place), h.cars.push_back({ghost_car()->position.x, ghost_car()->position.z});
-        h.lap = flow_.lap_shown(target), h.laps = setup_.laps;
+        h.lap = flow.lap_shown(target), h.laps = setup_.laps;
         // (no lap count on a road section and on a course without a lap, 0x34C470 and COURSE +0x12, nor in a test that counts cones)
         {
             const float start = setup_.conductor != race::Conductor::Other && world_->simulated() ? world_->start_race().section_start : 0;
             h.no_lap = (start >= 1 && start <= world_->lap_length() - 1) || flow_.setup().no_lap || (setup_.conductor != race::Conductor::Other && setup_.rules.pylons > 0);
         }
-        h.lap_ms = replaying_ ? s64(replay_at_) * 1000 / 60 : flow_.lap_ms(target);
-        h.best_ms = flow_.car(target).best_lap_ms, h.last_ms = flow_.car(target).last_lap_ms;
+        h.lap_ms = flow.lap_ms(target);
+        h.best_ms = flow.car(target).best_lap_ms, h.last_ms = flow.car(target).last_lap_ms;
         // "Best Lap" (RaceDisplay::vf52 0x39F160, by the race's class +0xD68, vf95): for classes 3 .. 11 and 15 .. 18 (the free
         // run's 11, the license test's and the time trial's among them) the race's best-lap recorder's time (race +0x968: the
         // recorder at +0x960, the lap the ghost is made of, kept for the sequence's next runs by 0x3C0B30 / 0x3C08C0 and
         // replaced by a loaded best lap), so a test's or a time trial's retry shows the visit's best; for the others (Arcade's
         // 1, the free practice's 12, an event's 13, a championship's 14) the car's own best lap in this run (car +0x71C).
-        if (target == 0 && !gt3_road_ && best_ms_ > 0) {
+        if (target == 0 && !gt3_road_ && best_ms_ > 0 && !replaying_) {
             const std::string& q = setup_.sequence;
             if (q == "time_trial" || q == "freerun" || is_license(q)) h.best_ms = best_ms_;
         }
-        h.time = double(flow_.time_ms()) / 1000;
+        h.time = double(flow.time_ms()) / 1000;
         // B-spec: the commands' bar and the race's time (display mode 1).
         h.bspec = watched_ && !replaying_ && !menu_scene_;
         h.pace = bspec_pace_, h.overtake = overtake_steps_ > 0;
-        h.total_ms = flow_.time_ms();
+        h.total_ms = flow.time_ms();
         h.total_display = setup_.conductor == race::Conductor::Other && race::total_time_display(setup_.laps, flow_.setup().limit_ms);
         h.help = bspec_help_;
         // Select Car's name on the strip (0x39CFD8: the car's name on the strip's timed line for 5 s, fades of 0.2 s, as the
@@ -2296,8 +2315,8 @@ public:
                 h.status = hud.word(kPit[code - 7]);
                 h.status_opacity = 1;
             }
-        h.event.clear(), h.event_opacity = 0, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1, h.event_gap_lead = false;
-        if (!replaying_ && split_steps_ >= 0 && split_steps_ < 200 && (event_steps_ < 0 || event_steps_ >= 200)) {
+        h.event.clear(), h.event_opacity = 0, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1, h.event_gap_lead = false, h.event_notice = false;
+        if (split_steps_ >= 0 && split_steps_ < 200 && (event_steps_ < 0 || event_steps_ >= 200)) {
             // "T1   0'27.247" for three seconds; the gap to the first car through that split this lap under it.
             h.event = (gt3_road_ ? std::string() : hud.word("WordOfSectionTime") + std::to_string(split_index_ + 1) + "   ") + race::format_lap_time(split_ms_); // (Prologue: the time alone, 0x38CB50)
             h.event_opacity = std::min(1.0f, float(split_steps_) / 9.0f) * window(split_steps_, 3.0f, 0.15f);
@@ -2313,13 +2332,13 @@ public:
         }
         // (B-spec's finish shows no lap line: ✔ the original's 03-race B-spec race and 30-championship race 2, the line there on
         // the other laps; ❓ the program's cause not read)
-        if (!replaying_ && event_steps_ >= 0 && event_steps_ < 200 && !(watched_ && flow_.player_finished())) {
+        if (event_steps_ >= 0 && event_steps_ < 200 && !(watched_ && flow.player_finished())) {
             // The lap's time for three seconds (RaceDisplay::vf47 0x3A0A78): named "L1/3   1'23.456" only with the option
             // race_display_config (the display's flags +0x58 bit 10; a new game's off: ✔ the original's chase race shows
             // "1'47.118"); the gap to the first car through the line on that lap under it, 2.85 s.
             h.event = !machine_line_.empty() ? machine_speed_text(hud) : license_line_ms_ >= 0 ? race::format_lap_time(license_line_ms_)
                       : (gt3_road_ || !lap_word_ ? std::string() : hud.word("WordOfLapTime") + std::to_string(event_lap_) + (setup_.laps > 0 ? "/" + std::to_string(setup_.laps) : std::string()) + "   ") +
-                            race::format_lap_time(flow_.car(target).last_lap_ms);
+                            race::format_lap_time(flow.car(target).last_lap_ms);
             h.event_opacity = std::min(1.0f, float(event_steps_) / 9.0f) * window(event_steps_, 3.0f, 0.15f);
             h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_lead = false;
             if (event_to_best_ && !gt3_road_) { // (to the best lap's time: a lead in blue)
@@ -2335,7 +2354,7 @@ public:
         // A notice of the race's (RaceDisplay::vf19 0x3A2198 on the event display: hn_20R, 0x80C8C8C8, its seconds, fades of 0.15 s),
         // in a replay too.
         if (notice_time_ >= 0 && notice_time_ < 3.15) {
-            h.event = notice_, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1;
+            h.event = notice_, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1, h.event_notice = true;
             h.event_opacity = std::min(1.0f, float(notice_time_) / 0.15f) * window(int(notice_time_ * 60), 3.0f, 0.15f);
         }
     }
@@ -3005,9 +3024,11 @@ public:
     int bspec_pace() const { return bspec_pace_; }
     int grid_place(size_t car) const { return car < world_->car_count() ? world_->setup().entries[car].grid_place : 0; }
     size_t focused() const { return focus(); }
-    // The car the race display shows: in B-spec the one the views follow (Select Car), else the player's. (A replay keeps
-    // the player's place and times: its display shows the replay's sign in their place.)
-    size_t display_car() const { return watched_ && !replaying_ && !menu_scene_ ? std::min(focus(), world_->car_count() - 1) : 0; }
+    // The car the race display shows: the one the views follow in B-spec (Select Car) and in a replay (the camera's target,
+    // RaceDisplay +0x2E), else the player's.
+    size_t display_car() const { return (watched_ || replaying_) && !menu_scene_ ? std::min(focus(), world_->car_count() - 1) : 0; }
+    // The count the display shows: a replay's own, else the race's.
+    const race::RaceFlow& shown_flow() const { return replaying_ ? replay_flow_ : flow_; }
 
     // B-spec's pit command (Circle: 0x3F19E0's command 6) for the player's car.
     void bspec_pit() {
@@ -3230,6 +3251,7 @@ private:
     size_t lesson_at_ = 0;
     const RecordedRun* preview_pads_ = nullptr;
     race::RaceFlow preview_flow_;
+    race::RaceFlow replay_flow_; // a replay's: the race counted again over its states
     size_t preview_at_ = 0;
     int guide_ = 0, guide_steps_ = 0; // the guide film: 1 its shots, 2 its run
     bool guide_done_ = false;

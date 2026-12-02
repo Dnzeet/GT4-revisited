@@ -5,6 +5,7 @@
 #include "formats/course/course_model.h"
 #include "formats/model/brake_model.h"
 #include "formats/model/gltf.h"
+#include "race/wheel_fx.h"
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/picture_scale.h"
@@ -581,6 +582,55 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             }
         }
     }
+    // Showroom wheels (ours): the nearest level's tire and wheel from the showroom model, in the same units and place.
+    if (!wheel_set.empty() && car::CarFile::is_car(opt.showroom_car)) try {
+            const ByteSpan menu = opt.showroom_car;
+            const car::CarFile mc = car::CarFile::parse(menu);
+            // A fitted wheel: its showroom file, else the race's; the car's own: the showroom model's wheel set.
+            const ByteSpan near_set = !opt.showroom_wheel.empty() ? opt.showroom_wheel : !opt.wheel.empty() ? opt.wheel
+                                                                                  : mc.wheel                ? menu.subspan(mc.wheel)
+                                                                                                            : wheel_set;
+            const u32 wheel_models = mdls::read_header(near_set).models;
+            for (u32 w = 0; w < 4 && w < wheel_models; ++w) {
+                const int axle = int(w / 2), side = int(w & 1);
+                const u32 tire_at = mc.tire[axle] ? mc.tire[axle] : mc.tire[0];
+                scene::Model both, tire, wheel;
+                both.name = name + "/showroom_wheel";
+                if (tire_at) {
+                    const ByteSpan tire_set = menu.subspan(tire_at);
+                    const mdls::Header th = mdls::read_header(tire_set);
+                    mdls::Scene ts;
+                    ts.resolve_callbacks = true;
+                    tire = build_levels(tire_set, th.models > u32(side) ? side : 0, ts, 1, 0, "tire");
+                    reshape_tire(tire, spec.tire_width[axle], spec.rim_radius[axle], spec.tire_radius[axle]);
+                }
+                {
+                    mdls::Scene ws;
+                    ws.resolve_callbacks = true;
+                    ws.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet;
+                    gt3r::gtm1::Options o = car_options();
+                    o.node = int(w);
+                    wheel = mdls::build_model(near_set, o, ws, "wheel");
+                    for (scene::Mesh& mesh : wheel.meshes) mesh.lod = 0;
+                    if (is_mirror_model(near_set, w)) mirror_z(wheel);
+                }
+                // The spin blur's filter masks: the rim's disc a little beyond its farthest vertex (half a centimetre, in
+                // units of the rim's radius), with a sidewall to the tire's inner ring.
+                const gt3r::race::RimDisc disc = gt3r::race::rim_disc(wheel);
+                const gt3r::race::TyreRing ring = gt3r::race::tyre_inner_ring(tire);
+                const float out = spec.rim_radius[axle] > 0 ? 0.005f / spec.rim_radius[axle] : 0.0f;
+                gt3r::course::append_model(both, std::move(tire));
+                gt3r::course::append_model(both, std::move(wheel));
+                bool any = false;
+                for (const scene::Mesh& mesh : both.meshes) any |= !mesh.indices.empty();
+                if (!any) continue;
+                to_gpu(showroom_wheels_[w], std::move(both));
+                if (disc.radius > 0)
+                    for (int face = 0; face < 2; ++face) to_gpu(spin_masks_[w][size_t(face)], gt3r::race::spin_mask_shape(disc, ring, face == 0, out));
+            }
+        } catch (const std::exception& e) {
+            LOG_WARN("Car %s: the showroom wheels: %s", name.c_str(), e.what());
+        }
     // The shadows: model 1, the body's shape, which the race throws flat along the light, and
     // model 2, the shadow under the car (flat, at y = 0). Black shapes whose vertex alpha is
     // their strength.
@@ -1038,6 +1088,21 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
         // (The program's matrix at the wheel's callback is in the body's frame: taken into the course's around the body.)
         Mat4 m = wheel_matrix(s, spec_, w);
         if (wheel_program_[size_t(w)].m != Mat4{}.m) m = body * wheel_program_[size_t(w)] * render::inverse(body) * m;
+        if (const render::GpuModel* near = showroom_wheels_[size_t(w)].get(); near && lod == 0) {
+            // The showroom wheel, its turning shown by copies of it turned back over the last step's turn about its axle
+            // (+x; the right wheels' frame turned half a turn about y, so their turn the other way).
+            render::DrawItem it{near, m, 0};
+            if (turning) it.spin_turn = std::clamp(s.wheels[w].spin_rate * step * ((w & 1) ? -1.0f : 1.0f), -6.2831853f, 6.2831853f);
+            items.push_back(it);
+            // Its filter's mask, for the face towards the eye.
+            const float eye_x = render::inverse(m).transform_point(eye).x;
+            if (const auto& mask = spin_masks_[size_t(w)][eye_x < 0 ? 0 : 1]; it.spin_turn != 0 && mask) {
+                render::DrawItem mi{mask.get(), m, 0};
+                mi.spin_mask_shape = true;
+                items.push_back(mi);
+            }
+            continue;
+        }
         if (wheel) items.push_back({wheel, m, std::min(lod, kWheelLevels - 1)});
     }
 }

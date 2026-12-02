@@ -397,6 +397,15 @@ of depth, level 1 to 32.8 m, level 2 beyond. (The race view here: K = 721.2 / ta
 lens's angle across a 4:3 picture, calibrated on the chase view, which this race view draws at
 90 degrees 🔎 the lens itself is judged: camera.md.)
 
+**Showroom wheels in races** (ours; `[video] showroom_wheels`, Settings → Display → Wheels in races): level 0's wheels
+and tires are the showroom model's (`car/menu/<model>`: its wheel set's four models and its tire sets, reshaped for the
+car's tire size as the race's are), a fitted wheel's `wheel/menu/<label>` (the race's `wheel/lod/<label>` when it has
+none), on the race body and in the same places; level 1 and the far level keep the race's
+(`CarVisual::Options::showroom_car`, `showroom_wheel`). The showroom rim has no turning picture: while the race would show
+the turning one, it is drawn as copies of itself turned back about its axle over the last step's turn
+(`render::DrawItem::spin_turn`, with its filter's mask from the rim's disc and the tire's inner ring), plain where the
+renderer has no such copies (OpenGL ES).
+
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake
 callback runs there. (The race view here: that set appended to the body's lists for the build.) A wheel set's callback: the forced level, else the default

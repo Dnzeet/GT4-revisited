@@ -127,6 +127,9 @@ public:
 
     // The cars back on their start places, at rest; the course's animations from their start.
     void restart();
+    // A run begins: the course's color animations from their start, the start signal's timed to a start's hold of
+    // `countdown_seconds` (0: none).
+    void begin_colors(float countdown_seconds);
     // The entries' cars as a demonstration's file enters them (each its equipment, grid place, gearbox and
     // aids; sim/ai/demo_driver.h), or back as set up (empty); the world starts again.
     void set_entry_overrides(std::vector<std::optional<WorldEntry>> overrides);

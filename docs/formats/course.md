@@ -563,8 +563,23 @@ walkers, the skies); 🔎 0x0B ends the tested part. No course program uses the 
 0x59 / 0x5A or the switch on a callback 0x06 / 0x07.
 
 A course set is drawn with material variation 0. The texture sets of slots 1, 21, 22, 5, 9 and
-the billboards are stepped once a tick too (🔎 their palette animations, as in the shared
-engine).
+the billboards are stepped once a tick too (their color animations, below).
+
+### Color animations
+
+A set's `Tex1` may carry CLUT animations: timed palettes that rewrite some of its colors, in the shared engine's layout
+and timing ([its FORMATS.md](../../engine/gt3r/docs/FORMATS.md), "CLUT animation": group 0 runs from the load, group 1 is
+the start signal, timed to the start's hold). The textures they feed show the animations' colors, not the stored ones.
+45 of the 110 courses carry them: 85 sets in slot 1 and 14 in slot 5 (none in slots 21 and 22); 35 of those courses
+have group 1 animations. Seattle Reverse's slot 1 has three such sets (12 animations of group 0, 6 of group 1); one of
+them blinks the orange arrows above the barrier where the track leaves the overpass (set 2's texture 36, shown and gone
+in turn about every half second). The colors it stores there are clear, so without the animations the arrows are not
+drawn; the original shows them lit (a PCSX2 run under the overpass, reference `39-seattle-overpass`).
+
+Ours: `CourseScene` plays the animations of slots 1, 21, 22 and 5 (`gt3r::race::ClutAnimations`), from the start of
+every run with the start's hold as the countdown, stepped with every race step (the hold's too), and uploads the
+recolored textures once per drawn frame. 🔎 Slot 9 (the wet road's reflection), the billboards and the animated models'
+own textures are not played; a replay shows the colors as the run left them.
 
 ## Billboards: `BLBd` (slot 30)
 

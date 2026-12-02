@@ -222,6 +222,7 @@ public:
             for (size_t i = 0; i < kPlayers; ++i) fs.crossings.push_back(world_->start_crossings(i));
         } else fs.sectors = splits_;
         flow_.begin(fs, world_->cars());
+        world_->begin_colors(float(flow_.hold_total()) / 60);
         for (size_t i = 0; i < kPlayers; ++i) world_->set_crossings(i, flow_.car(i).counter), world_->set_back_crossings(i, flow_.car(i).back), world_->set_rank(i, flow_.place(i));
         board_.begin(kPlayers, 0, result_words_);
         arrivals_.reset(splits_.size() + 1);

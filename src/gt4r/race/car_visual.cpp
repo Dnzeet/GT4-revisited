@@ -520,6 +520,18 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         if (any) to_gpu(brakes_[w], std::move(m));
         if (any_glow) to_gpu(glows_[w], std::move(glow));
     }
+    // The suspension links' parts: the shapes the body's program draws under callback 20 + link.
+    links_ = car::suspension_links(file, c);
+    link_parts_.resize(links_.size());
+    for (size_t k = 0; k < links_.size(); ++k) {
+        mdls::Scene sc = body_scene(false, opt.lamp_level);
+        sc.callback_values[u16(20 + k)] = 0;
+        sc.only_inside = int(20 + k);
+        scene::Model m = build_levels(body, 0, sc, kLevels, 0, name + "/link");
+        bool any = false;
+        for (const scene::Mesh& mesh : m.meshes) any |= !mesh.indices.empty();
+        if (any) to_gpu(link_parts_[k], std::move(m));
+    }
     // Wheels and tires, still and turning. Both sets are in units of the rim's radius, modelled
     // as a left wheel with the outer face at x = 0.
     if (!wheel_set.empty()) {
@@ -981,6 +993,11 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
                     items.push_back(it);
                 }
         }
+    }
+    if (!link_parts_.empty()) {
+        const std::vector<Mat4> frames = link_frames(s, spec_, links_);
+        for (size_t k = 0; k < link_parts_.size() && k < frames.size(); ++k)
+            if (link_parts_[k]) items.push_back({link_parts_[k].get(), body * frames[k], lod});
     }
     for (int w = 0; w < 4; ++w) {
         // The brake parts in the wheel's frame; the tire and the wheel turned and scaled in it, with

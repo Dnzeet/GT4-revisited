@@ -398,6 +398,8 @@ public:
         h.tires_on = !replaying_ && world_->wears_tires();
         for (int w = 0; w < 4; ++w) h.tire_rgb[w] = h.tires_on ? race::tire_color(world_->tire_level(i, w)) : 0;
         h.suggested_gear = replaying_ || finished(i) ? -1 : world_->suggested_gear(i);
+        h.suggested_blink = h.suggested_gear > 0 && world_->suggested_gear_blinks(i);
+        h.shift_lamp = world_->shift_lamp(i);
         h.lateral_g = replaying_ ? 0 : me.lateral_g;
         h.red_line = spec.red_line, h.rev_limit = spec.rev_limit;
         h.cars.clear();

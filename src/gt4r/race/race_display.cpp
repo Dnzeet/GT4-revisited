@@ -372,6 +372,25 @@ float rev_bar_fraction(float rpm, float red_line) {
     return std::floor(40.0f * std::clamp(0.7f * rpm / red_line, 0.0f, 1.0f)) / 40.0f;
 }
 
+Blinker::Blinker(float period_s, float duty_share, float rise_s, float fall_s)
+    : period(period_s), duty(duty_share), rise(1.0f / rise_s), fall(1.0f / fall_s) {}
+
+void Blinker::step(float dt) {
+    bool lit = on;
+    if (count != 0) {
+        phase += dt;
+        if (phase > period) {
+            phase -= std::floor(phase / period) * period;
+            if (count > 0) --count;
+        }
+        lit = phase < duty * period;
+    }
+    level = std::clamp(level + (lit ? rise : -fall) * dt, 0.0f, 1.0f);
+}
+
+Blinker suggested_gear_blinker() { return Blinker(0.15f, 0.33f, 0.02f, 0.06f); }
+Blinker shift_lamp_blinker() { return Blinker(0.15f, 0.2f, 0.02f, 0.15f); }
+
 int odometer_figure(u32 meters, bool miles) {
     const u32 tenths = std::min<u32>(meters / (miles ? 160u : 100u), 999'999'999);
     return int(std::min<u32>(tenths / 10, 999'999));

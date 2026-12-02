@@ -389,9 +389,24 @@ from first whose up-shift engine speed (0x36BEE0) less 500 rpm (2,000 rpm in fir
 gear's speed factor (P +0x2A0 + 4 g) reaches it (a car whose gearbox 0x368398 / 0x3F1F78 answers: 1). So it
 shows ahead of a corner the gear the driver's line would brake to. Here the player's car keeps a planning
 driver (`Field::set_shadow`, its suggestion `Field::suggestion`) and the gear is `Session::gear_for_speed`
-(`RaceWorld::suggested_gear`); drawn as a red digit in the display's box (❓ the display's own drawing, vf5
-0x3A7108, not read; colour and size from the original's in-car view, where a red 3 shows above the gear).
-✔ Seen: the Ka '01 at Tsukuba, a red 3 from 74 km/h before the first corner.
+(`RaceWorld::suggested_gear`). The panel's vf25 (from `RaceDisplay::vf2`: D +0x41 not 0, the driver braking for the
+corner in its modes 3 and 4) sets the display's +0x57. Each frame (vf11 0x3A7048) the display keeps the gear it shows
+(+0x55) while one is suggested, fades its level (+0x38, 0x3A9850 / 0x3A98A0 / 0x3A9780) in over 0.2 s while one is
+and out over 0.2 s when none is, and runs its blinker (+0x18, 0x3A9608 .. 0x3A9708; set up by the constructor 0x3A6FA8:
+0.15 s periods lit for the first 0.33 of each, rising in 0.02 s, falling in 0.06 s) blinking with +0x57 set, else steady
+and lit. vf5 (0x3A7108) draws `"%c"` in `GT4meter#1`: the digit, `C` with the stepless flag +0x56; colour 0x800000F0 with
+its alpha (0x3AFEC8) x the fade's level x the blinker's with +0x57 set, else x 1 (`race::Blinker`,
+`RaceWorld::suggested_gear_blinks`).
+✔ Seen: the Ka '01 at Tsukuba, a red 3 from 74 km/h before the first corner; ours at Tsukuba driven through the pad,
+a red 2 steady on the approach, blinking from the braking and fading out after the corner.
+
+**The shift lamp** (`RaceShiftTimingLampDisplay`, the panels' member 0xAD0 / 0x1D4): the panel's vf22 (from
+`RaceDisplay::vf2` through 0x3F3758) sets its +0x18 when the car's revolutions (F +0x490 in GT3 Revisited's record,
+the program's car +0x5FE) are past its gearbox's up-shift revolutions (P +0x262), or with the car's byte +0x625 (❓ not
+identified; not ported). Each frame (vf11 0x3A72F0) its blinker (+0x1C; constructor 0x3A7268: 0.15 s periods lit for
+the first 0.2 of each, rising in 0.02 s, falling in 0.15 s) runs, then blinks while +0x18 is set, else steady and out.
+vf5 (0x3A7360) draws `timing_lamp` in 0x800000FF with its red x 1.5 x the blinker's level (0x3AFE18, at most 0xFF), so
+the lamp dims for a few frames each period rather than going dark (`RaceWorld::shift_lamp`).
 
 ### Chase views: `RaceSimplePanel`
 
@@ -565,8 +580,8 @@ views' small panel has no boost gauge.
 ### Other parts, in brief
 
 - `RaceShiftTimingLampDisplay`: `timing_lamp` (8 x 8, a red dot) at its own size, blinking
-  while the car's shift-up flag is set. `RaceSuggestedGearDisplay`: a `GT4meter#1` character
-  (`"%c"`) that blinks in before corners. `RaceIndicator`: its sign picture tinted with its
+  past the up-shift revolutions (above). `RaceSuggestedGearDisplay`: a `GT4meter#1` character
+  (`"%c"`) that fades in before corners and blinks while the driver brakes (above). `RaceIndicator`: its sign picture tinted with its
   color, blinking. `RaceOdometer`: `GT4oddmeter#1`, 6 digits (`"%06d"`), color 0x80E3B896. Its
   figure is the shown car's odometer: each frame `RaceDisplay::vf2` (0x39E234) reads the car's
   condition block (car + 0x6DC, the garage car's odometer as the race started, plus the distance

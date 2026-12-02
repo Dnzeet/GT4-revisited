@@ -991,6 +991,7 @@ public:
         menu_scene_ = false;
         prev_cars_.clear();
         flow_.begin(flow_setup(), world_->cars());
+        world_->begin_colors(float(flow_.hold_total()) / 60);
         for (size_t i = 0; i < world_->car_count(); ++i) world_->set_crossings(i, flow_.car(i).counter), world_->set_back_crossings(i, flow_.car(i).back), world_->set_rank(i, flow_.place(i));
         // A recorded free run starts at its lap's line (the recorder's state: the clock two steps on, its times from the line, 0x359D40).
         if (demo && demo_run_ && setup_.solo && !demo_run_->demo.streams.empty())
@@ -1239,6 +1240,7 @@ public:
                 return;
             }
             ++replay_at_;
+            world_->animate_colors(kStep);
             step_replay_lines(replay_flow_.step(history_[replay_at_]));
             step_behind();
             start_camera_.step();
@@ -1874,6 +1876,7 @@ public:
             else sound->replay();
         }
         replay_at_ = 0;
+        world_->begin_colors(float(flow_.hold_total()) / 60), world_->animate_colors(kStep); // (the replay's first picture: the run's first step)
         // The race's count again over the recorded states (the display's place, laps and times), from its start.
         // Its lap and section lines from that count (the gaps to the first car through each line counted anew).
         split_prev_.clear(), split_first_.clear(), lap_first_.clear(), laps_seen_.clear();

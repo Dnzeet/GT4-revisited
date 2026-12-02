@@ -675,6 +675,16 @@ void RaceWorld::restart() {
     for (Impl::MovingDriver& d : impl_->drivers) d.state.reset(d.cockpit), d.follow = d.follow_rate = race::posture::F(0.0f), d.gear_known = false;
 }
 
+void RaceWorld::begin_colors(float countdown_seconds) {
+    course_->restart_colors(countdown_seconds);
+    impl_->billboards.clut_animations().restart(countdown_seconds), impl_->wet.clut_animations().restart(countdown_seconds);
+}
+
+void RaceWorld::animate_colors(float seconds) {
+    course_->animate_colors(seconds);
+    impl_->billboards.clut_animations().animate(seconds), impl_->wet.clut_animations().animate(seconds);
+}
+
 void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool player_by_computer, u32 hold_left) {
     // The computer drivers write their own cars' inputs (the player's too while they drive it).
     std::vector<race::CarInput> driven;
@@ -727,6 +737,7 @@ void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool pla
     if (!hold) step_pit_scene();
     if (!hold) step_license_scene();
     if (!hold) course_->animate(kStep, sim_->cars());
+    animate_colors(kStep); // (the start signal's colors run through the hold)
     // The cones and boards the cars run into: each car's box (0x3E5108) at its center of mass, by its heading,
     // its body's extents (❓ the program reads them from its car record +0x48C .. +0x494, taken here as the
     // collision body's: P +0x00 .. +0x08, half the width).
@@ -1431,6 +1442,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     m.pit_shown = int(focus);
     if (first_view) {
         course_->upload_animations(cars);
+        m.billboards.clut_animations().upload(), m.wet.clut_animations().upload();
         for (Impl::MovingDriver& d : m.drivers) d.posed = false;
     }
     // (A photo's pictures take their lists whole: a step of the fade's whole time.)

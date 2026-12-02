@@ -1332,8 +1332,10 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         impl_->draw_text(impl_->font("hm_16", 90, 1), left, 432, 0, kTextGray, a, s.caption_title);
         if (!s.caption_artist.empty()) impl_->draw_text(impl_->font("hm_16", 70, 1), left, 449, 0, kTextGray, a, s.caption_artist);
     }
-    // The playback mode's plate (RaceReplayModeDisplay 0x3AE5E0): black words on it in the middle, 13 down.
-    if (s.replay && s.mode_opacity > 0 && !s.mode_text.empty()) {
+    // The playback mode's plate (RaceReplayModeDisplay 0x3AE5E0): black words on it in the middle, 13 down; over the place and
+    // the laps (the replay's list draws it after them, 0x39F9C0).
+    const auto draw_plate = [&] {
+        if (!s.replay || s.mode_opacity <= 0 || s.mode_text.empty()) return;
         const EdgeScope top(-1);
         const DisplayPlace* p = impl_->layout.find(element::kReplayMode);
         const DisplayRect at = race::place_rect(p ? *p : DisplayPlace{element::kReplayMode, 20, 22, 132, 20, 4, 0}, 132, 20, true);
@@ -1344,15 +1346,16 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         const char* face = "hm_16";
         if (words.rfind("%FGaiji ", 0) == 0) words.erase(0, 8), face = "Gaiji";
         impl_->draw_menu_text(face, 1, at.x + at.w / 2, at.y + 13, gt3r::text::HAlign::Center, 0x80000000u, s.mode_opacity, words, at.w * 0.9f, 0.8f, 0.8f);
-    }
+    };
     if (s.replay_paused) {
         // SimplePause 0x3C3B08: a black strip to the bottom from 438 of 480 down, its line in the middle of 408 .. 448 of 448.
         const SDL_FRect c = canvas(1);
         ui.fill(0, c.y + c.h * 438 / 480, ui.width(), ui.height() - (c.y + c.h * 438 / 480), Color{0, 0, 0, 255});
         impl_->draw_menu_text("hn_14", 1, 320, 461, gt3r::text::HAlign::Center, 0x80A7A5A5u, 1, word("SimplePauseMessage"), 0, 1.07f, 1);
     }
-    // A notice of the race's on the event line in a replay (the photo pause's refusal: the lap lines are not shown there).
-    if (s.replay && s.event_opacity > 0 && !s.event.empty())
+    // A notice of the race's on the event line in a replay with its display off (the photo pause's refusal); with the display on,
+    // the event line is the display's own (its lap and section lines too).
+    if (s.replay && !s.replay_display && s.event_notice && s.event_opacity > 0 && !s.event.empty())
         if (const DisplayPlace* p = impl_->cur->find(element::kEventLine))
             impl_->draw_text(impl_->font("hn_20R"), race::place_x(*p, true), float(p->y), kCentered, kTextGray, s.event_opacity, s.event);
     if (s.replay && !s.replay_display) {
@@ -1361,23 +1364,16 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         // ❓ at about 60 % (judged from the original's replay; its draw colour is not read).
         const Impl::Picture& logo = impl_->picture("JP/gt_logo_mini");
         if (const float a = s.caption_title.empty() ? s.replay_shown : s.mini_logo; logo.w > 0 && a > 0) impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 1, 1}, logo.w, logo.h, true), kNeutral, s.opacity * 0.6f * a);
-        return;
+        return draw_plate();
     }
-    if (s.replay && s.replay_shown <= 0) return;
+    if (s.replay && s.replay_shown <= 0) return draw_plate();
     edge.reset(), edge.emplace(-1);
-    if (s.replay) {
-        // The replay's sign at its place (the place's rectangle is the sign's room: its own size, top left).
-        // (the mode's plate hides it: 0x39F058)
-        if (const DisplayPlace* p = impl_->layout.find(element::kReplaySign); p && s.mode_opacity <= 0) {
-            const Impl::Picture& sign = impl_->picture("JP/replay");
-            DisplayPlace at = *p;
-            at.w = at.h = 0;
-            impl_->draw_picture(sign, race::place_rect(at, sign.w, sign.h, true), kNeutral, s.opacity);
-        }
-    } else {
-        impl_->draw_map(s);
-        impl_->draw_top(s);
-    }
+    // The map, the place, the laps and the times by the options' parts; a replay's display draws them too (its list 0x39F878
+    // by the display's parts +0x58: the options' word when the replay's display is on, RaceDisplay::vf56 0x3A2040), without
+    // the REPLAY sign (its message is set up hidden, 0x39B6D4: ✔ the original's replay in Display shows none).
+    impl_->draw_map(s);
+    impl_->draw_top(s);
+    draw_plate();
     edge.reset(), edge.emplace(1);
     if (s.bspec && !s.replay) {
         impl_->draw_bspec(s, s.tooltip.empty() ? word("Tool Tip1") : s.tooltip);

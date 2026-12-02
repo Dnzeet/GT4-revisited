@@ -151,8 +151,10 @@ public:
     const race::StartRace& start_race() const { return start_course_->race(); }
     const race::PlannedStart& start_of(size_t car) const { return starts_[car]; }
     int start_crossings(size_t car) const;
+    int start_crossings(size_t car, float course_v) const; // (at that place on the lap: a replay's first state)
     // Its backward crossings to take back first (F + 0x4B0: a pit start's, race::planned_back).
     int start_back(size_t car) const;
+    int start_back(size_t car, float course_v) const; // (at that place on the lap: a replay's first state)
     // The race's count of a car's crossings of the line, for the simulation (F +0x4AC).
     void set_back_crossings(size_t car, u8 n) {
         if (session_) session_->set_back_crossings(car, n);

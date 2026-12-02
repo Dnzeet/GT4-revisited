@@ -615,12 +615,14 @@ void RaceWorld::plan_starts(const sim::Program& program, std::vector<sim::Entry>
     }
 }
 
-int RaceWorld::start_crossings(size_t car) const {
-    return car < starts_.size() ? race::planned_crossings(start_course_->race(), starts_[car], sim_->cars()[car].course_v) : 0;
+int RaceWorld::start_crossings(size_t car) const { return car < starts_.size() ? start_crossings(car, sim_->cars()[car].course_v) : 0; }
+int RaceWorld::start_crossings(size_t car, float course_v) const {
+    return car < starts_.size() ? race::planned_crossings(start_course_->race(), starts_[car], course_v) : 0;
 }
 
-int RaceWorld::start_back(size_t car) const {
-    return car < starts_.size() ? race::planned_back(start_course_->race(), starts_[car], sim_->cars()[car].course_v) : 0;
+int RaceWorld::start_back(size_t car) const { return car < starts_.size() ? start_back(car, sim_->cars()[car].course_v) : 0; }
+int RaceWorld::start_back(size_t car, float course_v) const {
+    return car < starts_.size() ? race::planned_back(start_course_->race(), starts_[car], course_v) : 0;
 }
 
 // The line each car's driver starts on, and the cars their drivers hold in a rolling start.

@@ -877,6 +877,7 @@ RegisterReads register_reads(ByteSpan set, u32 model) {
                 need(a, 3);
                 const u32 n = d[a + 2];
                 need(a + 3, 2 * size_t(n));
+                if (op == 0x06) out.callbacks.emplace(u16(rd16(d, a)), stack.back());
                 for (u32 k = 0; k < n; ++k) work.push_back({size_t(s64(a + 3 + 2 * k) + s16_at(d, a + 3 + 2 * k)), stack});
                 pc = a + 3 + 2 * size_t(n);
                 continue;

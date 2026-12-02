@@ -578,7 +578,7 @@ TEST(car_spec_disc) {
             if (c.model == "niss0021") label = c.label;
             const race::CarSpec s = race::read_car_spec(sdb, c.label);
             ++cars, from_db += s.from_database;
-            // (The ranges take in the three-wheeler, whose front wheels are 12 mm apart, and the cars
+            // (The ranges take in the three-wheelers, whose front tread is 0, and the cars
             // of 1886 on 50 mm tires that turn 500 times a minute.)
             CHECK(s.wheelbase > 1.2f && s.wheelbase < 5.0f);
             for (int a = 0; a < 2; ++a) {

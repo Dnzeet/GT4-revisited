@@ -418,7 +418,9 @@ not been read.
 
 Per wheel i (0 front left, 1 front right, 2 rear left, 3 rear right; side = i & 1) the model
 keeps: hub position, spin, steering and camber angles (degrees), spin speed, tire width W, tire
-radius R, rim radius r. Callback 11 + i then multiplies the body's matrix by, in this order:
+radius R, rim radius r. The body's program draws a wheel where it calls callback 11 + i, and
+only there. Callback 11 + i then multiplies the program's matrix there (on all but three bodies
+the body's own) by, in this order:
 
 1. translate(hub)
 2. rotate about y by the steering angle
@@ -445,6 +447,14 @@ Callback 15 + i goes on:
 and callback 36 + i draws the wheel model in the same matrix (with the culled face swapped
 for `SYM`). Command 0x58 after each ends the scaling.
 
+Three bodies (`menu` and `lod` alike; test `disc_wheel_callbacks`) do not call all four: the
+three-wheelers, `benz0001` (the Benz Patent Motor Wagen) and `daih0017` (the Midget), call no
+11 + 1, so their one front wheel is wheel 0, in the middle (their front tread is 0); `dmlr0001`
+(the Daimler Motor Carriage) calls no 11 + 1 and calls 11 under translate(0.58, 0, 0), its front
+half track: its wheel 0 model is the whole front axle, both wheels, about 1.4 m across, around the
+model's x = 0, drawn once in the middle. The race view and showroom here draw only the wheels
+the body calls, each under that matrix (`mdls::RegisterReads::callbacks`).
+
 Callback 11 + i's value: with the eye taken into the frame after step 4 (x negated on the
 right, so +x runs inwards from the outer face), 1 when x > -d r and the eye's distance from
 the axle is at most R (1 + x / (d r)), d the wheel set's extension float (d = 0: whenever
@@ -469,8 +479,9 @@ Where the values come from:
   height, so the tire stands q below the body's underside, on the road. y is then limited to
   (info +0x58 / +0x5C) - R: the tire does not go through the arch. From the database (as the
   simulation reads it 🔎 not run against the original): wheelbase `CHASSIS` +0x04; half
-  track = (tread - 2 x offset) / 2, tread `RACINGMODIFY` +0x02 / +0x04 (u16 mm), offset
-  +0x13 / +0x14 (s8 mm); ride height `SUSPENSION` +0x04 front, +0x0A rear (u16 mm). R34:
+  track = (tread - 2 x offset) / 2, tread `RACINGMODIFY` +0x02 / +0x04 (u16 mm; 0 the
+  three-wheelers' front: one wheel in the middle), offset +0x13 / +0x14 (s8 mm); ride height
+  `SUSPENSION` +0x04 front, +0x0A rear (u16 mm). R34:
   treads 1480 / 1490, no offset, ride height 130, 245/40R18 (R 0.327, r 0.229): hubs at
   (-+0.740, 0.197, -1.3325) and (-+0.745, 0.197, 1.3325), free to rise to y = 0.284 / 0.328.
   `CHASSIS` +0x12 / +0x14 is the width across the tires the half track is cut down to on

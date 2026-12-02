@@ -209,6 +209,32 @@ TEST(rail_simulation_disc) {
 #include "disc/core_image.h"
 #include "gt4r/race/race_display.h"
 
+TEST(race_display_blinkers) {
+    // The shift lamp blinking: lit for the first fifth of each 0.15 s, up in 0.02 s, out in 0.15 s.
+    race::Blinker lamp = race::shift_lamp_blinker();
+    lamp.set(-1, false);
+    for (int k = 0; k < 2; ++k) lamp.step(0.01f);
+    CHECK(std::fabs(lamp.level - 1.0f) < 1e-5f); // lit 0.02 s: full
+    lamp.step(0.01f), lamp.step(0.01f);            // 0.04 s: past 0.03, going out by 1 / 0.15 a second
+    CHECK(lamp.level < 1.0f && lamp.level > 0.85f);
+    float least = 1, most = 0;
+    for (int k = 0; k < 300; ++k) {
+        lamp.step(1.0f / 60), least = std::min(least, lamp.level), most = std::max(most, lamp.level);
+    }
+    CHECK(least < 0.5f && most > 0.9f); // it blinks
+    // Steady and out: it goes out and stays out.
+    lamp.set(0, false);
+    for (int k = 0; k < 20; ++k) lamp.step(1.0f / 60);
+    CHECK(lamp.level == 0);
+    // The suggested gear's blinker steady and lit: up in 0.02 s and stays.
+    race::Blinker gear = race::suggested_gear_blinker();
+    gear.set(0, true);
+    gear.step(0.02f);
+    CHECK(std::fabs(gear.level - 1.0f) < 1e-5f);
+    for (int k = 0; k < 60; ++k) gear.step(1.0f / 60);
+    CHECK(gear.level == 1);
+}
+
 TEST(race_display_numbers) {
     CHECK(race::format_lap_time(83456) == "1'23.456");
     CHECK(race::format_lap_time(0) == "0'00.000");

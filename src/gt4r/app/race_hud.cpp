@@ -163,6 +163,15 @@ struct RaceHud::Impl {
     float needle_from[3] = {0, 0, 0}; // the dials' needles last frame (speed, revs, boost), for their trail
     bool needle_set = false;
     float sign_levels[2][3] = {}; // the signs' last levels (by half)
+    // The suggested gear's and the shift lamp's blinkers (by half), the suggested gear's fade (in and out in 0.2 s) and
+    // the gear it last showed, and each part's last time.
+    race::Blinker gear_blinkers[2] = {race::suggested_gear_blinker(), race::suggested_gear_blinker()};
+    race::Blinker lamp_blinkers[2] = {race::shift_lamp_blinker(), race::shift_lamp_blinker()};
+    float gear_fade[2] = {};
+    int gear_shown[2] = {};
+    double gear_time[2] = {}, lamp_time[2] = {};
+    // Seconds since a part's last frame (none when the race's clock went back or stood still, at most 0.1).
+    static float since(double now, double& last) { return float(std::clamp(now - std::exchange(last, now), 0.0, 0.1)); }
     // Touch screens: the chase panel's groups tied to the right and to the left side, drawn smaller where the controls leave them
     // too little room beside the sideways G meter (ours; the shared engine's race display shrinks its meters the same way).
     Shrink lower_shrink[2]; // (0 left, 1 right)
@@ -976,12 +985,22 @@ void RaceHud::Impl::draw_gear(const DisplayRect& box, const HudState& s) {
     draw_text(font("GT4meter", 100, 1), box.x + box.w / 2, box.y + box.h - 12, kCentered | kMiddleOfLine, color, s.opacity * (s.clutch_closed ? 1.0f : 0.5f), std::string(1, c));
 }
 
-// The suggested gear (RaceSuggestedGearDisplay) in its box: the digit in red (❓ the display's own drawing, vf5
-// 0x3A7108, is not read: the colour and size judged from the original's in-car view).
+// The suggested gear (RaceSuggestedGearDisplay, vf11 0x3A7048 and vf5 0x3A7108) in its box: the digit ("C" for a stepless
+// gearbox) in red 0x800000F0, its opacity the fade's level (in over 0.2 s while a gear is suggested, out over 0.2 s, still
+// the last gear, when none is), and while the driver brakes for the corner (D +0x41) also the blinker's.
 void RaceHud::Impl::draw_suggested_gear(const DisplayRect& box, const HudState& s) {
-    if (s.suggested_gear < 1 || s.suggested_gear > 9) return;
-    draw_text(font("GT4meter", 100, 1), box.x + box.w / 2, box.y + box.h / 2, kCentered | kMiddleOfLine, 0x800000C8u, s.opacity,
-              std::string(1, char('0' + s.suggested_gear)));
+    const int h = s.half & 1;
+    const float dt = since(s.time, gear_time[h]);
+    race::Blinker& blink = gear_blinkers[h];
+    const bool shown = s.suggested_gear > 0;
+    blink.set(s.suggested_blink || !shown ? -1 : 0, true);
+    if (shown) gear_shown[h] = s.suggested_gear;
+    gear_fade[h] = std::clamp(gear_fade[h] + (shown ? 5.0f : -5.0f) * dt, 0.0f, 1.0f);
+    blink.step(dt);
+    const float level = gear_fade[h] * (s.suggested_blink ? blink.level : 1.0f);
+    if (level <= 0 || gear_shown[h] < 1 || gear_shown[h] > 9) return;
+    draw_text(font("GT4meter", 100, 1), box.x + box.w / 2, box.y + box.h / 2, kCentered | kMiddleOfLine, 0x800000F0u, s.opacity * level,
+              std::string(1, s.stepless ? 'C' : char('0' + gear_shown[h])));
 }
 
 // The chase view's meters at the bottom right: the speed on its plate, the gear, the rev bar.
@@ -1023,8 +1042,7 @@ void RaceHud::Impl::draw_chase_panel(const HudState& s) {
 // "Driver's views", "Chase views"): the warning signs, the shift lamp, the sideways G meter, and in
 // the driver's views the odometer, in the chase views the pedals, the tire wear and the fuel.
 // ❓ How each part's value moves its picture is judged (their drawing routines are not read) but for the G meter's
-// (below): a sign unlit at a third (the aids'
-// work is not given by the simulation), the shift lamp lit past 97 % of the red line, the bars
+// and the shift lamp's (below): a sign unlit at a third (the aids' work is not given by the simulation), the bars
 // filled by their share.
 // The tire diagram (RaceTireWearDisplay 0x3A5FD8): the car's picture and over it each wheel as a 6 x 11 box at its
 // place in the 40 x 68 picture (table 0x6A1520: (4, 8), (30, 8), (4, 50), (30, 50)), in the color of its wear level.
@@ -1069,12 +1087,19 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
             draw_picture(p, race::place_rect(places[k], p.w, p.h, true), tint, o, 1, true);
         }
     }
-    // The shift lamp: its picture under a color scale of the lamp's level x 1.5 (0x3A7360), black when out.
-    const bool shift = s.red_line > 0 && s.rpm >= 0.97f * s.red_line;
-    if (driver) draw_at("timing_lamp", {0, C + 103, B - 62, 8, 8, 2, 2}, shift ? kNeutral : 0x80000000u, o);
-    else {
-        const GroupScale group(lower_shrink[1]);
-        draw_at("timing_lamp", {0, form.R - 142, B - 28, 8, 8, form.right(), 0}, shift ? kNeutral : 0x80000000u, o);
+    // The shift lamp (RaceShiftTimingLampDisplay, vf11 0x3A72F0 and vf5 0x3A7360): blinking while the lamp's state is set,
+    // else going out; its picture under red 0xFF x 1.5 x the blinker's level, black when out.
+    {
+        const int h = s.half & 1;
+        race::Blinker& blink = lamp_blinkers[h];
+        blink.step(since(s.time, lamp_time[h]));
+        blink.set(s.shift_lamp ? -1 : 0, false);
+        const u32 tint = 0x80000000u | u32(std::clamp(255.0f * 1.5f * blink.level, 0.0f, 255.0f));
+        if (driver) draw_at("timing_lamp", {0, C + 103, B - 62, 8, 8, 2, 2}, tint, o);
+        else {
+            const GroupScale group(lower_shrink[1]);
+            draw_at("timing_lamp", {0, form.R - 142, B - 28, 8, 8, form.right(), 0}, tint, o);
+        }
     }
     // The sideways G meter: its base, and its point moved along it (none side by side).
     if (!form.side) {

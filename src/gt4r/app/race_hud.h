@@ -71,6 +71,8 @@ struct HudState {
     float lateral_g = 0;              // the G meter's value in g: the sideways push felt (+ right: the point to the right)
     float throttle = 0, brake = 0;    // the pedals, 0..1
     int suggested_gear = -1;          // the gear the car's driver would take for the corner ahead (-1 none)
+    bool suggested_blink = false;     // the driver is braking for it (D +0x41): the suggested gear blinks
+    bool shift_lamp = false;          // the engine past the gearbox's up-shift revolutions: the shift lamp blinks
     float trip_m = 0;                 // meters the car ran this race: the odometer's figure without one
     std::optional<u32> odometer_m;    // the car's odometer (meters, its condition block's)
     float fuel = 1, tire_wear = 1;    // 0..1 left

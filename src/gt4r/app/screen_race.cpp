@@ -2165,6 +2165,8 @@ public:
         for (int w = 0; w < 4; ++w) h.tire_rgb[w] = h.tires_on ? race::tire_color(world_->tire_level(shown_car, w)) : 0;
         h.pit_command = watched_ && !replaying_ && world_->pit_requested(shown_car);
         h.suggested_gear = replaying_ || watched_ || demo ? -1 : world_->suggested_gear(0);
+        h.suggested_blink = h.suggested_gear > 0 && world_->suggested_gear_blinks(0);
+        h.shift_lamp = world_->shift_lamp(shown_car);
         h.trip_m = replaying_ ? 0 : distance_;
         h.odometer_m = world_->odometer(shown_car);
         h.lateral_g = replaying_ ? 0 : lateral_g_;

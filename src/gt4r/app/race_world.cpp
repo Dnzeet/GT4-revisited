@@ -849,6 +849,17 @@ int RaceWorld::suggested_gear(size_t i) const {
     return sg.on ? session_->gear_for_speed(i, sg.speed) : -1;
 }
 
+bool RaceWorld::suggested_gear_blinks(size_t i) const {
+    return field_ && session_ && i < car_visuals_.size() && field_->suggestion(i).firm;
+}
+
+bool RaceWorld::shift_lamp(size_t i) const {
+    // (0x3F3758 also lights it for the byte F +0x625, ❓ not identified.)
+    if (!session_ || i >= car_visuals_.size()) return false;
+    const auto& rec = session_->record(i);
+    return s32(rec.rpm) > s32(rec.p.d.up_rpm);
+}
+
 std::optional<RaceWorld::PitOffer> RaceWorld::pit_offer(size_t car) {
     if (!pits_ || car >= pit_asked_.size()) return std::nullopt;
     const sim::ai::PitCar& c = pits_->car(car);

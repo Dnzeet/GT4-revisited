@@ -454,6 +454,10 @@ public:
     void rev_marks(size_t i, float& limit, float& shift) const;
     // The suggested gear for a car the player drives (-1 none).
     int suggested_gear(size_t i) const;
+    // The car's driver brakes for the suggested gear's corner (D +0x41, modes 3 and 4): the suggested gear blinks.
+    bool suggested_gear_blinks(size_t i) const;
+    // The shift lamp's state (0x3F3758): the car's revolutions (F +0x490) past its gearbox's up-shift revolutions (P +0x262).
+    bool shift_lamp(size_t i) const;
     // The signs' states of a car (RaceDisplay::vf2 0x39E280): the aids' (the greater of ASCC's and TCS's status: on 1, acting 3), the
     // handbrake past 0.25 (2), the oil past its distance (2).
     std::array<int, 3> signs(size_t i) const;

@@ -347,6 +347,7 @@ void LiveWidget::set(const std::string& n, const Value& v) {
     if (const int bit = n == "scale_x" ? 1 : n == "scale_y" ? 2 : 0; bit && data.has("adjust_scale"))
         set_property("adjust_scale", Value::integer(int(data.number("adjust_scale")) & ~bit));
     set_property(n, v);
+    if (rect_index(n) >= 2) faces_follow(*this); // (a face's rectangle is a share of its parent's)
     if (n == "index" && is_select_box(*this)) select_box_layout(*this, true);
     // A text given directly replaces the one looked up by key.
     if (n == "text" && v.is_nil()) set_property("text", Value::string({}));

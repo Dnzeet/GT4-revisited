@@ -317,7 +317,7 @@ up as part of a composite's update, the allocation top down as part of its draw.
 part when it is no face (`is_face` 0; the `...Face` classes are faces), is visible and its
 `packing` equals the box's. What a child asks (0x263B80): its size, or with `packing` its
 request on the axes it allocates (`pack_allocate_x/y`, on), at least `minimum_width/height`;
-a text its measured size. A text face is measured only when it has been marked, not every
+a text its measured size. A face keeps its rectangle as fractions of its parent's size, made at load (mWidget slot 94, 0x268478), and multiplies them by the parent's size as it is whenever the rectangle is read (0x25B578): a face read right after its parent's `w` or `h` is set has its new size (the license page's information text: the script makes `Info` 1.5 times as tall as the text measures, then scrolls `space` with up and down, 24 a press, as far as `label.h` less the clip's height). A text face is measured only when it has been marked, not every
 picture (its slot 92, 0x245950): a flag at +0x114, set when the face is made and by 0x245270
 (reached from the face's `text` and `value` setters, 0x244548, and from its layout's load,
 slot 64), makes the request measure the text (0x2452A8), clear the flag and keep the size at

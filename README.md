@@ -83,6 +83,12 @@ texture packs, and checks); playing needs only the app. On macOS its first run f
 blocked the same way: choose **Allow Anyway** for it in **System Settings → Privacy & Security**,
 then run it again.
 
+**Nightly builds**: the [nightly](../../releases/tag/nightly) prerelease holds the newest
+`master` that passed its tests, rebuilt each day it changes, for trying fixes before they are
+released. It may have bugs the releases don't. It plays online with the releases of its x.y, uses
+the same settings and saves, and tells you when a newer release is out, but not about newer
+nightlies. On Android, going back from a nightly to an older release means uninstalling first.
+
 Or build it yourself ([Building](#building)); a build from source needs none of the steps
 above.
 

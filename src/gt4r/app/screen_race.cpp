@@ -4396,7 +4396,8 @@ private:
         pit_open_ = true, pit_touched_ = false;
         LOG_INFO("Drive: the pit stop menu at %.1f s (tires %d, fuel %d)", double(race_->flow().time_ms()) / 1000, int(offer.tires), int(offer.fuel));
         if (!pit_movie_) return;
-        auto kind_of = [](const std::string& n) { return n == "FTIRE" ? 0 : n == "RTIRE" ? 1 : n == "FEED" ? 2 : 3; };
+        // A row by its name (DEFAULTVAL, NITEM, ITEM) or its number from the top, 0 .. 3 (RETURNVAL).
+        auto kind_of = [](const std::string& n) { return n == "FTIRE" || n == "0" ? 0 : n == "RTIRE" || n == "1" ? 1 : n == "FEED" || n == "2" ? 2 : 3; };
         auto host = [this, &app, kind_of](const std::string& name, const std::vector<race::StrobePlayer::Value>& args) {
             using V = race::StrobePlayer::Value;
             std::string n = name;

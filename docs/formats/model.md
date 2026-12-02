@@ -397,7 +397,7 @@ of depth, level 1 to 32.8 m, level 2 beyond. (The race view here: K = 721.2 / ta
 lens's angle across a 4:3 picture, calibrated on the chase view, which this race view draws at
 90 degrees 🔎 the lens itself is judged: camera.md.)
 
-**Showroom wheels in races** (ours; `[video] showroom_wheels`, Settings → Display → Wheels in races): level 0's wheels
+**Showroom wheels in races** (ours; `[video] showroom_wheels`, Settings → Display → Showroom wheels in races): level 0's wheels
 and tires are the showroom model's (`car/menu/<model>`: its wheel set's four models and its tire sets, reshaped for the
 car's tire size as the race's are), a fitted wheel's `wheel/menu/<label>` (the race's `wheel/lod/<label>` when it has
 none), on the race body and in the same places; level 1 and the far level keep the race's

@@ -18,7 +18,7 @@
 //   gpu = auto               ; auto | gles | gles_driver | off (the 2D pages only); taken at the start
 //   loading_page = quick     ; quick | original: the pages between menu projects and before a race
 //   texture_packs = on       ; off: the game's own textures
-//   showroom_wheels = on     ; on: race cars' wheels up close are the showroom models' (phones and tablets: off)
+//   showroom_wheels = on     ; on: cars up close in races get the car menus' rims and tires (phones and tablets: off)
 
 #include "platform/aspect.h"
 #include "platform/render_scale.h"

@@ -347,6 +347,8 @@ struct RaceHud::Impl {
                    float a1, float red_from, float& last_angle, float opacity);
     void draw_gear(const DisplayRect& box, const HudState& s);
     void draw_small_parts(const HudState& s, bool driver);
+    void draw_shift_lamp(const HudState& s, bool driver);
+    void draw_odometer(const HudState& s);
     void draw_bspec(const HudState& s, const std::string& help);
     void draw_fuel(const HudState& s, const DisplayPlace& place);
     void draw_level(const DisplayPlace& place, float level, u32 tint, float opacity);
@@ -1087,20 +1089,7 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
             draw_picture(p, race::place_rect(places[k], p.w, p.h, true), tint, o, 1, true);
         }
     }
-    // The shift lamp (RaceShiftTimingLampDisplay, vf11 0x3A72F0 and vf5 0x3A7360): blinking while the lamp's state is set,
-    // else going out; its picture under red 0xFF x 1.5 x the blinker's level, black when out.
-    {
-        const int h = s.half & 1;
-        race::Blinker& blink = lamp_blinkers[h];
-        blink.step(since(s.time, lamp_time[h]));
-        blink.set(s.shift_lamp ? -1 : 0, false);
-        const u32 tint = 0x80000000u | u32(std::clamp(255.0f * 1.5f * blink.level, 0.0f, 255.0f));
-        if (driver) draw_at("timing_lamp", {0, C + 103, B - 62, 8, 8, 2, 2}, tint, o);
-        else {
-            const GroupScale group(lower_shrink[1]);
-            draw_at("timing_lamp", {0, form.R - 142, B - 28, 8, 8, form.right(), 0}, tint, o);
-        }
-    }
+    if (!driver) draw_shift_lamp(s, false);
     // The sideways G meter: its base, and its point moved along it (none side by side).
     if (!form.side) {
         const DisplayRect base = draw_at("g_meter_base", {0, C, B, 214, 24, 2, u8(driver ? 2 : 1)}, kNeutral, o);
@@ -1113,14 +1102,7 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
             draw_picture(pt, {cx - pt.w / 2, cy - pt.h / 2, pt.w, pt.h}, kNeutral, o);
         }
     }
-    if (driver) {
-        // The odometer, six digits: the car's (race::odometer_figure); without one, the miles or kilometers of this race.
-        char buf[16];
-        const int whole = s.odometer_m ? race::odometer_figure(*s.odometer_m, mph) : int(s.trip_m / (mph ? 1609.344f : 1000.0f));
-        std::snprintf(buf, sizeof buf, "%06d", std::clamp(whole, 0, 999999));
-        draw_text(font("GT4meter", 60, 1), float(C - 103), float(B - 45), kCentered, kMeterBlue, o, buf);
-        return;
-    }
+    if (driver) return; // (the driver's views' shift lamp and odometer go under the dials: draw_driver_panel)
     const GroupScale group(lower_shrink[0]);
     // The pedals (RaceABMonitor: vf4 0x3A54F8, vf5): the picture, the brake's bar 4 x 56 at (x + 1, y + 4) red and the
     // throttle's at x + w - 5 in the meters' blue, from the bottom (RaceSimpleBarMeter).
@@ -1142,6 +1124,33 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
     // The fuel gauge: the empty bar, the full one over it by what is left.
     draw_fuel(s, {0, L + at_fuel, B - 30, 86, 11, left, 1});
     if (s.nitrous) draw_level({0, L + at_fuel, B - 42, 86, 11, left, 1}, *s.nitrous, 0x800000F0u, s.opacity);
+}
+
+// The shift lamp (RaceShiftTimingLampDisplay, vf11 0x3A72F0 and vf5 0x3A7360): blinking while the lamp's state is set,
+// else going out; its picture under red 0xFF x 1.5 x the blinker's level, black when out.
+void RaceHud::Impl::draw_shift_lamp(const HudState& s, bool driver) {
+    const float o = s.opacity;
+    const PanelForm form = driver ? PanelForm{0, 640, 320, 452, false} : panel_form(s);
+    const int C = form.C, B = form.B;
+    const int h = s.half & 1;
+    race::Blinker& blink = lamp_blinkers[h];
+    blink.step(since(s.time, lamp_time[h]));
+    blink.set(s.shift_lamp ? -1 : 0, false);
+    const u32 tint = 0x80000000u | u32(std::clamp(255.0f * 1.5f * blink.level, 0.0f, 255.0f));
+    if (driver) draw_at("timing_lamp", {0, C + 103, B - 62, 8, 8, 2, 2}, tint, o);
+    else {
+        const GroupScale group(lower_shrink[1]);
+        draw_at("timing_lamp", {0, form.R - 142, B - 28, 8, 8, form.right(), 0}, tint, o);
+    }
+}
+
+// The driver's views' odometer, six digits: the car's (race::odometer_figure); without one, the miles or kilometers of this race.
+void RaceHud::Impl::draw_odometer(const HudState& s) {
+    const int C = 320, B = 452;
+    char buf[16];
+    const int whole = s.odometer_m ? race::odometer_figure(*s.odometer_m, mph) : int(s.trip_m / (mph ? 1609.344f : 1000.0f));
+    std::snprintf(buf, sizeof buf, "%06d", std::clamp(whole, 0, 999999));
+    draw_text(font("GT4meter", 60, 1), float(C - 103), float(B - 45), kCentered, kMeterBlue, s.opacity, buf);
 }
 
 // A round meter: the red zone behind the face (from `red_from` in the value's units; past the
@@ -1192,6 +1201,9 @@ void RaceHud::Impl::draw_driver_panel(const HudState& s) {
     const int C = 320, B = 452;
     const float o = s.opacity;
     draw_at("panel_base", {0, C, B, 336, 102, 2, 1}, kNeutral, o);
+    // Under the dials, so the speedometer's needle passes over the odometer.
+    draw_odometer(s);
+    draw_shift_lamp(s, true);
     const float unit = mph ? 2.2369363f : 3.6f;
     // The speedometer's face: by the car's top speed, in steps of 80 km/h or 50 mph, two to four.
     const int steps = std::clamp(int(s.top_speed * 1.1f / 22.2222f) + 1, 2, 4);

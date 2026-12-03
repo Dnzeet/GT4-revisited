@@ -1,4 +1,5 @@
 #include "gt4r/app/race_hud.h"
+#include "formats/pcsx2_textures.h"
 #include "gt4r/app/kanji_cells.h"
 #include "gt4r/menu/kanji_font.h"
 #include "gt4r/app/game_area.h"
@@ -199,9 +200,10 @@ struct RaceHud::Impl {
                     if (!tex.textures.empty()) {
                         gt3r::GsMemory gs;
                         tex.upload(set, gs);
-                        const gt3r::Tex1::Image img = tex.decode(gs, 0);
+                        auto replacement = gt3r::texture_pack::pcsx2_ui_picture(tex, gs, 0);
+                        const gt3r::Tex1::Image img = replacement ? std::move(*replacement) : tex.decode(gs, 0);
                         p.texture = make_texture(img);
-                        p.w = float(img.width), p.h = float(img.height);
+                        p.w = float(img.layout_width()), p.h = float(img.layout_height());
                     }
                 } catch (const std::exception& e2) {
                     LOG_WARN("Race display: picture %s: %s", name.c_str(), e2.what());
@@ -219,7 +221,9 @@ struct RaceHud::Impl {
         if (straight) c.r = u8(tint & 0xFF), c.g = u8((tint >> 8) & 0xFF), c.b = u8((tint >> 16) & 0xFF);
         SDL_SetTextureColorMod(p.texture, c.r, c.g, c.b);
         SDL_SetTextureAlphaMod(p.texture, c.a);
-        const SDL_FRect src{0, 0, p.w * part, p.h};
+        float w = 0, h = 0;
+        SDL_GetTextureSize(p.texture, &w, &h);
+        const SDL_FRect src{0, 0, w * part, h};
         const SDL_FRect dst = to_ui({at.x, at.y, at.w * part, at.h});
         SDL_RenderTexture(r, p.texture, &src, &dst);
     }
@@ -469,9 +473,10 @@ void RaceHud::set_course_logo(ByteSpan set) {
         if (tex.textures.empty()) return;
         gt3r::GsMemory gs;
         tex.upload(set, gs);
-        const gt3r::Tex1::Image img = tex.decode(gs, 0);
+        auto replacement = gt3r::texture_pack::pcsx2_ui_picture(tex, gs, 0);
+        const gt3r::Tex1::Image img = replacement ? std::move(*replacement) : tex.decode(gs, 0);
         m.course_logo.texture = m.make_texture(img);
-        m.course_logo.w = float(img.width), m.course_logo.h = float(img.height);
+        m.course_logo.w = float(img.layout_width()), m.course_logo.h = float(img.layout_height());
     } catch (const std::exception& e) {
         LOG_WARN("Race display: the course's logo: %s", e.what());
     }
@@ -1234,7 +1239,10 @@ void RaceHud::Impl::draw_bars(const HudState& s, float x, float y) {
         const Rgba8 c = race::gs_color(tint, o);
         SDL_SetTextureColorMod(p.texture, u8(tint & 0xFF), u8((tint >> 8) & 0xFF), u8((tint >> 16) & 0xFF));
         SDL_SetTextureAlphaMod(p.texture, c.a);
-        const SDL_FRect src{0, p.h - h, p.w, h};
+        float tw = 0, th = 0;
+        SDL_GetTextureSize(p.texture, &tw, &th);
+        const float crop = p.h > 0 ? h * th / p.h : 0;
+        const SDL_FRect src{0, th - crop, tw, crop};
         const SDL_FRect dst = to_ui({x0, top, w, h});
         SDL_RenderTextureRotated(r, p.texture, &src, &dst, 0, nullptr, mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
     };

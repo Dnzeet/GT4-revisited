@@ -208,11 +208,21 @@ used or not for each disc, and where two change the same file the upper one of t
 down* on a mod's page write its `priority`). A texture pack's pictures (PNG, any size up to 4096 a side) are named by
 the texture they replace: *Save the game's textures* writes every car's, course's and figure's texture under that name
 (`gt4tool textures <disc> <folder> car/lod/fdeu0006` a few of them). Packs change what is loaded from then on. They replace
-the textures of the 3D models; the menus' pictures, the fonts and the race display are not replaced. Mods' cars are
-below; their events and liveries are not read.
+the textures of the 3D models, the menus' pictures and the race display's pictures; the fonts are not replaced. A menu or
+race display picture drawn larger than the original takes the original's place on screen. Mods' cars are below; their
+events and liveries are not read.
 
-**PCSX2 texture packs**: *Convert a PCSX2 texture pack* (on computers) makes a pack made for PCSX2's texture replacement
-into a mod. Choose the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
+**PCSX2 texture packs** are used where they are: **Add a PCSX2 texture pack** in Settings > Mods asks for the pack's
+folder (the one with `replacements/` in it, or `replacements/` itself) and adds a mod, turned on, that points at it;
+nothing is copied, so keep the folder where it is while the mod is on. A pack's `replacements/` folder placed in a
+mod's folder (`mods/<name>/replacements/`) works too. Both PCSX2's current picture names and its older ones are
+recognized. The game lists the pack's pictures when it reads the mods folder (at start, on adding a pack, and on coming
+back to the game with the Mods page open) and reads each picture the first time its texture loads. Where two mods replace the same texture the upper one
+wins, whichever kind of picture each has; within one mod, a picture named the game's way wins over a PCSX2 one, and a
+PCSX2 picture that does not fit its texture gives way to the next one down. A menu picture larger than 4096 pixels a
+side is shown scaled down to that size.
+
+`gt4tool pcsx2-pack` also turns a PCSX2 pack into a mod of pictures named the game's way. Give it the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
 `textures` folder itself. Only the pack's `replacements/` is needed: PCSX2 names a picture after the console's video
 memory as the game leaves it to draw the texture, and the converter names each of the disc's textures the same way, so a
 picture is recognized by its name (GT3 Revisited's MODDING.md, "PCSX2 texture packs", has the names' makeup). Pictures of
@@ -220,7 +230,7 @@ textures the game changes or makes while it runs have names the disc's data does
 one, adds those, each recognized by its original under the same name (turn on texture dumping in PCSX2 and play the parts
 of the game the pack covers to make them). Checked against PCSX2's own dumps of a race, five in six of the pictures PCSX2
 dumped are recognized by name. The pictures become the mod `pcsx2_<folder>`, turned on, whose `pcsx2-import.txt` lists the pictures
-left out: the menus' pictures, the fonts and the race display (not replaced by packs), images the game composes or
+left out: menu pictures, fonts and race display art (the converter covers 3D assets), images the game composes or
 changes while it runs that have no dump in the pack, another release's textures where they differ from the disc in use,
 DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opaque) is converted,
 and a picture of part of a texture is placed into a picture of the whole at the same scale. From the command line:

@@ -1186,7 +1186,8 @@ void Session::publish(size_t i) {
         };
         s.position = move(s.position);
         s.right = turn(s.right), s.up = turn(s.up), s.forward = turn(s.forward);
-        for (race::WheelState& w : s.wheels) w.center = move(w.center);
+        // (The turn is about the up axis: the ground under a wheel moves by the shift's height alone.)
+        for (race::WheelState& w : s.wheels) w.center = move(w.center), w.ground += d.shift.y;
     }
 }
 

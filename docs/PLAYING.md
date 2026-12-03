@@ -211,15 +211,14 @@ the texture they replace: *Save the game's textures* writes every car's, course'
 the textures of the 3D models; the menus' pictures, the fonts and the race display are not replaced. Mods' cars are
 below; their events and liveries are not read.
 
-**PCSX2 texture packs** can load directly from `mods/<name>/replacements/` with
-their original PCSX2 filenames. Copy or link the folder containing
-`replacements/` into the app's mods folder. The Mods page can enable or disable
-it. Matching PNGs load as 3D textures, menu pictures, and race HUD pictures are
-decoded. Legacy region and format fields are accepted. Menu and HUD pictures
-keep the disc's layout dimensions, and larger replacements are reduced to fit
-the 4096-pixel upload limit. Native `textures/` take precedence for 3D models.
+**PCSX2 texture packs** can be registered in Settings > Mods with **Add a PCSX2 texture pack**.
+Choose the folder containing `replacements/`. The mod references that folder and loads its PNGs
+on demand. A folder placed at `mods/<name>/replacements/` also works.
+Legacy filenames are accepted. Menu and HUD pictures keep their layout dimensions,
+and oversized UI replacements are reduced to fit the 4096-pixel upload limit.
+Mod order applies across both filename formats. A native picture takes precedence within the same mod.
 
-*Convert a PCSX2 texture pack* (on computers) makes a pack made for PCSX2's texture replacement
+The command-line converter can also turn a PCSX2 pack
 into a mod. Choose the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
 `textures` folder itself. Only the pack's `replacements/` is needed: PCSX2 names a picture after the console's video
 memory as the game leaves it to draw the texture, and the converter names each of the disc's textures the same way, so a

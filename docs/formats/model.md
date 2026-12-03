@@ -557,8 +557,9 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   ❓ The light vector and shadow colour are globals of the race (0x8465A0, 0x8465B0); their
   source in the course has not been read. The race view here takes the shared engine's fields
   of `Env0` for them (+0xA60 colour, +0xA6C alpha, +0xA70 / +0xA74 / +0xA78 direction and
-  length) and for model 1's second factor the lit shade factor +0xAB0 over the picture's scale
-  +0x38 (2.0 / 2.0 on Tsukuba: taken at face value the shadow comes out solid black) 🔎 by eye.
+  length) and for model 1's second factor the lit shade factor +0xAB0 at face value (2.0 on Tsukuba), each car's
+  share of it where the road is shaded (`CarLight::shadow`), the alpha held at 1 past it. 🔎 By eye against the
+  original on Tsukuba: as dark as the original's there (the factor over +0x38, 1.0, made it lighter).
   Here the plane is the one through the ground under the four wheels (`race::wheel_ground`): under each tire's lowest
   point, at the simulation's ground height for the wheel (`WheelState::ground`, its ground record's height, kept from
   the last find while the record misses), as the game's frame takes them. A state without them (a replay file, the

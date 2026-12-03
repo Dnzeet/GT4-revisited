@@ -329,6 +329,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 visual->set_shadow(sh);
             }
         }
+        visual->set_road(&course_->road());
         car_visuals_.push_back(visual.get());
         impl_->motions.push_back(visual->make_motion());
         if (const race::DriverModels* models = visual->moving_driver()) {

@@ -1100,6 +1100,7 @@ void Session::publish(size_t i) {
         const size_t a = w >> 1;
         const float radius = c.p.tire_radius[a].host();
         o.on_ground = !(wheel.flags & 1) && !c.g[w].miss;
+        o.ground = wheel.ground.host(), o.ground_given = true;
         // The wheel's center: over the suspension's point at the wheel, a tire radius above the road
         // while the tire is on it; off the ground it hangs where it was at rest under the body.
         const float px = c.pos.x.host() + wheel.hub.x.host(), py = c.pos.z.host() + wheel.hub.z.host(), pz = -(c.pos.y.host() + wheel.hub.y.host());

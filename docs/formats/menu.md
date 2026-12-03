@@ -1405,7 +1405,9 @@ n.x), phi = (i + 0.125) / n + T[p] / 8, T = (-1, 1, -2, 2, -3, 3); pass p writes
 7 - p of a half-size mask (so 1/2, 1/4 .. 1/32 for p = 1..5), the mask times `shadowDarkness0` darkens
 the background, the samples are averaged. Here the twenty throws are layers one over another, each at
 the alpha that leaves that sum where they all cover; each the body's shape and the four tires' (tire.mdl, a unit cylinder at
-each wheel's width and radius, 0x452808), no part of it twice. ❓ Not the mask's half size.
+each wheel's width and radius, 0x452808), drawn once where it covers as the mask's bit is set once: a layer's shapes go to
+the depth buffer first, each point lower by 0.15 mm per meter of its height and the tires 0.25 mm above the body, then in
+color, which only the top surface over each point passes. ❓ Not the mask's half size.
 
 **The soft focus** (0x1D56B0) of the backdrops' picture: a copy at half the frame's size, a running average over 7 pixels
 across and then down (weights exp(-j^2 / (2 x 2.5^2)), each shifted copy laid over the last at its part of the sum so far in

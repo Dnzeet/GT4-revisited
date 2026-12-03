@@ -21,7 +21,6 @@ void write_replay(const std::filesystem::path& p, const std::string& course, con
     race::ReplayFile f;
     f.course = course, f.sequence = "single_race", f.race = "sample_entry_6", f.laps = 2;
     f.cars.push_back({car, 0});
-    f.steps.assign(10, std::vector<race::CarState>(1));
     const Bytes b = f.encode();
     std::ofstream out(p, std::ios::binary);
     out.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));

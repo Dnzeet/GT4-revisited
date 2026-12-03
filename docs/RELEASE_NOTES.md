@@ -44,6 +44,7 @@ Fixes from testers' reports, on GT3 Revisited's engine (0.9.2 and the changes af
 - Online: tuned garage cars race (the body's stiffness work, ASM or TCS off, a set final drive), and so does a car whose nitrous kit was taken off
 - Cars: a fitted wing's stays show from both sides (the wing no longer looks like it floats); the suspension links' parts draw on the six open-wheel cars that have them (the Tank Car's front axle)
 - Race: flames from the exhaust on a full-throttle upshift, with a glow on the road under them
+- Replays: every race's replay is the race run again from its inputs, whatever its length (an endurance race's whole), with its hits and the pit crew; saved replays are small. Replays saved by earlier versions can no longer be played
 - Race: a car's shadow stays whole on rough ground beside the road
 - Race: the cars' reflections are drawn whole every frame (at speed they lagged and broke into patches, most on phones)
 - Courses play their textures' color animations: blinking signs and lights, and the start signal

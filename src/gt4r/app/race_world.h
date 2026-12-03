@@ -169,6 +169,17 @@ public:
     void play_to_end();
     bool playing() const { return playing_; }
     size_t played_steps() const { return played_; }
+    // A check of the replays (`GT4R_RACE` `check=1`): while on, every logged step's car places are kept as the race runs
+    // (from its last restart), and a record played back after is compared with them step by step. `compared`: the steps
+    // compared so far; `apart_step`: the first step (from 1) where a car's place differs in any bit, 0 none (that car, how
+    // far). The places kept are those of the run the record is played from only when it is the world's own last run.
+    struct StepCheck {
+        size_t compared = 0, apart_step = 0, car = 0;
+        float metres = 0;
+    };
+    void check_steps(bool on);
+    size_t checked_steps() const { return cars().empty() ? 0 : checked_.size() / cars().size(); }
+    const StepCheck& step_check() const { return played_check_; }
     // How the cars start (race/race_start.h): what their starts read, each car's, its crossings of the line at the start.
     const race::StartRace& start_race() const { return start_course_->race(); }
     const race::PlannedStart& start_of(size_t car) const { return starts_[car]; }
@@ -638,6 +649,10 @@ private:
     std::vector<race::Vec3> played_end_;
     u32 played_steps_ = 0;
     size_t played_ = 0;
+    bool checking_ = false;
+    std::vector<race::Vec3> checked_, played_checked_; // every logged step's cars' places, car by car (check_steps)
+    StepCheck played_check_;
+    void check_played_step();
     struct LogScope {
         RaceWorld& w;
         bool outer;

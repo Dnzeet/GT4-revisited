@@ -11,7 +11,8 @@
 // race's length, `limit` a time limit in seconds (no laps then), `penalty` an arcade race's penalty option (0 none, 1 the speed limit, 2 the pit lane) over its row, `auto_after` the step from which the computer drives the player's car, `qualify=1` a Free Qualify's practice of the field, `start` the start: 10 or 8 (a hold of so many seconds with the opening shots),
 // <seconds> (a plain hold), none, rolling, course (the course's own: race/start_rule.h); `view=tv` the course's replay cameras;
 // `eye=x:y:z:tx:ty:tz[:ux:uy:uz]` the view from that eye toward that point (with that up) through the view's own lens; `picture=b:c:s:w` the screen settings (a new game's 3:0:0:0); `driver=0` no drivers in the cars; (GT4R_DEMO_LOG=<n> logs a demonstration's car every n steps); `replay=N` drives
-// N steps unseen and plays them back through the replay cameras (`photo=1`: Select there opens the photo pause); `bspec=1` a B-spec run, `pit=1` its car asked into the pits from the start (GT4R_HITCH=<ms>
+// N steps unseen and plays them back through the replay cameras (`photo=1`: Select there opens the photo pause; `check=1` first
+// runs the replay unseen and checks every step's cars' places against the run's, with a log line); `bspec=1` a B-spec run, `pit=1` its car asked into the pits from the start (GT4R_HITCH=<ms>
 // logs every frame longer than that, with the race's work and the present before it); `menus=single_race` the race
 // sequence's own menus (quick-arcade) before and after the race (any sequence: solo_event,
 // championship, license, mission, time_trial, freerun, practice, machinetest), `race=<label>` its event.
@@ -156,6 +157,7 @@ struct Setup {
     bool hud = true;
     int laps = 3;
     int replay = 0;
+    bool check_replay = false; // `check=1`: the run's replay checked against the run step by step (RaceWorld::check_steps)
     bool smoke = true;
     bool drivers = true;
     bool reflection = true;
@@ -292,6 +294,7 @@ Setup setup_from_env() {
         else if (k == "hud") s.hud = v != "0";
         else if (k == "replay") s.replay = std::max(0, std::atoi(v.c_str()));
         else if (k == "photo") s.photo_pause = v != "0";
+        else if (k == "check") s.check_replay = v != "0";
         else if (k == "smoke") s.smoke = v != "0";
         else if (k == "driver") s.drivers = v != "0";
         else if (k == "reflection") s.reflection = v != "0";
@@ -852,6 +855,7 @@ public:
             ws = setup.world_record->setup, ws.playlist = std::move(playlist);
         }
         world_ = std::make_unique<RaceWorld>(app, ws);
+        world_->check_steps(setup.check_replay);
         world_->set_player(setup.player);
         inputs_.resize(size_t(setup.cars));
         if (const ByteSpan rep = world_->course().section(course::kSlotReplay); race::ReplayScript::is_script(rep)) {
@@ -1934,10 +1938,24 @@ public:
         }
         if (rerun_) history_.keep_from(replay_at_ > 0 ? replay_at_ - 1 : 0), pit_history_.keep_from(replay_at_ > 0 ? replay_at_ - 1 : 0);
     }
+    // `check=1`: the record played through unseen first, every step's cars' places against the run's, with a log line.
+    void check_replay(const WorldRecord& r) {
+        const size_t kept = world_->checked_steps();
+        world_->play_record(r);
+        world_->play_to_end();
+        const RaceWorld::StepCheck& c = world_->step_check();
+        if (c.apart_step)
+            LOG_WARN("Drive: replay check: apart at step %zu of %zu (car %zu, %.6f m)", c.apart_step, kept, c.car, double(c.metres));
+        else if (c.compared != kept || c.compared != r.steps)
+            LOG_WARN("Drive: replay check: %zu of the run's %zu steps compared (the record's %u), all equal", c.compared, kept, r.steps);
+        else
+            LOG_INFO("Drive: replay check: every car's place equal in every bit at every one of %zu steps", c.compared);
+    }
     void start_replay(bool page = false) {
         if (replaying_ && !page_replay_) return;
         // The run's race built again from its record and run a step ahead of the step shown (extend_replay).
         record_ = run_record();
+        if (record_ && setup_.check_replay) check_replay(*record_);
         if (record_) {
             world_->play_record(*record_);
             world_->begin_colors(float(flow_.hold_total()) / 60);

@@ -423,7 +423,7 @@ RaceWorld::~RaceWorld() = default;
 // course or car (and when asked for).
 void RaceWorld::build_simulation() {
     // (the log begins again with what the race is built from; a record playing back keeps its own)
-    if (!playing_) log_.clear(), start_ = {setup_, overrides_, choices_, commands_, computer_player_};
+    if (!playing_) log_.clear(), checked_.clear(), start_ = {setup_, overrides_, choices_, commands_, computer_player_};
     sim_ = nullptr;
     field_.reset();
     session_.reset(), rail_.reset();
@@ -710,7 +710,8 @@ void RaceWorld::animate_colors(float seconds) {
 }
 
 void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool player_by_computer, u32 hold_left) {
-    if (const LogScope log(*this); log.outer) log_.step(inputs, hold, player_by_computer, hold_left);
+    bool logged = false;
+    if (const LogScope log(*this); log.outer) log_.step(inputs, hold, player_by_computer, hold_left), logged = true;
     // The computer drivers write their own cars' inputs (the player's too while they drive it).
     std::vector<race::CarInput> driven;
     if (field_) {
@@ -789,6 +790,8 @@ void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool pla
         }
         gadget_hits_ = gadget_bodies_.step(course_->gadgets(), course_->road(), boxes, kStep);
     }
+    if (logged && checking_)
+        for (const race::CarState& c : cars()) checked_.push_back(c.position);
 }
 
 const race::RailLine& RaceWorld::line() const {
@@ -857,6 +860,7 @@ void RaceWorld::play_record(const WorldRecord& r) {
     playing_ = true;
     played_log_ = std::make_shared<const Bytes>(r.log);
     played_end_ = r.end, played_steps_ = r.steps, played_ = 0;
+    played_checked_ = checked_, played_check_ = {};
     restart_world();
     player_ = std::make_unique<race::LogReader>(*played_log_);
 }
@@ -874,6 +878,7 @@ bool RaceWorld::play_step() {
             const race::LoggedStep& st = player_->step(p);
             step(st.inputs, st.hold, st.player_by_computer, st.hold_left);
             ++played_;
+            check_played_step();
             return true;
         }
     } catch (const std::exception& e) {
@@ -889,6 +894,27 @@ bool RaceWorld::play_step() {
         }
     LOG_INFO("Drive: the replay ran its %zu steps to the race's end", played_);
     return false;
+}
+
+void RaceWorld::check_steps(bool on) {
+    checking_ = on;
+    if (!on) checked_.clear();
+}
+
+// The step just played against the same step of the run (its cars' places as kept while it ran, when they were).
+void RaceWorld::check_played_step() {
+    const std::span<const race::CarState> now = cars();
+    if (!checking_ || now.empty() || played_check_.apart_step || played_check_.compared >= played_checked_.size() / now.size()) return;
+    const size_t base = played_check_.compared * now.size();
+    ++played_check_.compared;
+    for (size_t i = 0; i < now.size() && base + i < played_checked_.size(); ++i)
+        if (std::memcmp(&now[i].position, &played_checked_[base + i], sizeof(race::Vec3)) != 0) {
+            const race::Vec3& was = played_checked_[base + i];
+            played_check_.apart_step = played_, played_check_.car = i;
+            played_check_.metres = std::hypot(now[i].position.x - was.x, now[i].position.y - was.y, now[i].position.z - was.z);
+            LOG_WARN("Drive: the replay's step %zu has car %zu %.6f m from its place in the run", played_, i, double(played_check_.metres));
+            return;
+        }
 }
 
 void RaceWorld::play_to_end() {

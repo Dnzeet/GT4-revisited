@@ -1617,7 +1617,7 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
         race::draw_below_picture_scale(wo, course_->color_scale());
         if (SDL_GPUTexture* t = m.wet.render(view3d, pose.view, proj, pose.eye, m.wet_items, wo)) {
             std::vector<render::DrawItem> frame;
-            m.wet.add_frame_items(frame, pose.view, frustum, t);
+            m.wet.add_frame_items(frame, pose.view, frustum, t, pose.near);
             race::scenery_multiply(frame, 0, frame.size(), course_->scenery_fix());
             m.items.insert(m.items.begin() + std::ptrdiff_t(scene.wet_at), frame.begin(), frame.end());
             wet_items = frame.size();

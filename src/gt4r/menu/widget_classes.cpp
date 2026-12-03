@@ -737,9 +737,11 @@ bool scroll_window_target(LiveWidget& window, const LiveWidget& inside, float& x
 // A focus entry gives the page's tip the focused widget's tool tip, or no text when it has none
 // (0x235CF8, before the widget's onFocusEnter): a text a script put there earlier (the event
 // hall's event descriptions in the shared Common::ToolTip) does not stay. A removed tip is not
-// the page's and keeps its text.
+// the page's and keeps its text; so does a tip whose `lock` a script set (+0x108, read by both of
+// the tip's setters 0x249B70 and 0x249EE8: the garage's car description).
 static void reset_page_tooltips(LiveWidget& w) {
-    if (w.data.type == "ToolTipFace" && w.data.number("detached") == 0 && !w.data.text("value").empty()) w.set_property("value", Value::string({}));
+    if (w.data.type == "ToolTipFace" && w.data.number("detached") == 0 && w.data.number("lock") == 0 && !w.data.text("value").empty())
+        w.set_property("value", Value::string({}));
     for (const W& c : w.children) reset_page_tooltips(*c);
 }
 

@@ -15,6 +15,7 @@
 #include "gt4r/race/mod_car_body.h"
 #include "gt4r/race/simulation.h"
 #include "race/lamp_glows.h"
+#include "race/occluder.h"
 #include "gt4r/formats/model/model_script.h"
 #include "render/gpu_model.h"
 #include "render/view3d.h"
@@ -187,6 +188,9 @@ public:
     void restart_animation();
     // The lamp level it was built with (0 off, 1 on: the course's night, or a car the race lights; RaceBase::vf38).
     int lamp_level() const { return lamp_level_; }
+    // The body's opaque triangles at its nearest level, in the model's frame (body_matrix): what hides the lamps' glows
+    // behind this car.
+    const gt3r::race::Occluder& occluder() const { return occluder_; }
     const CarSpec& spec() const { return spec_; }
     bool gt3_file() const { return gt3_file_; } // a Gran Turismo 3 car file (Prologue's)
     int lods() const { return lods_; }
@@ -223,6 +227,7 @@ private:
     std::vector<std::array<float, 3>> lamp_colors_[3];
     std::vector<float> lamp_powers_[3];
     render::GpuContext* ctx_ = nullptr;
+    gt3r::race::Occluder occluder_;
     // How a Gran Turismo 4 car's reflection passes are weighted (Options' fields).
     bool reflection_by_draw_ = false;
     float reflection_c0_ = -1, reflection_c1_ = 0;

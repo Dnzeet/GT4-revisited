@@ -189,7 +189,12 @@ right 0xFF53, accept 0xFF0D, cancel 0xFF1B, start 0xFF8D, select 0xFF63, and 0xF
 from the menu port, "GameMenuPortGT4PS2-1", whose table at 0x64D2A0 names the pad's button of
 each): 1, 2, 4, 8 the directions, 0x10 Triangle, 0x20 Cross, 0x40 Square, 0x80 Circle, 0x100 L1,
 0x200 L2, 0x400 L3, 0x800 R1, 0x1000 R2, 0x2000 R3, 0x4000 Start, 0x8000 Select, 0x10000 accept,
-0x20000 cancel; ❓ the port's sources of 0x40000 .. 0x100000 are not read.
+0x20000 cancel (the table's entries are {u8 how, u8 source, u8 the menus' button, 0}, `how` 1 .. 6
+and, or, xor and the three with the source inverted, 7 .. 12 the same on a menus' button made
+before; the sources 16 .. 31 the pad's buttons in libpad's order); 0x40000 L1 and R1 held
+together; 0x80000 and 0x100000 three or four buttons held at once. The scripts that read the
+held mask (`getPadButtonState`: the photo pages, the slide show, the list box) test Cross and
+Circle together.
 
 `setFocus` changes only the page's focus reference; each picture the page's focus is
 compared with the one its last picture had, and an `onFocusLeave` for the old and an

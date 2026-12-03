@@ -1057,7 +1057,7 @@ menu::Runtime::Pad menu_runtime_pad(const gt3r::PadState& p) {
         {PadButton::L1, Pad::kL1},         {PadButton::L2, Pad::kL2},             {PadButton::L3, Pad::kL3},         {PadButton::R1, Pad::kR1},
         {PadButton::R2, Pad::kR2},
         {PadButton::Cross, Pad::kCross},   {PadButton::Circle, Pad::kCircle},     {PadButton::Triangle, Pad::kTriangle}, {PadButton::Square, Pad::kSquare},
-        {PadButton::Start, Pad::kStart},
+        {PadButton::R3, Pad::kR3},         {PadButton::Start, Pad::kStart},       {PadButton::Select, Pad::kSelect},
     };
     Pad out;
     for (const auto& [b, bit] : bits)

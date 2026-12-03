@@ -110,7 +110,8 @@ vibration option), Modern (Automatic is Modern too: hits, rough ground, kerbs, s
 Turismo 4 original (the console's one level on the large motor, as the game sends it); *Steering (the game's own
 options)*: active steering, the GT FORCE and Driving Force steering type (Amateur to Simulation), the Driving Force
 Pro's power assist and force strength; the triggers' effects (a
-DualSense's brake resistance and the edge of grip under the throttle, an Xbox pad's impulse triggers); tilting a
+DualSense's brake resistance and a buzz under the throttle at the edge of grip, each with its strength, an Xbox pad's
+impulse triggers); tilting a
 controller to steer; for a wheel which of the console's wheels it is, how far it turns, and its force feedback (one
 setting with the game's own); what
 each control is bound to; the songs' controls; the menu buttons; and bars that show what the race reads. On a
@@ -129,7 +130,7 @@ rumble = auto            ; auto (Modern) | modern | original
 kind = driving_force_pro ; driving_force_pro (900 degrees) | driving_force (200 degrees)
 rotation = 900           ; how far your wheel turns, lock to lock, as its own driver has it
 [ffb]                    ; wheel, wheel_mode (auto | modern | original), strength, steering, spring, understeer,
-                         ; triggers, trigger_force, invert
+                         ; triggers, trigger_force, throttle_buzz, invert
 ```
 
 **Settings** (the home screen) has pages for the display, the sound, the controls, the disc and the saves, and the mods.

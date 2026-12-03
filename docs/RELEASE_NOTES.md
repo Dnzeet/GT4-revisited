@@ -11,6 +11,7 @@ Fixes from testers' reports, on GT3 Revisited's engine (0.9.2 and the changes af
 - Cars: a fitted wing's stays show from both sides (the wing no longer looks like it floats); the suspension links' parts draw on the six open-wheel cars that have them (the Tank Car's front axle)
 - Race: flames from the exhaust on a full-throttle upshift, with a glow on the road under them
 - Race: a car's shadow stays whole on rough ground beside the road
+- Race: a car hides the lamp glows behind it (headlamps, tail lamps and street lamps no longer shine through other cars)
 - Race: a car in the air leaves its shadow on the road under it (the shadow rose with the wheels)
 - Race: the cars' reflections are drawn whole every frame (at speed they lagged and broke into patches, most on phones)
 - Courses play their textures' color animations: blinking signs and lights, and the start signal

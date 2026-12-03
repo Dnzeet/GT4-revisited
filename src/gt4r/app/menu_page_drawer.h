@@ -5,6 +5,7 @@
 // drawn by `draw_live`, called in their place in the page's order.
 
 #include "gt4r/app/app.h"
+#include "formats/pcsx2_textures.h"
 #include "gt4r/app/kanji_cells.h"
 #include "gt4r/app/menu_image_key.h"
 #include "gt4r/app/mod_car_pictures.h"
@@ -344,8 +345,15 @@ private:
                 const gt3r::Tex1 set = gt3r::Tex1::parse(*data);
                 if (!set.textures.empty()) {
                     gt3r::GsMemory gs;
-                    set.upload(fonts_.count("hn_14") ? *data : menu::Project::face_alpha(set, *data), gs);
-                    slot = std::make_unique<gt3r::Tex1::Image>(set.decode(gs, 0));
+                    set.upload(*data, gs);
+                    if (auto replacement = gt3r::texture_pack::pcsx2_ui_picture(set, gs, 0)) {
+                        if (!fonts_.count("hn_14"))
+                            for (u32& c : replacement->rgba) c = (c & 0x00ffffffu) | ((c >> 24) * 63 / 128) << 24;
+                        slot = std::make_unique<gt3r::Tex1::Image>(std::move(*replacement));
+                    } else {
+                        if (!fonts_.count("hn_14")) set.upload(menu::Project::face_alpha(set, *data), gs);
+                        slot = std::make_unique<gt3r::Tex1::Image>(set.decode(gs, 0));
+                    }
                 }
             }
             if (!data) // a mod car's (mod_car_pictures.h)

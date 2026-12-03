@@ -214,8 +214,10 @@ below; their events and liveries are not read.
 **PCSX2 texture packs** can load directly from `mods/<name>/replacements/` with
 their original PCSX2 filenames. Copy or link the folder containing
 `replacements/` into the app's mods folder. The Mods page can enable or disable
-it. Matching PNGs are loaded when a 3D texture is decoded, including names
-with legacy region and format fields. Native `textures/` take precedence.
+it. Matching PNGs load as 3D textures, menu pictures, and race HUD pictures are
+decoded. Legacy region and format fields are accepted. Menu and HUD pictures
+keep the disc's layout dimensions, and larger replacements are reduced to fit
+the 4096-pixel upload limit. Native `textures/` take precedence for 3D models.
 
 *Convert a PCSX2 texture pack* (on computers) makes a pack made for PCSX2's texture replacement
 into a mod. Choose the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
@@ -226,7 +228,7 @@ textures the game changes or makes while it runs have names the disc's data does
 one, adds those, each recognized by its original under the same name (turn on texture dumping in PCSX2 and play the parts
 of the game the pack covers to make them). Checked against PCSX2's own dumps of a race, five in six of the pictures PCSX2
 dumped are recognized by name. The pictures become the mod `pcsx2_<folder>`, turned on, whose `pcsx2-import.txt` lists the pictures
-left out: the menus' pictures, the fonts and the race display (not replaced by packs), images the game composes or
+left out: menu pictures, fonts and race display art (the converter covers 3D assets), images the game composes or
 changes while it runs that have no dump in the pack, another release's textures where they differ from the disc in use,
 DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opaque) is converted,
 and a picture of part of a texture is placed into a picture of the whole at the same scale. From the command line:

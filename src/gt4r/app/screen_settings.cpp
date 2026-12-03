@@ -643,7 +643,7 @@ private:
         if (!m.files.empty()) add(count_text(m.files.size(), "file", "files"));
         if (!m.makers.empty()) add(count_text(m.makers.size(), "maker", "makers"));
         if (!m.cars.empty()) add(count_text(m.cars.size(), "car", "cars"));
-        if (!m.textures.empty()) add(count_text(m.textures.size(), "texture", "textures"));
+        if (m.texture_count() != 0) add(count_text(m.texture_count(), "texture", "textures"));
         return out.empty() ? "nothing this game reads" : out;
     }
 

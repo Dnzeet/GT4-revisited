@@ -409,7 +409,14 @@ none), on the race body and in the same places; level 1 and the far level keep t
 (`CarVisual::Options::showroom_car`, `showroom_wheel`). The showroom rim has no turning picture: while the race would show
 the turning one, it is drawn as copies of itself turned back about its axle over the last step's turn
 (`render::DrawItem::spin_turn`, with its filter's mask from the rim's disc and the tire's inner ring), plain where the
-renderer has no such copies (OpenGL ES).
+renderer has no such copies (OpenGL ES). The menus never turn a rim, so light painted into a menus' rim image stays put
+there; turned with the wheel here, its bright side would turn too. A menus' rim (the showroom wheel's file or the showroom
+model's own set) whose image is lit from one side past 0.02 (the shared engine's `rim_light_one_sidedness`: its brightness's
+first harmonic round the axle over its mean) has that light evened out round the axle (`even_rim_light`, the shared
+engine's `formats/model/rim_light.h`); an evenly lit image is left as it is. ❓ Whether Gran Turismo 4's menu rims carry
+painted light as Gran Turismo 3's do (about 0.04 there) is not measured: their spokes are modelled and lit by the
+showroom's lights. Prologue's cars (Gran Turismo 3's layout) take the engine's own rule: a menus' rim stood in for the
+race's always evened out (`CarModelOptions::even_menu_rim_light`).
 
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake

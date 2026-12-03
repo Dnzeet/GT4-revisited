@@ -5,6 +5,7 @@
 #include "formats/course/course_model.h"
 #include "formats/model/brake_model.h"
 #include "formats/model/gltf.h"
+#include "formats/model/rim_light.h"
 #include "race/wheel_fx.h"
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
@@ -331,6 +332,11 @@ scene::Model own_body(const ModCarBody& b, const CarSpec& spec, const std::strin
 
 } // namespace
 
+// A menus' rim's image lit from one side past this (its brightness's first harmonic round the axle over its mean,
+// rim_light_one_sidedness): the light painted in, which would turn with the wheel. The engine's measure puts Gran Turismo 3's
+// painted stock rims at about 0.04 and the wheel shop's at about 0.015; an image under 0.02 is taken as evenly lit.
+constexpr double kOneSidedRim = 0.02;
+
 CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const CarSpec& spec, const Options& opt, const std::string& name)
     : spec_(spec), ctx_(&ctx) {
     if (!car::CarFile::is_car(file) && is_gt3_car(file)) {
@@ -595,6 +601,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             const ByteSpan near_set = !opt.showroom_wheel.empty() ? opt.showroom_wheel : !opt.wheel.empty() ? opt.wheel
                                                                                   : mc.wheel                ? menu.subspan(mc.wheel)
                                                                                                             : wheel_set;
+            // (the menus' rim: the showroom wheel's file or the showroom model's own set, not the race's)
+            const bool menu_rim = !opt.showroom_wheel.empty() || (opt.wheel.empty() && mc.wheel);
             const u32 wheel_models = mdls::read_header(near_set).models;
             for (u32 w = 0; w < 4 && w < wheel_models; ++w) {
                 const int axle = int(w / 2), side = int(w & 1);
@@ -617,6 +625,10 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     o.node = int(w);
                     wheel = mdls::build_model(near_set, o, ws, "wheel");
                     for (scene::Mesh& mesh : wheel.meshes) mesh.lod = 0;
+                    // A menus' rim whose image is lit from one side (formats/model/rim_light.h: the menus never turn their
+                    // rims): that light evened out round the axle (+x), as the rim turns here; an evenly lit one is left.
+                    if (menu_rim)
+                        if (const std::optional<double> lit = gt3r::rim_light_one_sidedness(wheel); lit && *lit > kOneSidedRim) gt3r::even_rim_light(wheel);
                     if (is_mirror_model(near_set, w)) mirror_z(wheel);
                 }
                 // The spin blur's filter masks: the rim's disc a little beyond its farthest vertex (half a centimetre, in

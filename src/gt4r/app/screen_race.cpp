@@ -412,19 +412,17 @@ void draw_grid(App& app, Setup& setup, const menu::RaceRequest& q) {
     try {
         gt3r::Vfs* vfs = app.vfs();
         const db::RaceEvents events(*sdb, [vfs](const std::string& path) { return vfs->read(path); });
-        // The scripts' entry table: entry 0 the player's car, the opponents 1 .. overwrite_enemy_num
-        // ("" none), their paints in entry_paints.
+        // The opponents the scripts chose (sim::ai::scripted_entries: none when an event page leaves overwrite_enemy_num 0,
+        // whatever an earlier race left in the table), their paints in entry_paints.
         menu::RaceRequest asked = q;
         std::vector<int> paints;
         std::vector<std::string> rows; // an entry's ENEMY_CARS row (Arcade's dirt and snow versions, MCarData.ShiftCarCode)
         asked.entries.clear();
-        const size_t last = q.overwrite_enemy_num > 0 ? std::min(q.entries.size(), size_t(q.overwrite_enemy_num) + 1) : q.entries.size();
-        for (size_t i = 1; i < last; ++i)
-            if (!q.entries[i].empty() && q.entries[i] != "nil") {
-                asked.entries.push_back(q.entries[i]);
-                paints.push_back(i < q.entry_paints.size() ? q.entry_paints[i] : -1);
-                rows.push_back(i < q.entry_enemies.size() ? q.entry_enemies[i] : std::string());
-            }
+        for (const size_t i : sim::ai::scripted_entries(q)) {
+            asked.entries.push_back(q.entries[i]);
+            paints.push_back(i < q.entry_paints.size() ? q.entry_paints[i] : -1);
+            rows.push_back(i < q.entry_enemies.size() ? q.entry_enemies[i] : std::string());
+        }
         // (grid_for reads the table as the scripts leave it: entry 0 the player's, the opponents from 1)
         if (!asked.entries.empty()) {
             asked.entries.insert(asked.entries.begin(), q.car);

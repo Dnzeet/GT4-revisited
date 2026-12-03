@@ -213,9 +213,10 @@ the textures of the 3D models, the menus' pictures and the race display's pictur
 race display picture drawn larger than the original takes the original's place on screen. Mods' cars are below; their
 events and liveries are not read.
 
-**PCSX2 texture packs** are used where they are: **Add a PCSX2 texture pack** in Settings > Mods asks for the pack's
-folder (the one with `replacements/` in it, or `replacements/` itself) and adds a mod, turned on, that points at it;
-nothing is copied, so keep the folder where it is while the mod is on. A pack's `replacements/` folder placed in a
+**PCSX2 texture packs** can be added in Settings > Mods. **Choose folder** registers the folder containing
+`replacements/` (or `replacements/` itself), so keep the folder available while the mod is on. **Choose ZIP**
+unpacks an archive into Mods. The ZIP can have `replacements/` at its root or inside its only top-level folder,
+with no `mod.ini` required. A pack's `replacements/` folder placed in a
 mod's folder (`mods/<name>/replacements/`) works too. Both PCSX2's current picture names and its older ones are
 recognized. The game lists the pack's pictures when it reads the mods folder (at start, on adding a pack, and on coming
 back to the game with the Mods page open) and reads each picture the first time its texture loads. Where two mods replace the same texture the upper one

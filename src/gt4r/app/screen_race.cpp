@@ -5419,6 +5419,9 @@ private:
         menu::GameState& g = menus_->game();
         menu::RaceRequest q = g.race;
         LOG_INFO("Drive: NEXT_RACE in the %s sequence after %s", sequence_.c_str(), q.race.c_str());
+        // The next race's laps: its own row's. They stay out of the menus' request, whose laps are the scripts' (none in
+        // Gran Turismo mode): a later event's race takes its own row's laps, not this race's.
+        int laps = 0;
         if (sequence_ == "championship") {
             if (g.series.race_count <= 0 || g.series.races_run >= g.series.race_count) return false;
             // The series' next race (the series' label with the race's number): its course and laps.
@@ -5429,7 +5432,7 @@ private:
             const std::optional<db::RaceEvent> e = events.event(championship_race());
             if (!e || e->course.empty()) return false;
             q.course = e->course;
-            if (e->laps > 0) q.laps = e->laps;
+            laps = e->laps;
         } else if (sequence_ == "license") {
             if (!menu::next_license_request(*menus_, q)) {
                 LOG_WARN("Drive: no test after %s: the sequence ends", q.race.c_str());
@@ -5439,6 +5442,7 @@ private:
                 LOG_WARN("Drive: the next test %s has no %s: the sequence ends", q.race.c_str(), q.course.empty() ? "course" : "car");
                 return false;
             }
+            laps = std::exchange(q.laps, g.race.laps); // (a Prologue test's are its row's: menu::complete_race_request)
             // The test's own run loop ends here (0x11CB38 puts its day, 0x110800); the next test's starts afresh (its best,
             // its day).
             g.end_race_sequence();
@@ -5452,7 +5456,7 @@ private:
         // The race again on the new course: a championship's with the same entrants, a test with its own car and field.
         report();
         setup_.course = q.course, setup_.race = q.race;
-        if (q.laps > 0) setup_.laps = db::event_laps(q.laps);
+        if (laps > 0) setup_.laps = db::event_laps(laps);
         if (sequence_ == "license") {
             setup_.car = q.car, setup_.paint = u32(std::max(0, q.paint)), setup_.player_equipment.reset(), setup_.player_condition.reset(), test_car(app, setup_, q);
             // The next test's own field, not the last test's: a pace car test's cars from its pool, else the player's car alone.

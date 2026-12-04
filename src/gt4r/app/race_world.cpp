@@ -320,9 +320,9 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 sh.on = true;
                 for (int k = 0; k < 3; ++k) sh.rgb[k] = env.shadow_rgb[size_t(k)];
                 sh.alpha = env.shadow_alpha;
-                // (The factor of a car in full light is the picture's scale on every course looked
-                // at, 2.0: taken as a strength in the half-scale picture's terms.)
-                sh.light_factor = env.shadow_f_lit / std::max(course_->color_scale(), 1.0f);
+                // The thrown shape's second factor in full light, as the course gives it (each car's light takes it down
+                // where the road is shaded: CarLight::shadow). Past 1 the blend holds at full.
+                sh.light_factor = env.shadow_f_lit;
                 // Where the light throws a point a metre up: along the shadow's direction
                 // (elevation and azimuth in degrees), its length per metre of height.
                 const float el = -env.shadow_elev * kPi / 180, az = -env.shadow_az * kPi / 180;

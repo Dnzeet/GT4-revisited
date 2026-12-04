@@ -7,6 +7,7 @@
 #include "base/log.h"
 #include "formats/model/coplanar_overlays.h"
 #include "gt4r/formats/model/mdls.h"
+#include "render/deferred_uploads.h"
 
 #include <algorithm>
 #include <cstring>
@@ -77,6 +78,7 @@ std::unique_ptr<render::GpuModel> CourseScene::build(render::GpuContext& ctx, in
             LOG_WARN("Course %s: its animated models stay still (%s)", label.c_str(), e.what());
             animated->models = {};
         }
+        if (render::DeferredUploads* d = render::DeferredUploads::current()) d->add([animated] { animated->models.restart(); });
         const std::vector<u32> moving = animated->models.models();
         std::erase_if(m.meshes, [&](const scene::Mesh& mesh) { return mesh.node >= 0 && std::binary_search(moving.begin(), moving.end(), u32(mesh.node)); });
         if (!animated->models.empty()) {

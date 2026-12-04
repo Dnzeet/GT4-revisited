@@ -408,6 +408,7 @@ std::string App::open_disc(const std::string& path) {
     }
     if (audio_) audio_->stop_music(); // (it streams from the disc being closed)
     forget_disc_music();
+    course_ahead_.forget();
     sound_.reset();
     vfs_.reset();
     db_.reset(), db_tried_ = false;
@@ -984,6 +985,7 @@ void App::shutdown() {
     recorder_.reset(); // (the video and its sound closed)
     screens_.clear(); // (screens stop their streams before the audio and the disc go)
     pending_.clear();
+    course_ahead_.forget();
     music_.library().cancel(); // (a scan's and the measuring's threads)
     forget_disc_music();
     sound_.reset();

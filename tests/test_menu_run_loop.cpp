@@ -66,8 +66,14 @@ std::optional<menu::RaceRequest> enter_sunday_cup(Flow& f, int course = 0) {
     f.map_focus("BeginnerHall");
     f.press({menu::Key::Accept, menu::Key::Accept, menu::Key::Accept});
     for (int i = 0; i < course; ++i) f.press({menu::Key::Right});
-    f.press({menu::Key::Accept, menu::Key::Accept});
-    return f.rt->race_request();
+    f.press({menu::Key::Accept});
+    CHECK(f.page() == "EventCourseRoot"); // (chosen_course reads the event's race list here)
+    const std::string ahead = menu::chosen_course(*f.rt);
+    CHECK(!ahead.empty());
+    f.press({menu::Key::Accept});
+    const std::optional<menu::RaceRequest> race = f.rt->race_request();
+    CHECK(!race || race->course == ahead);
+    return race;
 }
 
 } // namespace

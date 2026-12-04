@@ -161,3 +161,52 @@ TEST(ai_disc_recordings_written_again) {
     CHECK(odd == 0);
     CHECK(same + frames == files);
 }
+
+// The B License's coffee break (l0c0001: through the gymkhana and stopped in the box). Its demonstration on the US disc is the
+// Japanese disc's recording (the file names the Japanese row, 0xABA, whose target times are the US row's) and records 13.699 s,
+// slower than the test's gold (11.800) and silver (13.200): the demonstration misses gold on the disc itself. Played through our
+// session after the start's 8 s hold, the car comes to rest at the recorded time, within a step.
+TEST(ai_demo_coffee_break_on_its_recorded_time) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
+    if (disc->info().region != "us") SKIP("the US disc's event");
+    const sim::Program program = sim::Program::load(*disc);
+    const auto run = sim::ai::DemoRun::load(*disc, program, "usl0c0001");
+    CHECK(run.has_value());
+    if (!run) return;
+    db::SpecDb sdb = sim::ai::open_specdb(*disc);
+    gt3r::Volume* vol = &disc->volume();
+    const db::RaceEvents events(sdb, [vol](const std::string& p) -> std::optional<Bytes> {
+        const gt3r::Volume::Entry* f = vol->find(p);
+        return f ? std::optional<Bytes>(vol->read(*f)) : std::nullopt;
+    });
+    const std::optional<db::RaceEvent> event = events.event("usl0c0001");
+    CHECK(event.has_value());
+    if (!event) return;
+    CHECK((u32(run->demo.code_b0)) == (0xABAu));
+    CHECK((run->recorded_ms()) == (13699));
+    CHECK(run->recorded_ms() > int(event->target_ms[0]) && run->recorded_ms() > int(event->target_ms[1]));
+    const gt3r::Volume::Entry* file = vol->find("crs/" + event->course);
+    CHECK(file != nullptr);
+    if (!file) return;
+    const Bytes data = vol->read(*file);
+    std::optional<course::Runway> road = course::course_road(course::CourseFile::parse(data), data);
+    CHECK(road.has_value());
+    if (!road) return;
+    sim::Session session(sdb, program, std::make_shared<const course::Runway>(std::move(*road)), run->entries(), sim::course_row(sdb, event->course));
+    std::vector<race::CarInput> in(1);
+    const race::CarState& c = session.cars()[0];
+    const int hold = 480; // (a license test's start: 8 s)
+    bool braked = false;
+    int rest = -1;
+    for (int i = 0; i < int(run->steps()) && rest < 0; ++i) {
+        in[0] = run->input(size_t(i));
+        if (i < hold) session.hold_once(in);
+        else session.step_once(in);
+        if (run->record(size_t(i)).brake() > 0) braked = true;
+        if (braked && i >= hold && std::fabs(c.speed) < 0.01f) rest = i;
+    }
+    const double recorded_steps = run->recorded_ms() * 60.0 / 1000.0;
+    std::printf("  at rest %d steps after the hold (the recording: %.1f)\n", rest - hold, recorded_steps);
+    CHECK(rest >= 0 && std::fabs(double(rest - hold) - recorded_steps) <= 2);
+}

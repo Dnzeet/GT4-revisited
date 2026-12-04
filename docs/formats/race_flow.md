@@ -585,13 +585,18 @@ entries with a strictly better time, ties to the earlier entry, each taking the 
 series' slots +0x2FC + 0x188 k and the entries' +0x3444 by 0x3EE7C0); the race behind the menus (mode 4, 0x387EF0) and the
 page filled again (0x119918). The practice's conductor (DynamicsConductorFreePractice): no hold (vf10: start type 3), no laps
 (vf37), no finish at the line (vf21 0x3F5150: the lap's time events only), the starts (vf30 0x3F4F10) the player's car kind 6,
-every other car kind 5 at 120 km/h (300 + 24 x its number) m behind the line; the pause's Exit ends it. The same conductor runs
+every other car kind 5 at 120 km/h (300 + 200 x its number) m behind the line; the pause's Exit ends it. The same conductor runs
 Gran Turismo mode's practice (0x1181C8, also a `RaceFreePractice`).
-- **Kind 6, a pit start** (the set-up 0x363B10): the car stands on its grid place (vf28 0x34D490 places it there by 0x3952C0 before
-  the set-up; kinds 1 .. 5 alone are put on a driving line, 0x3640E0), not moving (vf30's speed 0), held 120 steps (F +0x4BA,
-  0x364620: the pit stop's counter, 0x35C0B8, counts it down; the car lifted and turned as in a stop, 0x36AE20); its crossings
-  F +0x4AC 0 wherever it stands and F +0x4B0 1 when it stands past half the lap (0x36437C): its first crossing of the line is taken
-  back, its laps counted from the second (an out lap).
+- **Kind 6, a pit start** (the set-up 0x363B10; kinds 6 and 7 alike): the car stands in its box: 0x46BEC0 gives the driving lines'
+  stop line (line 4) point 8 less the car's number (point 0 without lines), its place (+0x04, +0x08, +0x0C) and the heading
+  +0x24 (the box's, as a stop turns the car to it), in place of the grid place vf28 found (no nose-forward move, as kinds 0 and 8
+  have); not moving (vf30's speed 0), held 120 steps (F +0x4BA: the pit stop's counter, 0x35C0B8, counts it down), its driver put
+  onto the stop line (0x345400: driver kind 3), so that when the count ends the computer drives it out of the box and down the
+  pit lane, the pit pass's messages over it ("SPEED LIMIT", then message 4 `AutoDriveFullThrottle` near the lane's end), and lets go
+  where the lane rejoins the course. The set-up clears F +0x4B1, and a car held in its box keeps that byte's pit-lane bit as it
+  was (its wheels are off the ground), so the box's crew and cameras (pit_scene.md; stage 0 off the lane) stay away: the race's
+  view shows the car in its box with "In progress..". Its crossings F +0x4AC 0 wherever it stands and F +0x4B0 1 when it stands
+  past half the lap (0x36437C): its first crossing of the line is taken back, its laps counted from the second (an out lap).
 - **The places** (vf2 0x3F5270, vf3 0x3F5350): a list of the cars in grid order (F +0x5B3 = place + 1), sorted each step by the
   best lap (0x35E3F0, unsigned: no time is 0x157529FF, behind every time; a car moves up only past a strictly slower one).
 - **The times**: a car's counted start (vf20 0x3F50F0) puts F +0x614 at the crossing's moment (and event 3 for car 0); its laps
@@ -600,15 +605,20 @@ Gran Turismo mode's practice (0x1181C8, also a `RaceFreePractice`).
   are never read by the US program (no load of the table's +0x28, +0x2C, +0x30 or +0x4C, and no reckoned index reaches them, as
   with the endurance words): the practice shows the practice's own display.
 Here (`screen_race.cpp` `free_qualify`, `end_qualify`, `free_practice`; `race::RaceFlow` `practice_grid`, `back`;
-`race::planned_back`; `sim::Entry::grid_kind`; the hold in `sim::ai::PitStops` from the set-up's): all of the above; the grid by
+`race::plan_start` with `sim::ai::CourseLines::box_place`, `RaceWorld::first_lines` (the stop line), `race::planned_back`; the hold in
+`sim::ai::PitStops` from the set-up's): all of the above; a Free Qualify shows no A-spec points (RaceDisplay::vf42 0x39C4C8: the
+race's mode 1, 10, 13 or 14 only; the free practice's is 12); the grid by
 the bests after the pause's Exit, the race rebuilt and the menus again; no result is reported. `GT4R_RACE="...,qualify=1"` runs
 the practice for checks. ✔ Scripted through the menus (the Tuning Car Grand Prix's race 1, the pre-race page's third icon
 "Practice", the computer driving, the pause's Exit and its "Are you sure?"): the car held 2 s with "In progress..", its out lap,
 lap 2 timed 1'43.539, Position 6 by the bests, the page's grid after it Opera, RUF, Spoon, NISMO, Mine's, the player, as the
 log's bests give. "In progress.." under the pit start's hold is the program's: the pit pass (0x359008 → 0x35B060, every car each step once the race
 runs, on a course with pit lines, 0x34C750) gives any car with a hold count (F +0x4BA, 120 from the pit start's set-up) the pit
-message 11 (0x35ACD8), which the display shows as `PitWork` (RaceDisplay::vf28); ✔ ours by picture (`qualify=1`, 0.7 s in). (No
-capture of the original's Free Qualify in the reference.)
+message 11 (0x35ACD8), which the display shows as `PitWork` (RaceDisplay::vf28); ✔ ours by picture (`qualify=1`, 0.7 s in). ✔ The
+original's Free Qualify (reference `40-free-qualify`: the Tuning Car Grand Prix's race 1 at Apricot Hill Raceway Reverse): the
+player's car in its box with "In progress..", driven down the pit lane ("SPEED LIMIT", then "FULL THROTTLE" near the lane's end at
+about 55 .. 70 mph), let go where the lane joins the course; the other cars about 170 .. 190 m apart in a line from about 500 m
+behind the line, moving, 1 s in (their places read from the running program); ours the same by picture (`qualify=1` there).
 
 ## Power & Speed (the machine tests)
 

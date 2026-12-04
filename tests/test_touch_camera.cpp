@@ -143,3 +143,25 @@ TEST(touch_camera_wide_phone_with_cutout) {
     // Outside the touch area: not CAM.
     CHECK(p.touch.key_at(cam->x, cam->y + 1.3f * cam->w) != "drive.camera");
 }
+
+// A steering wheel's race (the console's Driving Force Pro): the race pad's R1 is the wheel's R button, which a new game's
+// configuration makes shift up, not Change view. CAM, taken off the touch pad, is Change view and never shifts.
+TEST(touch_camera_wheel_layout) {
+    gt3r::PadState race;
+    race.connected = true;
+    race.buttons = u16(1u << unsigned(PadButton::R1)), race.pressure[size_t(PadButton::R1)] = 255;
+    const WheelSettings wheel;
+    const RaceInput r1 = read_port(wheel_port({}, race, wheel), PortConfig());
+    CHECK(r1.frame.shift == 1 && (r1.views & RaceInput::kPlayView) == 0);
+    // The touch pad with CAM held, as the app takes it.
+    Phone p;
+    const TouchControls::Widget* cam = p.widget("drive.camera");
+    CHECK(cam != nullptr);
+    if (!cam) return;
+    CHECK(p.touch.finger_down(1, cam->x, cam->y, 1.0f));
+    p.touch.update(1.0 / 60, 0);
+    gt3r::PadState pad = p.touch.pad();
+    CHECK(take_touch_camera(p.touch, pad));
+    const RaceInput w = read_port(wheel_port(pad, pad, wheel), PortConfig());
+    CHECK(w.frame.shift == 0 && w.views == 0);
+}

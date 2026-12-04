@@ -54,7 +54,8 @@ std::vector<gt3r::Binding> original_race_copy(const gt3r::Binding& menu);
 
 // The on-screen driving controls' CAM (drive.camera), which presses R1 on their pad: held, R1 is taken off `pad` (their pad,
 // before it goes to player 1's) and the answer is true, for the race to read as Change view (RaceInput::kPlayView) on every
-// layout. R1 is Change view on the modern layout only: Nitrous on the original's, a paddle on a wheel's.
+// layout. R1 is Change view on the modern layout only: Nitrous on the original's, and with a steering wheel the wheel's R
+// button, which a new game's configuration makes shift up.
 bool take_touch_camera(const gt3r::TouchControls& controls, gt3r::PadState& pad);
 
 // Whether the player's pad is read as the console's (above).

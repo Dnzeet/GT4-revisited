@@ -1,4 +1,5 @@
 #include "gt4r/app/race_world.h"
+#include "gt4r/app/world_record.h"
 
 #include "gt4r/net/lan_rules.h"
 #include "gt4r/net/net_field.h"
@@ -421,6 +422,8 @@ RaceWorld::~RaceWorld() = default;
 // The cars move by the simulation; the stand-in serves when it cannot be set up for this disc,
 // course or car (and when asked for).
 void RaceWorld::build_simulation() {
+    // (the log begins again with what the race is built from; a record playing back keeps its own)
+    if (!playing_) log_.clear(), checked_.clear(), start_ = {setup_, overrides_, choices_, commands_, computer_player_};
     sim_ = nullptr;
     field_.reset();
     session_.reset(), rail_.reset();
@@ -664,6 +667,10 @@ void RaceWorld::set_entry_overrides(std::vector<std::optional<WorldEntry>> overr
 }
 
 bool RaceWorld::set_player(const PlayerChoice& c, size_t player) {
+    race::ByteWriter b;
+    b.s32v(s32(player)), b.u8v(c.automatic), b.u8v(c.asm_on), b.u8v(c.tcs_on), b.u8v(c.wheel_aid), b.u8v(c.wheel_lock);
+    b.u16v(u16(c.wheel_strength)), b.u16v(u16(c.wheel_assist));
+    const LogScope log(*this, race::LogOp::SetPlayer, b);
     if (player >= setup_.entries.size()) return false;
     WorldEntry& e = setup_.entries[player];
     const bool anew = e.automatic != c.automatic || e.asm_on != c.asm_on || e.tcs_on != c.tcs_on || e.wheel_aid != c.wheel_aid || e.driver != c.wheel_lock;
@@ -675,6 +682,11 @@ bool RaceWorld::set_player(const PlayerChoice& c, size_t player) {
 }
 
 void RaceWorld::restart() {
+    playing_ = false, player_.reset(); // (a record playing back ends: the race is logged anew)
+    restart_world();
+}
+
+void RaceWorld::restart_world() {
     build_simulation();
     open_license_scene();
     gadget_bodies_.reset(course_->gadgets(), course_->road());
@@ -698,6 +710,8 @@ void RaceWorld::animate_colors(float seconds) {
 }
 
 void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool player_by_computer, u32 hold_left) {
+    bool logged = false;
+    if (const LogScope log(*this); log.outer) log_.step(inputs, hold, player_by_computer, hold_left), logged = true;
     // The computer drivers write their own cars' inputs (the player's too while they drive it).
     std::vector<race::CarInput> driven;
     if (field_) {
@@ -776,6 +790,8 @@ void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool pla
         }
         gadget_hits_ = gadget_bodies_.step(course_->gadgets(), course_->road(), boxes, kStep);
     }
+    if (logged && checking_)
+        for (const race::CarState& c : cars()) checked_.push_back(c.position);
 }
 
 const race::RailLine& RaceWorld::line() const {
@@ -784,11 +800,207 @@ const race::RailLine& RaceWorld::line() const {
 }
 
 void RaceWorld::stand_car(size_t car, float x, float z, float heading) {
+    race::ByteWriter b;
+    b.s32v(s32(car)), b.f(x), b.f(z), b.f(heading);
+    const LogScope log(*this, race::LogOp::StandCar, b);
     if (!session_ || course_->road().gtrw) return;
     float y = 0;
     if (!course_->road().height_at(x, z, 1000, y)) y = 0;
     using gt3r::ee::F;
     session_->place_standing(car, F(x), F(-z), F(y), F(heading));
+}
+
+void RaceWorld::set_equipment(size_t car, const sim::Equipment& eq) {
+    race::ByteWriter b;
+    b.s32v(s32(car)), b.bytes(eq.bytes), b.u32v(u32(eq.grip_front)), b.u32v(u32(u64(eq.grip_front) >> 32)), b.u32v(u32(eq.grip_rear)),
+        b.u32v(u32(u64(eq.grip_rear) >> 32));
+    const LogScope log(*this, race::LogOp::SetEquipment, b);
+    if (car < setup_.entries.size()) setup_.entries[car].equipment = eq;
+}
+
+void RaceWorld::set_condition(size_t entry, const std::optional<std::array<u8, 0x20>>& c) {
+    race::ByteWriter b;
+    b.s32v(s32(entry)), b.u8v(c.has_value());
+    if (c) b.bytes(*c);
+    const LogScope log(*this, race::LogOp::SetCondition, b);
+    if (entry < setup_.entries.size()) setup_.entries[entry].condition = c;
+}
+
+void RaceWorld::set_bspec_book(const std::array<u16, 3 * 64>& book, const std::array<u8, 8>& marks) {
+    race::ByteWriter b;
+    for (u16 v : book) b.u16v(v);
+    b.bytes(marks);
+    const LogScope log(*this, race::LogOp::SetBspecBook, b);
+    setup_.bspec_book = book, setup_.bspec_course_marks = marks;
+}
+
+// ---- The race's record and its playback (app/world_record.h).
+
+bool RaceWorld::recordable() const {
+    return std::none_of(setup_.entries.begin(), setup_.entries.end(), [](const WorldEntry& e) { return e.remote; });
+}
+
+WorldRecord RaceWorld::record() const {
+    WorldRecord r;
+    r.setup = start_.setup, r.setup.playlist = nullptr;
+    r.overrides = start_.overrides, r.choices = start_.choices, r.computer_player = start_.computer_player;
+    for (const Command& c : start_.commands) r.commands.emplace_back(c.pace, c.overtake);
+    r.log = log_.bytes(), r.steps = log_.steps();
+    for (const race::CarState& c : cars()) r.end.push_back(c.position);
+    return r;
+}
+
+void RaceWorld::play_record(const WorldRecord& r) {
+    std::shared_ptr<audio::RacePlaylist> playlist = setup_.playlist;
+    setup_ = r.setup;
+    if (!setup_.playlist) setup_.playlist = std::move(playlist);
+    overrides_ = r.overrides, choices_ = r.choices, computer_player_ = r.computer_player;
+    commands_.clear();
+    for (const auto& [pace, overtake] : r.commands) commands_.push_back({pace, overtake});
+    playing_ = true;
+    played_log_ = std::make_shared<const Bytes>(r.log);
+    played_end_ = r.end, played_steps_ = r.steps, played_ = 0;
+    played_checked_ = checked_, played_check_ = {};
+    restart_world();
+    player_ = std::make_unique<race::LogReader>(*played_log_);
+}
+
+bool RaceWorld::play_step() {
+    if (!player_) return false;
+    try {
+        race::ByteReader p;
+        while (!player_->done()) {
+            const race::LogOp op = player_->next(p);
+            if (op != race::LogOp::Step) {
+                apply(op, p);
+                continue;
+            }
+            const race::LoggedStep& st = player_->step(p);
+            step(st.inputs, st.hold, st.player_by_computer, st.hold_left);
+            ++played_;
+            check_played_step();
+            return true;
+        }
+    } catch (const std::exception& e) {
+        LOG_WARN("Drive: the replay's log: %s", e.what());
+    }
+    // The log's end: the cars where the record left them, bit for bit.
+    player_.reset();
+    const std::span<const race::CarState> now = cars();
+    for (size_t i = 0; i < now.size() && i < played_end_.size(); ++i)
+        if (std::memcmp(&now[i].position, &played_end_[i], sizeof played_end_[i]) != 0) {
+            LOG_WARN("Drive: the replay ran %zu of %u steps and ends with car %zu elsewhere than its race did", played_, played_steps_, i);
+            return false;
+        }
+    LOG_INFO("Drive: the replay ran its %zu steps to the race's end", played_);
+    return false;
+}
+
+void RaceWorld::check_steps(bool on) {
+    checking_ = on;
+    if (!on) checked_.clear();
+}
+
+// The step just played against the same step of the run (its cars' places as kept while it ran, when they were).
+void RaceWorld::check_played_step() {
+    const std::span<const race::CarState> now = cars();
+    if (!checking_ || now.empty() || played_check_.apart_step || played_check_.compared >= played_checked_.size() / now.size()) return;
+    const size_t base = played_check_.compared * now.size();
+    ++played_check_.compared;
+    for (size_t i = 0; i < now.size() && base + i < played_checked_.size(); ++i)
+        if (std::memcmp(&now[i].position, &played_checked_[base + i], sizeof(race::Vec3)) != 0) {
+            const race::Vec3& was = played_checked_[base + i];
+            played_check_.apart_step = played_, played_check_.car = i;
+            played_check_.metres = std::hypot(now[i].position.x - was.x, now[i].position.y - was.y, now[i].position.z - was.z);
+            LOG_WARN("Drive: the replay's step %zu has car %zu %.6f m from its place in the run", played_, i, double(played_check_.metres));
+            return;
+        }
+}
+
+void RaceWorld::play_to_end() {
+    while (play_step()) {}
+}
+
+void RaceWorld::apply(race::LogOp op, race::ByteReader& p) {
+    using race::LogOp;
+    const auto car = [&p]() { return size_t(u32(p.s32v())); };
+    switch (op) {
+    case LogOp::Step: break;
+    case LogOp::SetBackCrossings: { const size_t c = car(); set_back_crossings(c, u8(p.s32v())); break; }
+    case LogOp::SetCrossings: { const size_t c = car(); set_crossings(c, p.s32v()); break; }
+    case LogOp::SetRank: { const size_t c = car(); set_rank(c, p.s32v()); break; }
+    case LogOp::CountRolling: count_rolling(car()); break;
+    case LogOp::FinishCar: { const size_t c = car(); const int mode = p.s32v(); finish_car(c, mode, p.s32v() != 0); break; }
+    case LogOp::ReleaseStart: release_start(car()); break;
+    case LogOp::Command: { const size_t c = car(); const int pace = p.s32v(); command(c, pace, p.s32v() != 0); break; }
+    case LogOp::Pit: pit(car()); break;
+    case LogOp::PitOffer: pit_offer(car()); break;
+    case LogOp::PitWait: pit_wait(car()); break;
+    case LogOp::PitChoose: {
+        const size_t c = car();
+        const u8 front = u8(p.s32v()), rear = u8(p.s32v());
+        pit_choose(c, front, rear, p.s32v() != 0);
+        break;
+    }
+    case LogOp::SetDrivingMode: set_driving_mode(p.s32v() != 0); break;
+    case LogOp::FinishRun: { const size_t c = car(); const bool test = p.s32v() != 0; finish_car(c, test, p.s32v()); break; }
+    case LogOp::PitCommand: { const size_t c = car(); pit_command(c, p.s32v() != 0); break; }
+    case LogOp::Resume: {
+        replay::RecorderState st;
+        st.car = p.bytes(p.d.size() - p.at);
+        resume(st);
+        break;
+    }
+    case LogOp::PitsByRecord: pits_by_record(); break;
+    case LogOp::RefuelBegun: refuel_begun(car()); break;
+    case LogOp::StopRefuel: stop_refuel(car()); break;
+    case LogOp::LicenseResult: license_result(p.s32v() != 0); break;
+    case LogOp::StandCar: {
+        const size_t c = car();
+        const float x = p.f(), z = p.f();
+        stand_car(c, x, z, p.f());
+        break;
+    }
+    case LogOp::SetPlayer: {
+        const size_t player = car();
+        PlayerChoice ch;
+        ch.automatic = p.u8v(), ch.asm_on = p.u8v(), ch.tcs_on = p.u8v(), ch.wheel_aid = p.u8v(), ch.wheel_lock = p.u8v();
+        ch.wheel_strength = gt3r::s16(p.u16v()), ch.wheel_assist = gt3r::s16(p.u16v());
+        set_player(ch, player);
+        break;
+    }
+    case LogOp::SetEquipment: {
+        const size_t c = car();
+        sim::Equipment eq;
+        const ByteSpan b = p.bytes(eq.bytes.size());
+        std::copy(b.begin(), b.end(), eq.bytes.begin());
+        const u64 f = p.u32v() | u64(p.u32v()) << 32, g = p.u32v() | u64(p.u32v()) << 32;
+        eq.grip_front = db::PartId(f), eq.grip_rear = db::PartId(g);
+        set_equipment(c, eq);
+        break;
+    }
+    case LogOp::SetCondition: {
+        const size_t e = car();
+        std::optional<std::array<u8, 0x20>> c;
+        if (p.u8v()) {
+            c.emplace();
+            const ByteSpan b = p.bytes(c->size());
+            std::copy(b.begin(), b.end(), c->begin());
+        }
+        set_condition(e, c);
+        break;
+    }
+    case LogOp::SetComputerPlayer: set_computer_player(p.s32v() != 0); break;
+    case LogOp::SetBspecBook: {
+        std::array<u16, 3 * 64> book{};
+        for (u16& v : book) v = p.u16v();
+        std::array<u8, 8> marks{};
+        const ByteSpan b = p.bytes(marks.size());
+        std::copy(b.begin(), b.end(), marks.begin());
+        set_bspec_book(book, marks);
+        break;
+    }
+    }
 }
 
 float RaceWorld::lap_length() const { return course_->road().length; }
@@ -840,6 +1052,7 @@ int RaceWorld::aspec_points(bool mission) const {
 }
 
 void RaceWorld::set_driving_mode(bool bspec) {
+    const LogScope log(*this, race::LogOp::SetDrivingMode, {bspec});
     if (!field_ || !session_ || !program_ || computer_player_ == bspec) return;
     computer_player_ = bspec;
     if (bspec && !bspec_driven_) arm_bspec(*program_);
@@ -873,6 +1086,7 @@ bool RaceWorld::shift_lamp(size_t i) const {
 }
 
 std::optional<RaceWorld::PitOffer> RaceWorld::pit_offer(size_t car) {
+    const LogScope log(*this, race::LogOp::PitOffer, {s32(car)}); // (it takes the menu's request in)
     if (!pits_ || car >= pit_asked_.size()) return std::nullopt;
     const sim::ai::PitCar& c = pits_->car(car);
     const bool asked = (c.service & 0x10) != 0, was = std::exchange(pit_asked_[car], asked) != 0;
@@ -887,6 +1101,7 @@ bool RaceWorld::pit_offer_over(size_t car) const {
 }
 
 void RaceWorld::pit_wait(size_t car) {
+    const LogScope log(*this, race::LogOp::PitWait, {s32(car)});
     if (!pits_ || car >= pit_asked_.size()) return;
     sim::ai::PitCar& c = pits_->car(car);
     c.x64C = c.x64C <= 0 ? -1 : 0;
@@ -939,6 +1154,9 @@ int RaceWorld::pit_stage(size_t car) const {
 void RaceWorld::pit_command(size_t car) { pit_command(car, !pit_requested(car)); }
 
 bool RaceWorld::resume(const replay::RecorderState& state) {
+    race::ByteWriter b;
+    b.bytes(state.car);
+    const LogScope log(*this, race::LogOp::Resume, b);
     if (!session_) return false;
     sim::Record r;
     r.car = session_->record(0), r.x = session_->gt4_record(0), r.layout = session_->wheel_layout(0);
@@ -1064,6 +1282,7 @@ void RaceWorld::step_license_scene() {
 }
 
 void RaceWorld::license_result(bool passed) {
+    const LogScope log(*this, race::LogOp::LicenseResult, {passed});
     if (impl_->license_scene) impl_->license_scene->set_result(passed);
 }
 
@@ -1088,6 +1307,7 @@ bool RaceWorld::pit_camera(size_t car, race::ViewPose& out, bool before) const {
 }
 
 bool RaceWorld::refuel_begun(size_t car) {
+    const LogScope log(*this, race::LogOp::RefuelBegun, {s32(car)}); // (it takes the refuelling's start in)
     if (!pits_ || car >= pit_asked_.size() || !(pits_->car(car).service & 0x20)) return false;
     pits_->car(car).service ^= 0x20;
     return true;

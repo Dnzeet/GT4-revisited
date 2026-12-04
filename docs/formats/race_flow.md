@@ -454,15 +454,37 @@ quick-freerun's, shows the B-spec button: ✔ the original's GT mode photo drive
 The program's Save Replay runs the project `labomode` with `next_menu_arg` =
 `MODE_SAVE_FULL_REPLAY` and keeps the drivers' controls on the memory card
 (`Serialize::ReplayData`, `GT4MC::FileGT4Replay*`); a replay is the race run again from them. The
-rebuild keeps the cars' states instead, step by step, in a file of its own under the data folder's
-`replays/` (`<course>-<date>-<time>.gt4rrep`; `race/replay_file.*`): `"GT4RRPL1"`, u32 the body's
-size, u32 its deflated size, then the zlib-deflated body: the course, the sequence and the race's
-labels, the laps, the cars (label, paint), the steps (every car's state), then tagged sections until the body ends (u32 the
-tag's four letters, u32 the bytes' size, the bytes; a section a reader does not know is kept): `INFO` the title, the race's
-mode by the program's name, u32 its number (-1 none), u32 the time in ms, u8 the B-spec driver's run; `PICT` 64 x 64 RGBA8
-pixels; `DETL` each state's brakes' heat and clutch; `RPLD` an arcade race's or a license test's run as the program keeps it
-(replay.md "A replay of ours"). `save=<n>` saves a run at its step n. The Drive screen (a card's own replay file too) plays one with `GT4R_RACE="replay_file=<path>"` through the course's replay cameras; the Replay
-Theater lists them.
+rebuild does the same with every race it runs (`app/world_record.*`, `race/race_log.*`): the race world logs every step's
+inputs (each car's input that changed since its last, with the player's pad frame) and every change the race makes to it
+between steps (crossings, ranks, finishes, starts released, B-spec's commands, the pit menu's requests and choices, the
+driving mode, refuelling), in their order; a change that leaves the race as it is (a car's crossings or place set to what
+they are, a rolling start's count run out) is left out. Its record is what the race was built from at its last restart (the set-up and
+its entries, their overrides, the players' choices, B-spec's commands, whether the computer drives the player's car), the
+log, and each car's place at the log's end. A replay restarts the race from the record and steps it by the log a step
+ahead of the step shown (the states it shows, and the next one the frames between steps and the photo pause blend toward,
+kept; the Dive cameras' look ahead takes a car's speed past them), so the race runs to the same states bit for bit, its
+hits, wheels and torques heard from it; at the log's end the cars' places are checked against the record's (a log line
+says where they differ). `GT4R_RACE` `check=1` (with `replay=N`) keeps every step's car places as the race runs and plays the
+replay through unseen first, every step against the run's: a log line gives the first step and car apart, or that every place
+is equal in every bit at every step. Nothing bounds a run's length. A race of other players' machines (online) is not recorded: its
+replay shows its states, its first ten minutes. The world after a replay is where the replay stopped; a restart (Retry)
+logs the race anew.
+
+A saved replay is a file of its own under the data folder's `replays/` (`<course>-<date>-<time>.gt4rrep`;
+`race/replay_file.*`): `"GT4RRPL2"`, u32 the body's size, u32 its deflated size, then the zlib-deflated body: the course, the
+sequence and the race's labels, the laps, the cars (label, paint), then tagged sections until the body ends (u32 the tag's
+four letters, u32 the bytes' size, the bytes; a section a reader does not know is kept): `INFO` the title, the race's mode
+by the program's name, u32 its number (-1 none), u32 the time in ms, u8 the B-spec driver's run; `PICT` 64 x 64 RGBA8
+pixels; `WREC` the race's record (`"GT4RWREC"`, u32 its version, 1, u32 the body's size, u32 its deflated size, the
+deflated body: the set-up, the overrides, the choices, the commands, the computer's drive, u32 the steps, each car's end
+place, u32 the log's size and the log); `RPLD` an arcade race's or a license test's run as the program keeps it (replay.md
+"A replay of ours"). A file of the states' layout (`"GT4RRPL1"`) or a record of another version is refused ("This replay
+was saved by an older version and cannot be played."; the Replay Theater shows it as a file it cannot open). The race's
+log (`race/race_log.h`): u8 the operation, u16 its bytes' size, the bytes; a step's: u8 flags (1 the start's hold, 2 the
+computer drives the player's car), u32 the hold's steps left, u8 the cars, u32 a bit for each car whose input changed, then
+each such input (f32 steer, throttle, brake, steering command; u8 the switches; u8 the shift lock; u8 the control; with a
+pad frame its 32 bytes). `save=<n>` saves a run at its step n. The Drive screen (a card's own replay file too) plays one
+with `GT4R_RACE="replay_file=<path>"` through the course's replay cameras; the Replay Theater lists them.
 
 Save Replay in the race's menus (COMMAND_SAVE_REPLAY) opens `labomode` on its save page: the run is the list's new file
 (`GameState::pending_replay`; its title by the mode's name and number, as the page's script makes it), "Create new file" or a

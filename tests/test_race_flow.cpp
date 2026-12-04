@@ -12,6 +12,7 @@
 #include "gt4r/race/start_camera.h"
 #include "gt4r/race/start_rule.h"
 #include "gt4r/race/replay_script.h"
+#include "gt4r/race/race_log.h"
 #include "gt4r/race/replay_file.h"
 #include "gt4r/race/gadgets.h"
 #include "gt4r/race/gadget_bodies.h"
@@ -21,6 +22,7 @@
 #include "gt4r/menu/race_natives.h"
 
 #include <cmath>
+#include <limits>
 
 using namespace gt4r;
 
@@ -643,38 +645,90 @@ TEST(race_replay_file) {
     race::ReplayFile f;
     f.course = "tsukuba", f.sequence = "single_race", f.race = "", f.laps = 2;
     f.cars = {{"_117_coupe_68", 3}, {"nsx_r_02", 0}};
-    for (int s = 0; s < 120; ++s) {
-        std::vector<race::CarState> st(2);
-        for (int c = 0; c < 2; ++c) {
-            st[size_t(c)].position = {float(s) * 0.5f, 1, float(c)};
-            st[size_t(c)].speed = float(s), st[size_t(c)].gear = c + 1, st[size_t(c)].lap = s / 60;
-            st[size_t(c)].wheels[2].spin = float(s) * 0.1f, st[size_t(c)].wheels[3].surface = 7;
-            st[size_t(c)].brake_lamps = s % 2;
-            st[size_t(c)].ground_drop = 0.1f + 0.01f * float(c);
-        }
-        f.steps.push_back(st);
-    }
+    f.other.emplace_back(race::ReplayFile::kWorldRecord, Bytes{1, 2, 3, 4});
     const Bytes b = f.encode();
     CHECK(race::ReplayFile::is_replay(b));
+    CHECK(std::string(reinterpret_cast<const char*>(b.data()), 8) == "GT4RRPL2");
     const race::ReplayFile g = race::ReplayFile::decode(b);
     CHECK(g.course == "tsukuba" && g.sequence == "single_race" && g.laps == 2 && g.cars.size() == 2 && g.cars[0].paint == 3 && g.cars[1].label == "nsx_r_02");
-    CHECK(g.steps.size() == 120);
-    CHECK(g.steps[119][1].position.x == 59.5f && g.steps[119][1].gear == 2 && g.steps[119][0].lap == 1 && g.steps[61][0].brake_lamps);
-    CHECK(g.steps[50][0].wheels[2].spin == f.steps[50][0].wheels[2].spin && g.steps[50][1].wheels[3].surface == 7);
-    CHECK(g.steps[0][0].ground_drop == 0.1f && g.steps[119][1].ground_drop == 0.11f && g.other.empty()); // (the figures' section)
-    CHECK(g.steps[50][0].wheels[1].smoke < 0); // (no wheel's smoke and dust: no section, none read)
-    // The wheels' smoke and dust (the DUST section), a byte a wheel.
-    for (int s = 0; s < 120; ++s)
-        for (race::CarState& c : f.steps[size_t(s)])
-            for (int w = 0; w < 4; ++w) c.wheels[w].smoke = w == 3 ? -1.0f : float(s % 5) * 0.25f;
-    const race::ReplayFile d = race::ReplayFile::decode(f.encode());
-    CHECK(std::fabs(d.steps[7][1].wheels[0].smoke - 0.5f) < 0.005f && d.steps[9][0].wheels[2].smoke == 1.0f);
-    CHECK(d.steps[10][0].wheels[1].smoke == 0.0f && d.steps[10][0].wheels[3].smoke < 0 && d.other.empty());
+    CHECK(g.world_record() && *g.world_record() == (Bytes{1, 2, 3, 4}) && !g.recording());
     // A cut file.
     bool threw = false;
     try {
         race::ReplayFile::decode(ByteSpan(b).first(b.size() / 2));
     } catch (const std::exception&) {
+        threw = true;
+    }
+    CHECK(threw);
+    // A file of the states' layout: known as a replay, refused as too old.
+    Bytes old = b;
+    old[7] = '1';
+    CHECK(race::ReplayFile::is_replay(old));
+    bool too_old = false;
+    try {
+        race::ReplayFile::decode(old);
+    } catch (const race::ReplayTooOld&) {
+        too_old = true;
+    }
+    CHECK(too_old);
+}
+
+// A race's log (race/race_log.h): the steps' inputs, only the changed ones written, read back bit for bit with their pad
+// frames; the operations between them in their order with their bytes.
+TEST(race_log_round_trip) {
+    race::LogWriter w;
+    race::PadRecord pad;
+    for (size_t k = 0; k < pad.bytes.size(); ++k) pad.bytes[k] = u8(k * 7);
+    std::vector<std::vector<race::CarInput>> steps;
+    for (int s = 0; s < 50; ++s) {
+        std::vector<race::CarInput> in(3);
+        in[0].steer = float(s % 7) * 0.1f - 0.3f, in[0].throttle = s > 10 ? 1.0f : 0.0f, in[0].shift_up = s == 20;
+        in[0].pad = &pad;
+        pad.bytes[0] = u8(s / 5);
+        in[2].computer = true, in[2].steer_angle = s < 25 ? std::numeric_limits<float>::quiet_NaN() : 0.25f, in[2].shift_lock = 3;
+        w.step(in, s < 5, true, u32(s < 5 ? 5 - s : 0));
+        steps.push_back(in);
+        if (s == 30) {
+            race::ByteWriter b;
+            b.s32v(1), b.s32v(-4);
+            w.op(race::LogOp::SetCrossings, b);
+        }
+    }
+    CHECK(w.steps() == 50);
+    race::LogReader r(w.bytes());
+    int s = 0, crossings = 0;
+    pad.bytes[0] = 0;
+    while (!r.done()) {
+        race::ByteReader p;
+        const race::LogOp op = r.next(p);
+        if (op == race::LogOp::SetCrossings) {
+            CHECK(s == 31 && p.s32v() == 1 && p.s32v() == -4);
+            ++crossings;
+            continue;
+        }
+        CHECK(op == race::LogOp::Step);
+        const race::LoggedStep& st = r.step(p);
+        CHECK(st.inputs.size() == 3 && st.hold == (s < 5) && st.player_by_computer && st.hold_left == u32(s < 5 ? 5 - s : 0));
+        CHECK(st.inputs[0].steer == steps[size_t(s)][0].steer && st.inputs[0].throttle == steps[size_t(s)][0].throttle);
+        CHECK(st.inputs[0].shift_up == (s == 20) && st.inputs[0].pad && st.inputs[0].pad->bytes[0] == u8(s / 5) && st.inputs[0].pad->bytes[5] == 35);
+        CHECK(!st.inputs[1].pad && st.inputs[1].throttle == 0 && !st.inputs[1].computer);
+        CHECK(st.inputs[2].computer && st.inputs[2].shift_lock == 3 && (s < 25 ? std::isnan(st.inputs[2].steer_angle) : st.inputs[2].steer_angle == 0.25f));
+        ++s;
+    }
+    CHECK(s == 50 && crossings == 1);
+    // Unchanged inputs are not written again: a log of a still race is a few bytes a step.
+    race::LogWriter still;
+    std::vector<race::CarInput> none(6);
+    for (int k = 0; k < 100; ++k) still.step(none, false, true, 0);
+    CHECK(still.bytes().size() < 100 * 16);
+    // A cut log.
+    bool threw = false;
+    try {
+        race::LogReader cut(ByteSpan(w.bytes()).first(w.bytes().size() - 3));
+        race::ByteReader p;
+        while (!cut.done())
+            if (cut.next(p) == race::LogOp::Step) cut.step(p);
+    } catch (const FormatError&) {
         threw = true;
     }
     CHECK(threw);

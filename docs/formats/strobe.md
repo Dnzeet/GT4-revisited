@@ -427,7 +427,11 @@ light set 0x66 alone, 0x65, 0x67 and 0x68 off: ambient 0.3, diffuse 0.5, specula
 view matrix of the moment into the record's +0x60, the parameter the course's scene lights take from Env0 +0xAD0 (0x397F18):
 a light from above the trophy, whose camera sits at the origin); ✔ by picture against the original's bronze, 18-round4-gt `license_b1_whole_test_page_to_bronze_result.mp4`:
 copper, light and dark faces), through a lens 50 degrees high (0x49AC00:
-0.1 .. 100 m, the 640 x 448 picture's aspect), the whole picture then put into the panel's box; three
+0.1 .. 100 m, the 640 x 448 frame's aspect 1.4286, or 640 x 336's 1.9048 with the wide flag 0x6184F0), drawn into a
+640 x 224 picture of its own that is then laid over the whole frame (0x3E1FF0 sizes the target from the display's own width and
+height; 0x3E0FF8 draws the picture from (0, 0) to that size). The TropyPanel record's box is not used: the movie's callback
+only says when the trophy is drawn. At rest the trophy stands about a third of the frame high (✔ the original's bronze,
+11-license-tt `b1_pass_result_live_scene.png`: 150 of 480 lines; ✔ ours by picture, the same); three
 passes a frame averaged, the motion stepped half a frame between them. The motion (0x3E18D0, stepped
 by 0x3E1A80, each value v += ((target - v) x gain + rate) x dt): the place's z from -0.5 to -2.5 at
 gain 0.5 (0.35 for kinds 1, 2), the turn about y at the rate of a spin easing to 60 degrees a second

@@ -6338,15 +6338,9 @@ private:
             }
         }
         if (!trophy_) return;
-        // The panel's box (the movie's external record: 282 x 270 about its place) holds the whole
-        // 640 x 448 picture the trophy is drawn in.
-        const SDL_FRect c = RaceHud::canvas();
-        const float k = c.h / 480.0f, w = 282.3f * panel.scale * k, h = 270.5f * panel.scale * k;
-        SDL_FRect rect{c.x + panel.x * k - w / 2, c.y + panel.y * k - h / 2, w, h};
-        // Prologue's (0x3D99C0: the same motion, 0x3DA130) is drawn over the whole picture.
-        if (prologue_license_) rect = c;
-        const render::Mat4 proj = render::perspective(race::LicenseTrophy::kFovDegrees * 3.14159265f / 180, race::LicenseTrophy::kAspect, race::LicenseTrophy::kNear,
-                                                      race::LicenseTrophy::kFar);
+        // The trophy's 640 x 448 picture covers the whole frame (0x3E1FF0), wherever the movie puts its panel: the canvas.
+        const SDL_FRect rect = RaceHud::canvas();
+        const render::Mat4 proj = race::LicenseTrophy::projection();
         // Its own light (0x3E1780, light set 0x66 alone: ambient 0.3, diffuse and specular 0.5, from above in the trophy's view).
         static const render::ItemLights kTrophyLight = [] {
             render::ItemLights l;

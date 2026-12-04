@@ -664,14 +664,20 @@ private:
             question_.ask("Save the game's textures?", {"Every car's, course's and figure's texture as a PNG picture,", "a few minutes and about a gigabyte, into", Ui::elide(dump_dir(*a), 340)}, "Save", "Cancel",
                           [this, a] { dump_.start(*a, dump_dir(*a)); });
         });
-        rows_.action("Add a PCSX2 texture pack", "use its existing folder", "choose its folder", [this, a] {
-            if (pack_picking_) return;
-            if (a->scripted()) {
-                if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
-                return;
-            }
-            pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
-            if (!pack_picking_) say("A folder picker could not be shown.", true);
+        rows_.action("Add a PCSX2 texture pack", "folder or ZIP", "choose a source", [this, a] {
+            if (pack_picking_ || job_ || dump_.running()) return;
+            question_.ask("Add a PCSX2 texture pack",
+                          {"Choose a folder to use it in place, or a ZIP to unpack into Mods."},
+                          "Choose ZIP", "Choose folder",
+                          [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); },
+                          [this, a] {
+                              if (a->scripted()) {
+                                  if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
+                                  return;
+                              }
+                              pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
+                              if (!pack_picking_) say("A folder picker could not be shown.", true);
+                          });
         });
         if (!app.vfs() || app.vfs()->mods().empty()) return;
         rows_.heading("The upper one wins where two change the same file");

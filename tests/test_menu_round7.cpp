@@ -268,15 +268,14 @@ TEST(menu_replay_file_sections) {
     race::ReplayFile f;
     f.course = "somewhere", f.sequence = "license", f.laps = 1;
     f.cars.push_back({"a_car", 2});
-    f.steps.assign(3, std::vector<race::CarState>(1));
     const race::ReplayFile bare = race::ReplayFile::decode(f.encode());
-    CHECK(bare.title.empty() && bare.submode == -1 && bare.picture.empty() && bare.other.empty() && bare.steps.size() == 3);
+    CHECK(bare.title.empty() && bare.submode == -1 && bare.picture.empty() && bare.other.empty() && bare.cars.size() == 1);
     f.title = "A run", f.mode = "GTMODE_LICENSE_B", f.submode = 1, f.time_ms = 11166, f.bspec = true;
     f.picture.assign(64 * 64, 0xFF336699u);
     f.other.emplace_back(0x444C5052u, Bytes{1, 2, 3});
     const race::ReplayFile g = race::ReplayFile::decode(f.encode());
     CHECK(g.title == f.title && g.mode == f.mode && g.submode == 1 && g.time_ms == 11166 && g.bspec && g.picture == f.picture && g.other == f.other);
-    CHECK(g.steps.size() == 3 && g.course == "somewhere");
+    CHECK(g.cars.size() == 1 && g.course == "somewhere");
 }
 
 // The keyboard page's text: letters go where the caret is, the arrow keys move it, backspace takes the letter before it.

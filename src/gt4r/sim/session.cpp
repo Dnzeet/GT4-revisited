@@ -376,6 +376,16 @@ int Session::crossings(size_t car) const {
     return crossings_set_ ? int(cars_[car].laps) : std::max(0, states_[car].lap + 1);
 }
 
+bool Session::crossings_change(size_t car, int n) const {
+    return car < cars_.size() && (!crossings_set_ || cars_[car].laps != decltype(cars_[car].laps)(n));
+}
+
+bool Session::rank_change(size_t car, int place) const { return car < cars_.size() && cars_[car].rank != gt3r::s8(place); }
+
+bool Session::rolling_counts(size_t car) const {
+    return car < cars_.size() && gt4_rules_ && !prologue_ && gx_[car].start.rolling_steps > 0;
+}
+
 void Session::set_rank(size_t car, int place) {
     if (car < cars_.size()) cars_[car].rank = gt3r::s8(place);
 }

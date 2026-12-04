@@ -59,7 +59,9 @@ car's parts placed from a state), `drive_camera.*` and `replay_script.*` (the vi
 lists, the billboards, the lamp glows, the sun and the smoke are the shared engine's layouts
 and go to its own code as they are. `rail_simulation.*` is a stand-in that runs the cars along
 the road's line. The app's part is `app/screen_race.cpp` (the *Drive* screen) and
-`app/race_hud.*` (the display's drawing).
+`app/race_hud.*` (the display's drawing). A replay is the race run again: `app/race_world.*` logs every step's inputs and
+every change made to the race (`race/race_log.*`), `app/world_record.*` keeps that with what the race was built from, and a
+replay restarts the race from it and steps it by the log (docs/formats/race_flow.md "Saved replays").
 
 ## Loading a race
 

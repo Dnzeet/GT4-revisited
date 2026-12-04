@@ -9,6 +9,7 @@
 // coordinates). to_gtm1() rewrites a model set as the GTM1 block that says the same, which
 // the shared engine's decoder (formats/model/gtm1.h) turns into a scene::Model.
 
+#include "formats/model/build_cache.h"
 #include "formats/model/gtm1.h"
 #include "gt4r/base/types.h"
 #include "scene/model.h"
@@ -143,5 +144,20 @@ struct Options {
 gt3r::scene::Model build_model(ByteSpan mdls, const Options& opt = {}, const std::string& name = {});
 // The same with the shared decoder's own options (courses: its render-state and alpha-test handling).
 gt3r::scene::Model build_model(ByteSpan mdls, const gt3r::gtm1::Options& opt, const Scene& scene, const std::string& name);
+
+// The same for several builds of a set under one scene (its levels of detail, its models, its lists of texture sets): the
+// set is converted once, and what the builds share of it decoded once. One thread's.
+class Converted {
+public:
+    // `shared`: pictures other sets' builds may use too (it must live as long as this; none: this set's own).
+    Converted(ByteSpan mdls, const Scene& scene, gt3r::gtm1::SharedBuilds* shared = nullptr);
+    Converted(const Converted&) = delete; // (the cache knows the block by its place)
+    Converted& operator=(const Converted&) = delete;
+    gt3r::scene::Model build(gt3r::gtm1::Options opt, const std::string& name);
+
+private:
+    const Bytes block_;
+    gt3r::gtm1::BuildCache cache_; // of block_'s bytes: gone before them
+};
 
 } // namespace gt4r::mdls

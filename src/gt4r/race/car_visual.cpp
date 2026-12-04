@@ -18,9 +18,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <set>
 
 namespace gt4r::race {
@@ -181,7 +181,7 @@ void weigh_reflections(scene::Model& m, bool by_draw, float c0, float c1) {
 
 // A set's model at every level of detail it has (at most `levels`) as one model, the meshes
 // tagged with their level.
-scene::Model build_levels(ByteSpan set, int model, const mdls::Scene& sc, int levels, int texture_list, const std::string& name) {
+scene::Model build_levels(mdls::Converted& set, int model, int levels, int texture_list, const std::string& name) {
     scene::Model out;
     out.name = name;
     for (int lod = 0; lod < levels; ++lod) {
@@ -189,7 +189,7 @@ scene::Model build_levels(ByteSpan set, int model, const mdls::Scene& sc, int le
         o.node = model;
         o.run.lod = lod;
         o.run.texture_lod = texture_list;
-        scene::Model m = mdls::build_model(set, o, sc, name);
+        scene::Model m = set.build(o, name);
         for (scene::Mesh& mesh : m.meshes) mesh.lod = lod;
         gt3r::course::append_model(out, std::move(m));
     }
@@ -357,6 +357,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         body = painted;
     }
     const u32 body_models = mdls::read_header(body).models;
+    gt3r::gtm1::SharedBuilds shared; // the small texture sets and cut-outs the car's sets have in common
 
     if (const LodSwitch sw = lod_switch(body); sw.at) lod_centre_ = {sw.centre[0], sw.centre[1], sw.centre[2]}, lod_size_ = sw.size, lod_levels_ = sw.levels;
     far_wheel_face_ = walk_program(body).wheel_face;
@@ -372,7 +373,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             wing_place_ = {f[0], f[1], f[2]}, wing_scale_ = f[3] * 0.5f;
             mdls::Scene ws;
             ws.resolve_callbacks = true;
-            scene::Model m = build_levels(opt.wing, 0, ws, 3, 0, name + "/wing");
+            mdls::Converted wing(opt.wing, ws, &shared);
+            scene::Model m = build_levels(wing, 0, 3, 0, name + "/wing");
             for (const scene::Mesh& mesh : m.meshes) wing_lods_ = std::max(wing_lods_, mesh.lod + 1);
             if (!m.meshes.empty()) to_gpu(wing_, std::move(m));
         }
@@ -459,14 +461,15 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         base.morph_weights = weights;
         base.registers = still_registers[size_t(brake)];
         base.turned = turned;
-        scene::Model m = build_levels(body, 0, base, kLevels, 0, name);
+        mdls::Converted converted(body, base, &shared);
+        scene::Model m = build_levels(converted, 0, kLevels, 0, name);
         if (!far_body.empty()) {
             mdls::Scene sc = base;
             sc.outside_sets[mdls::kWheelFaceSlot] = far_set;
             gt3r::gtm1::Options o = car_options();
             o.node = 0;
             o.run.lod = 2;
-            scene::Model far = mdls::build_model(far_body, o, sc, name);
+            scene::Model far = mdls::Converted(far_body, sc, &shared).build(o, name);
             for (scene::Mesh& mesh : far.meshes) mesh.lod = 2;
             gt3r::course::append_model(m, std::move(far));
         }
@@ -539,7 +542,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         mdls::Scene sc = body_scene(false, opt.lamp_level);
         sc.callback_values[u16(11 + w)] = 0;
         sc.only_inside = 11 + w;
-        scene::Model m = build_levels(body, 0, sc, kLevels, 0, name + "/brake");
+        mdls::Converted parts(body, sc, &shared);
+        scene::Model m = build_levels(parts, 0, kLevels, 0, name + "/brake");
         // The disc's glow: the added shapes among them, which the program draws under the colour scale
         // (1, 1, 1, glow) callback 11 + w sets (0x453798); an item of its own whose alpha is the glow.
         scene::Model glow = m;
@@ -562,7 +566,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         mdls::Scene sc = body_scene(false, opt.lamp_level);
         sc.callback_values[u16(20 + k)] = 0;
         sc.only_inside = int(20 + k);
-        scene::Model m = build_levels(body, 0, sc, kLevels, 0, name + "/link");
+        mdls::Converted parts(body, sc, &shared);
+        scene::Model m = build_levels(parts, 0, kLevels, 0, name + "/link");
         bool any = false;
         for (const scene::Mesh& mesh : m.meshes) any |= !mesh.indices.empty();
         if (any) to_gpu(link_parts_[k], std::move(m));
@@ -571,6 +576,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     // as a left wheel with the outer face at x = 0.
     if (fitted_rim || !wheel_set.empty()) {
         const u32 wheel_models = fitted_rim ? 4 : mdls::read_header(wheel_set).models;
+        std::map<u32, mdls::Converted> tires;                                // by the set's place in the file
+        std::array<std::optional<mdls::Converted>, 2 * kWheelLevels> wheels; // by level and turning
         for (u32 w = 0; w < 4 && w < wheel_models; ++w) {
             const int axle = int(w / 2), side = int(w & 1);
             const u32 tire_at = c.tire[axle] ? c.tire[axle] : c.tire[0];
@@ -583,7 +590,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     mdls::Scene ts;
                     ts.resolve_callbacks = true;
                     // The turning tire is the set's second list of pictures.
-                    scene::Model tire = build_levels(tire_set, th.models > u32(side) ? side : 0, ts, kWheelLevels, th.texture_lists > 1 ? turning : 0, "tire");
+                    mdls::Converted& converted = tires.try_emplace(tire_at, tire_set, ts, &shared).first->second;
+                    scene::Model tire = build_levels(converted, th.models > u32(side) ? side : 0, kWheelLevels, th.texture_lists > 1 ? turning : 0, "tire");
                     reshape_tire(tire, spec.tire_width[axle], spec.rim_radius[axle], spec.tire_radius[axle]);
                     gt3r::course::append_model(both, std::move(tire));
                 }
@@ -595,10 +603,12 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     ws.resolve_callbacks = true;
                     ws.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet + 2 * lod + turning;
                     ws.wheel_face = turning; // the set the level asks for (the rear wheels' own on some sets)
+                    std::optional<mdls::Converted>& converted = wheels[size_t(2 * lod + turning)];
+                    if (!fitted_rim && !converted) converted.emplace(wheel_set, ws, &shared);
                     gt3r::gtm1::Options o = car_options();
                     o.node = int(w);
                     o.run.lod = lod;
-                    scene::Model wheel = fitted_rim ? *fitted_rim : mdls::build_model(wheel_set, o, ws, "wheel");
+                    scene::Model wheel = fitted_rim ? *fitted_rim : converted->build(o, "wheel");
                     for (scene::Mesh& mesh : wheel.meshes) mesh.lod = lod;
                     if (fitted_rim ? (w & 1) != 0 : is_mirror_model(wheel_set, w)) mirror_z(wheel);
                     gt3r::course::append_model(both, std::move(wheel));
@@ -623,6 +633,14 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             // (the menus' rim from the disc: the showroom wheel's file or the showroom model's own set; not a mod's GLB rim,
             // whose picture is its own, nor the race's set standing in)
             const bool menu_set = !near_rim && !near_set.empty() && near_set.data() != wheel_set.data();
+            std::map<u32, mdls::Converted> tires; // by the set's place in the file
+            std::optional<mdls::Converted> wheels;
+            if (!near_rim && wheel_models) {
+                mdls::Scene ws;
+                ws.resolve_callbacks = true;
+                ws.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet;
+                wheels.emplace(near_set, ws, &shared);
+            }
             for (u32 w = 0; w < 4 && w < wheel_models; ++w) {
                 const int axle = int(w / 2), side = int(w & 1);
                 const u32 tire_at = mc.tire[axle] ? mc.tire[axle] : mc.tire[0];
@@ -633,16 +651,14 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     const mdls::Header th = mdls::read_header(tire_set);
                     mdls::Scene ts;
                     ts.resolve_callbacks = true;
-                    tire = build_levels(tire_set, th.models > u32(side) ? side : 0, ts, 1, 0, "tire");
+                    mdls::Converted& converted = tires.try_emplace(tire_at, tire_set, ts, &shared).first->second;
+                    tire = build_levels(converted, th.models > u32(side) ? side : 0, 1, 0, "tire");
                     reshape_tire(tire, spec.tire_width[axle], spec.rim_radius[axle], spec.tire_radius[axle]);
                 }
                 {
-                    mdls::Scene ws;
-                    ws.resolve_callbacks = true;
-                    ws.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet;
                     gt3r::gtm1::Options o = car_options();
                     o.node = int(w);
-                    wheel = near_rim ? *near_rim : mdls::build_model(near_set, o, ws, "wheel");
+                    wheel = near_rim ? *near_rim : wheels->build(o, "wheel");
                     for (scene::Mesh& mesh : wheel.meshes) mesh.lod = 0;
                     // A menus' rim whose image is lit from one side (formats/model/rim_light.h: the menus never turn their
                     // rims): that light evened out round the axle (+x), as the rim turns here; an evenly lit one is left.
@@ -696,11 +712,11 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     // The shadows: model 1, the body's shape, which the race throws flat along the light, and
     // model 2, the shadow under the car (flat, at y = 0). Black shapes whose vertex alpha is
     // their strength.
+    mdls::Converted shadows(body, body_scene(false, 1), &shared);
     for (u32 k = 0; k < 3 && body_models > k + 1; ++k) {
-        mdls::Scene sc = body_scene(false, 1);
         gt3r::gtm1::Options o;
         o.node = int(k + 1);
-        shadow_src_[k] = mdls::build_model(body, o, sc, name + "/shadow");
+        shadow_src_[k] = shadows.build(o, name + "/shadow");
         if (mod && mod->fit) gt3r::fit_body(shadow_src_[k], *mod->fit);
     }
     mounts_ = read_camera_mounts(file);

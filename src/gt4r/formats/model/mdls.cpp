@@ -823,6 +823,13 @@ gt3r::scene::Model build_model(ByteSpan mdls, const gt3r::gtm1::Options& opt, co
     return gt3r::gtm1::decode_gtm1(block, opt, name);
 }
 
+Converted::Converted(ByteSpan mdls, const Scene& scene, gt3r::gtm1::SharedBuilds* shared) : block_(to_gtm1(mdls, nullptr, scene)), cache_(shared) {}
+
+gt3r::scene::Model Converted::build(gt3r::gtm1::Options opt, const std::string& name) {
+    opt.cache = &cache_;
+    return gt3r::gtm1::build_model(cache_.model(block_), opt, name);
+}
+
 gt3r::scene::Model build_model(ByteSpan mdls, const Options& opt, const std::string& name) {
     const Bytes block = to_gtm1(mdls, nullptr, opt.scene);
     gt3r::gtm1::Options o;

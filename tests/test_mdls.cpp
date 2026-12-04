@@ -11,6 +11,7 @@
 #include "gt4r/formats/model/model_script.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 
 using namespace gt4r;
@@ -79,6 +80,36 @@ Bytes make_set() {
 
 bool near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
 
+// Equal in every bit in what the options below decode: the vertices, the indices, the primitives in their order, the pictures.
+bool same_model(const gt3r::scene::Model& a, const gt3r::scene::Model& b) {
+    if (a.name != b.name || a.meshes.size() != b.meshes.size() || a.textures.size() != b.textures.size()) return false;
+    for (size_t i = 0; i < a.textures.size(); ++i) {
+        const gt3r::scene::Texture &s = a.textures[i], &t = b.textures[i];
+        if (s.name != t.name || s.width != t.width || s.height != t.height || s.clamp_u != t.clamp_u || s.clamp_v != t.clamp_v || s.no_mips != t.no_mips ||
+            s.nearest != t.nearest || !(s.rgba == t.rgba))
+            return false;
+    }
+    const auto bits = [](const auto& x, const auto& y) { return std::memcmp(&x, &y, sizeof x) == 0; };
+    for (size_t i = 0; i < a.meshes.size(); ++i) {
+        const gt3r::scene::Mesh &x = a.meshes[i], &y = b.meshes[i];
+        if (x.name != y.name || x.lod != y.lod || x.node != y.node || !bits(x.transform, y.transform) || x.vertices.size() != y.vertices.size() ||
+            x.indices != y.indices || x.primitives.size() != y.primitives.size())
+            return false;
+        for (size_t k = 0; k < x.vertices.size(); ++k)
+            if (!bits(x.vertices[k], y.vertices[k])) return false;
+        for (size_t k = 0; k < x.primitives.size(); ++k) {
+            const gt3r::scene::Primitive &p = x.primitives[k], &q = y.primitives[k];
+            if (p.first_index != q.first_index || p.index_count != q.index_count || p.texture != q.texture || p.flags != q.flags || !bits(p.alpha_ref, q.alpha_ref) ||
+                std::memcmp(&p.material, &q.material, offsetof(gt3r::scene::Material, valid)) != 0 || p.material.valid != q.material.valid ||
+                p.material.specular_local != q.material.specular_local || p.env_rows != q.env_rows || !bits(p.env_c0, q.env_c0) || !bits(p.env_c1, q.env_c1) ||
+                p.env_kind != q.env_kind || !bits(p.under_ref, q.under_ref) || !bits(p.under_alpha, q.under_alpha) || !bits(p.uv_region, q.uv_region) ||
+                p.fog_own != q.fog_own || !bits(p.fog_rgb, q.fog_rgb))
+                return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 TEST(mdls_becomes_gtm1) {
@@ -114,6 +145,9 @@ TEST(mdls_becomes_gtm1) {
     // The whole set through the shared decoder.
     const gt3r::scene::Model m = mdls::build_model(set);
     CHECK(m.meshes.size() == 1 && m.meshes[0].indices.size() == 6);
+    // The same from a conversion kept for several builds.
+    mdls::Converted converted(set, mdls::Scene{});
+    CHECK(same_model(converted.build({}, ""), m) && same_model(converted.build({}, ""), m));
 
     // A truncated block and a program with a command no table has.
     bool threw = false;
@@ -205,6 +239,49 @@ TEST(disc_models_decode) {
             std::printf("  hond0077: %zu reflection passes by the draw's factors, %zu constant\n", by_draw, plain);
         }
     }
+}
+
+// Every 20th race car's sets, built from one conversion a scene with the pictures shared (as CarVisual does) and each build
+// on its own: the same models.
+TEST(disc_shared_conversions_build_the_same) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().game != Game::GT4) continue;
+        size_t seen = 0, builds = 0, differ = 0;
+        for (const gt3r::Volume::Entry& e : disc->volume().entries()) {
+            if (e.path.compare(0, 8, "car/lod/") != 0 || e.path.find('.') != std::string::npos || seen++ % 20 != 0) continue;
+            const Bytes f = disc->volume().read(e);
+            gt3r::gtm1::SharedBuilds shared;
+            for (size_t at : mdls::find_model_sets(f)) {
+                const ByteSpan set = ByteSpan(f).subspan(at);
+                const mdls::Header h = mdls::read_header(set);
+                for (int brake = 0; brake < 2; ++brake) {
+                    mdls::Scene sc;
+                    sc.resolve_callbacks = true;
+                    sc.callback_values[0] = brake;
+                    sc.outside_sets[mdls::kWheelFaceSlot] = h.texture_sets > u32(mdls::kWheelFaceSet) ? mdls::kWheelFaceSet : -1;
+                    mdls::Converted converted(set, sc, &shared);
+                    for (u32 model = 0; model < h.models; ++model)
+                        for (int lod = 0; lod < 3; ++lod) {
+                            gt3r::gtm1::Options o;
+                            o.node = int(model);
+                            o.run.lod = lod;
+                            o.run.texture_lod = h.texture_lists > 1 ? lod & 1 : 0;
+                            o.program_alpha_test = o.weighted_reflection = o.gs_mip_levels = o.program_cull = true;
+                            ++builds;
+                            if (same_model(converted.build(o, "set"), mdls::build_model(set, o, sc, "set"))) continue;
+                            ++differ;
+                            std::printf("  %s +0x%zx model %u level %d differs\n", e.path.c_str(), at, model, lod);
+                        }
+                }
+            }
+        }
+        std::printf("  %zu builds compared\n", builds);
+        CHECK(differ == 0);
+        ran |= builds > 0;
+    }
+    if (!ran) SKIP("no Gran Turismo 4 disc");
 }
 
 TEST(course_container_reads) {

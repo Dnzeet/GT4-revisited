@@ -91,13 +91,15 @@ DriverModels::DriverModels(render::GpuContext& ctx, ByteSpan set, const std::str
     models_.resize(parts_.size());
     stored_.resize(parts_.size());
     if (!bones_.empty()) skin_ = mdls::SkinTable::of(set);
+    if (parts_.empty()) return;
+    mdls::Converted converted(set, mdls::Scene{});
     for (size_t i = 0; i < parts_.size(); ++i) {
         gt3r::gtm1::Options o;
         o.node = int(parts_[i].model);
         o.program_alpha_test = true;
         o.weighted_reflection = true;
         o.gs_mip_levels = true;
-        gt3r::scene::Model m = mdls::build_model(set, o, mdls::Scene{}, name + "/driver");
+        gt3r::scene::Model m = converted.build(o, name + "/driver");
         bool any = false;
         for (const gt3r::scene::Mesh& mesh : m.meshes) any |= !mesh.indices.empty();
         if (!any) continue;

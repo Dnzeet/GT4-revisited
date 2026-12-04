@@ -4008,6 +4008,7 @@ public:
     std::pair<u32, u32> read_controls(App& app, bool directions_taken) {
         const bool mine = !race_->watched() && !race_->replaying();
         player_input_ = input::read_player(app.input(), 0, wheel_, !mine ? input::Mode::Watch : directions_taken ? input::Mode::DriveNoDirections : input::Mode::Drive);
+        if (mine && app.touch_camera()) player_input_.views |= input::RaceInput::kPlayView; // (the on-screen CAM, on every layout)
         const std::pair<u32, u32> down{player_input_.views & ~last_views_, player_input_.menu & ~last_menu_};
         // Up (BUTTON_GHOST): the best lap's ghost shown or hidden.
         if (mine && (player_input_.special & ~last_special_ & input::RaceInput::kGhost)) race_->toggle_ghost();

@@ -199,6 +199,8 @@ public:
         const int held = c.action_held(gt3r::TouchAction::NextSong) ? 1 : c.action_held(gt3r::TouchAction::PreviousSong) ? -1 : 0;
         return {touch_ui_ ? pressed : 0, touch_ui_ ? held : 0};
     }
+    // The on-screen controls' CAM held this frame (input::take_touch_camera): the race's Change view.
+    bool touch_camera() const { return touch_camera_; }
     bool scripted() const { return scripted_; } // opens nothing on the screen, reads no real input (settings/run_mode.h)
     bool recording() const { return recorder_ != nullptr; } // --record: a video of the run (video/video_recorder.h)
     const std::string& config_path() const { return config_path_; }
@@ -324,6 +326,7 @@ private:
     bool touch_ui_ = false;
     gt3r::TouchOverlay touch_;
     bool touch_top_row_ = false;
+    bool touch_camera_ = false; // (touch_camera)
     void place_touch_top(bool row); // the menu layout's top buttons at the sides (the game's menus) or in a row (races)
     gt3r::UiRect back_button_{};          // the page's "< Back" as last drawn (set_back_button), empty when none
     std::optional<gt3r::platform::DisplayInsets> display_insets_;

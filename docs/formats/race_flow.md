@@ -457,7 +457,8 @@ The program's Save Replay runs the project `labomode` with `next_menu_arg` =
 rebuild does the same with every race it runs (`app/world_record.*`, `race/race_log.*`): the race world logs every step's
 inputs (each car's input that changed since its last, with the player's pad frame) and every change the race makes to it
 between steps (crossings, ranks, finishes, starts released, B-spec's commands, the pit menu's requests and choices, the
-driving mode, refuelling), in their order. Its record is what the race was built from at its last restart (the set-up and
+driving mode, refuelling), in their order; a change that leaves the race as it is (a car's crossings or place set to what
+they are, a rolling start's count run out) is left out. Its record is what the race was built from at its last restart (the set-up and
 its entries, their overrides, the players' choices, B-spec's commands, whether the computer drives the player's car), the
 log, and each car's place at the log's end. A replay restarts the race from the record and steps it by the log a step
 ahead of the step shown (the states it shows, and the next one the frames between steps and the photo pause blend toward,

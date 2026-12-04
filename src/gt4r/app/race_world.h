@@ -190,15 +190,15 @@ public:
     int start_back(size_t car, float course_v) const; // (at that place on the lap: a replay's first state)
     // The race's count of a car's crossings of the line, for the simulation (F +0x4AC).
     void set_back_crossings(size_t car, u8 n) {
-        const LogScope log(*this, race::LogOp::SetBackCrossings, {s32(car), n});
+        const LogScope log(*this, race::LogOp::SetBackCrossings, {s32(car), n}, session_ && session_->back_crossings_change(car, n));
         if (session_) session_->set_back_crossings(car, n);
     }
     void set_crossings(size_t car, int n) {
-        const LogScope log(*this, race::LogOp::SetCrossings, {s32(car), n});
+        const LogScope log(*this, race::LogOp::SetCrossings, {s32(car), n}, session_ && session_->crossings_change(car, n));
         if (session_) session_->set_crossings(car, n);
     }
     void set_rank(size_t car, int place) {
-        const LogScope log(*this, race::LogOp::SetRank, {s32(car), place});
+        const LogScope log(*this, race::LogOp::SetRank, {s32(car), place}, session_ && session_->rank_change(car, place));
         if (session_) session_->set_rank(car, place);
     }
     // A rolling start (an entry with a start speed): each such car is held to the start's pace until it is
@@ -207,7 +207,7 @@ public:
     // With the game's simulation the session holds the cars itself (F +0x467 = 1, the aids' start pace 0x3F7880 /
     // 0x3F76E8) and lets each go (0x345228, 0x3F37B8); the stand-in simulation is held here.
     bool count_rolling(size_t car) {
-        const LogScope log(*this, race::LogOp::CountRolling, {s32(car)});
+        const LogScope log(*this, race::LogOp::CountRolling, {s32(car)}, session_ && session_->rolling_counts(car));
         return session_ && session_->count_rolling(car);
     }
     // A car's run is over (ai::Field::finish; the session's driver kind follows its driver's each step). False: no driver.
@@ -633,7 +633,8 @@ private:
     };
     std::vector<Command> commands_;
     // The log (race/race_log.h): written as the race runs from its last restart; what the race was built from then, to build it
-    // again. A call from outside the world (not one of its own methods' calls) is logged, unless a record is playing back.
+    // again. A call from outside the world (not one of its own methods' calls) is logged, unless a record is playing back or
+    // the call changes nothing (the crossings, the rank or the back crossings set as they are, a rolling count run out).
     race::LogWriter log_;
     struct Start {
         WorldSetup setup;
@@ -657,8 +658,9 @@ private:
         RaceWorld& w;
         bool outer;
         explicit LogScope(RaceWorld& world) : w(world), outer(world.log_depth_++ == 0 && !world.playing_) {}
-        LogScope(RaceWorld& world, race::LogOp op, std::initializer_list<s32> values) : LogScope(world) {
-            if (!outer) return;
+        // `changes`: false when the call leaves the race as it is (it is not logged: played back or not, the race is the same).
+        LogScope(RaceWorld& world, race::LogOp op, std::initializer_list<s32> values, bool changes = true) : LogScope(world) {
+            if (!outer || !changes) return;
             race::ByteWriter b;
             for (s32 v : values) b.s32v(v);
             w.log_.op(op, b);

@@ -49,7 +49,15 @@ builds the table's address), each table by v1.01's code first, then Japan's own 
 | 0x6A3C88, 0x6A3C50 | the speedometer's faces, km/h and mph | 0x69A140, 0x69A108 | 0x6A3BE8, 0x6A3BB0 |
 
 Korea's tables hold v1.01's values; its picture pack is `race_display/gt4/KR/` and its only race text table
-`rtext/raceKR.rt2`. `gt4tool tables <disc> survey` makes the sites from candidate code, and `gt4tool tables <disc>
+`rtext/raceKR.rt2`.
+
+The pack's folder is the program's language (Japan's 0x61BEC8, read by 0x394FE8; v1.01's 0x624978). Japan's program sets it
+from the console's language at boot (0x42ECA0) and from a loaded game's Option +0x0C (0x42ED68), and its Option reset
+(0x42EEC0) copies it into a new game's language (+0x0C) and `language_for_unit` (+0x10): a new game on Japan's disc is in
+`JP`. Japan's disc carries a pack per language, but only `JP/` and `TW/` have all 13 dial faces its tables name; its `US/`
+pack (193,312 bytes) and its other languages' packs have 5 (`rev_6000`, `rev_8000`, `rev_9000`, `speed_320km`,
+`speed_160mph`). A game in another language draws the dials the other faces serve (`speed_80km`, `speed_240km`, `rev_4000`,
+`rev_5000`, `rev_7000`, `rev_10000`, `rev_12000`, `rev_18000`) without their scales. `gt4tool tables <disc> survey` makes the sites from candidate code, and `gt4tool tables <disc>
 find` looks for a survey's sites in another disc's program.
 
 ## Screen units

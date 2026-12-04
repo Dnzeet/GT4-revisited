@@ -69,8 +69,10 @@ void GameState::option_defaults(const std::string& region) {
     options["unit_velocity"] = std::string(imperial ? "MPH" : "KMPH");
     options["unit_power"] = std::string(region == "us" ? "HP" : region == "uk" ? "BHP" : "PS");
     options["unit_torque"] = std::string(region == "us" || region == "uk" ? "FTLB" : "KGFM");
-    // Japan's reset (0x42EEC0): language_for_unit the console's language, the units by it.
-    if (!unit_language.empty()) options["language_for_unit"] = unit_language, units_by_language(unit_language);
+    // Japan's reset (0x42EEC0): the language (+0x0C) and language_for_unit (+0x10) both the console's language (the
+    // program's language 0x61BEC8), the units by it. The language picks the race display's pictures and words
+    // (race_display/gt4/<language>/display.gpb): on Japan's disc only JP's pack has every dial face.
+    if (!unit_language.empty()) options["language"] = options["language_for_unit"] = unit_language, units_by_language(unit_language);
 }
 
 namespace {

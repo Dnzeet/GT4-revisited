@@ -10,6 +10,7 @@
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/picture_scale.h"
+#include "gt4r/race/rim_texture_transfer.h"
 #include "gt4r/formats/model/mdls_skin.h"
 #include "gt4r/formats/model/car_model.h"
 #include "gt4r/formats/model/mdls.h"
@@ -631,6 +632,25 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                         if (const std::optional<double> lit = gt3r::rim_light_one_sidedness(wheel); lit && *lit > kOneSidedRim) gt3r::even_rim_light(wheel);
                     if (is_mirror_model(near_set, w)) mirror_z(wheel);
                 }
+                // The race wheel's colors on the showroom rim (race/rim_texture_transfer.h): the same wheel's nearest level,
+                // its still face, built and placed as the race's.
+                if (!opt.showroom_rim_own_colors && w < mdls::read_header(wheel_set).models) try {
+                        mdls::Scene rs;
+                        rs.resolve_callbacks = true;
+                        rs.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet;
+                        rs.wheel_face = 0;
+                        gt3r::gtm1::Options o = car_options();
+                        o.node = int(w);
+                        o.run.lod = 0;
+                        scene::Model race = mdls::build_model(wheel_set, o, rs, "wheel");
+                        if (is_mirror_model(wheel_set, w)) mirror_z(race);
+                        // (on the surfaces facing within 60 degrees of the axle: the spoke sides and the barrel keep their own)
+                        const RimTransfer t = take_race_rim_colors(wheel, race, 60.0f);
+                        LOG_INFO("Car %s: showroom wheel %u: %zu texels from the race wheel's picture, %zu from their nearest, %zu kept", name.c_str(), w,
+                                 t.texels, t.filled, t.kept);
+                    } catch (const std::exception& e) {
+                        LOG_WARN("Car %s: the race wheel's colors for showroom wheel %u: %s", name.c_str(), w, e.what());
+                    }
                 // The spin blur's filter masks: the rim's disc a little beyond its farthest vertex (half a centimetre, in
                 // units of the rim's radius), with a sidewall to the tire's inner ring.
                 const gt3r::race::RimDisc disc = gt3r::race::rim_disc(wheel);

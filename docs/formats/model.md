@@ -416,7 +416,13 @@ first harmonic round the axle over its mean) has that light evened out round the
 engine's `formats/model/rim_light.h`); an evenly lit image is left as it is. ❓ Whether Gran Turismo 4's menu rims carry
 painted light as Gran Turismo 3's do (about 0.04 there) is not measured: their spokes are modelled and lit by the
 showroom's lights. Prologue's cars (Gran Turismo 3's layout) take the engine's own rule: a menus' rim stood in for the
-race's always evened out (`CarModelOptions::even_menu_rim_light`).
+race's always evened out (`CarModelOptions::even_menu_rim_light`). Then the showroom rim takes the race wheel's colors
+(`race/rim_texture_transfer.h`), on the surfaces facing within 60 degrees of the axle: the race wheel's model of the same wheel
+is built at level 0 with its still face, both in units of the rim's radius with the outer face at x = 0, and each texel such a
+showroom triangle draws takes the race picture's color at its point (the race triangle under it across the axle, the nearest
+along it), its own alpha kept; texels without the race wheel behind them, and those between the picture's drawn parts, take the
+nearest such color. The spoke sides, the barrel and the lip's inner wall keep the showroom picture's. The cars named in the save
+folder's `car wheel texture choice.txt` (Developer tools' Car wheel texture choice) keep the showroom picture whole.
 
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake

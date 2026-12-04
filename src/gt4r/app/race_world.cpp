@@ -33,6 +33,7 @@
 #include "gt4r/race/light_model.h"
 #include "gt4r/race/mod_car_body.h"
 #include "gt4r/race/pit_scene.h"
+#include "gt4r/settings/wheel_choice.h"
 #include "gt4r/race/road_reflection.h"
 #include "gt4r/race/sections.h"
 #include "gt4r/race/start_rule.h"
@@ -192,6 +193,8 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
     // The open bodies (car/open/<model>): by the race's cars, its course's surface and the split screen (race::open_body).
     const bool dirt_course = !app.db()->prologue() && race::course_start(*app.db(), setup.course).kind == 2;
     const bool showroom_wheels = app.video().showroom_wheels; // ([video] showroom_wheels)
+    // The cars whose showroom wheels keep their own texture (Developer tools' Car wheel texture choice, in the save folder).
+    const std::vector<std::string> own_rims = showroom_wheels ? settings::load_wheel_choice(app.save_dir()) : std::vector<std::string>{};
     for (const WorldEntry& e : setup.entries) {
         const size_t index = size_t(&e - setup.entries.data());
         const db::CarEntry* entry = nullptr;
@@ -253,6 +256,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 job.showroom_car = app.vfs()->read("car/menu/" + entry->model);
                 if (job.showroom_car && car::CarFile::is_car(*job.showroom_car)) {
                     o.showroom_car = *job.showroom_car;
+                    o.showroom_rim_own_colors = std::binary_search(own_rims.begin(), own_rims.end(), gt3r::to_lower(entry->label));
                     if (!wheel.empty()) job.showroom_wheel = app.vfs()->read("wheel/menu/" + wheel);
                     if (job.showroom_wheel) o.showroom_wheel = *job.showroom_wheel;
                 }

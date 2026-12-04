@@ -56,13 +56,56 @@ version = 1.0
   categories if your pack is intended for more than road tires, and save and reload
   the car before publishing. Share your original assets or a disc-referencing list.
 
-## Shared GLB wheel packs
+## GLB wheel pack ZIPs
 
-The shared engine already documents an authoring format using `wheels/<label>.ini`,
-GLB rim models, an optional PNG shop tile, and a brand. See
-[Wheel mods in the shared engine](../engine/gt3r/docs/MODDING.md#adding-wheels).
-That format needs GT4R integration before it can supply the GT Auto wheel shop.
-The integration needs to register each enabled `for_sale` wheel under a stable
-database ID, merge catalog entries across enabled mods, use the supplied tile or
-a generated fallback, and draw the GLB rim through GT4R's showroom and race
-paths. The normal ZIP installer can distribute those files.
+Use this format for original wheels exported as binary glTF from Blender or
+another 3D editor. Enable a GT4R build with GLB wheel-pack support and install the
+ZIP through **Settings → Mods → Install a mod**. The wheel appears for 500
+credits in **GT Auto → Wheel Shop → Today’s Specials**. Re-enter GT Mode after
+installing or changing the pack so GT Auto refreshes its catalog.
+
+Put one definition in `wheels/` for each rim. Paths in the definition are relative
+to the mod folder.
+
+```text
+my_glb_wheels/
+  mod.ini
+  wheels/
+    mesh_racer.ini
+  models/
+    mesh_racer.glb
+  pictures/
+    mesh_racer.png
+```
+
+```ini
+[wheel]
+label = mesh_racer
+brand = My Wheel Studio
+model = models/mesh_racer.glb
+picture = pictures/mesh_racer.png
+for_sale = yes
+```
+
+- Keep the label unique and stable across releases. Use up to 32 lowercase
+  letters, digits, and underscores. Saves use an ID derived from the label.
+  If two enabled packs provide the same label, mod priority selects the model.
+- `model` serves both views. Use `menu` and `race` to supply separate GLB models,
+  for example to reduce detail on track. The shared loader also accepts the
+  optional `[shape]` settings for depth, dish, and lip.
+- Model the rim at unit radius, with the axle along X and the outside face at
+  X = 0 facing +X in glTF coordinates. The game scales the rim and supplies
+  the tire and brake components. Embed any textures as PNG.
+- The optional `picture` is a transparent PNG shop icon. A 52 × 52 angled
+  thumbnail fits the original artwork. The shop shows the label if no icon is
+  supplied.
+- A brand is required for a sale listing by the shared format. GT4R lists
+  these wheels under **Today’s Specials**. `for_sale = no` keeps a definition
+  out of that list.
+- If a wheel pack is disabled, the car uses its original rims. Re-enable
+  the pack with the same label to restore the fitted wheel. Use the same pack
+  on machines that need to display the custom rim.
+
+See [Wheel mods in the shared engine](../engine/gt3r/docs/MODDING.md#adding-wheels)
+for material and rim-shape details. Use the native MDLS format above for GT4
+disc wheels and native model sets.

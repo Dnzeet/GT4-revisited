@@ -218,6 +218,10 @@ race screen's `open_photo` / `update_photo`.
   and the camera aimed at the place again (0x36EA98, 0x36EA50); the photo's pictures take the camera's view between the two at
   their time (CameraManager::vf2 -> CameraVariable::vf16 0x3796C8): a panning shot, the car sharp, ✔ ours by picture against the
   plain shutter's; without a focused place it is the plain shutter); L2 the white balance; R1 the aperture; R2 the shutter speed.
+  Cross alone is the plain shutter with or without a focused place: the camera still over the step, the moving cars streaked
+  and the scenery sharp (the pad's +0x55 sets only the camera's shutter byte +0x1BA; the carrying asks +0x1BB, which only
+  L1 + Cross's +0x56 sets, with +0x6F the manual focus and +0x70 a place found). A replay run again from its record has the
+  step after the one shown run when the pause opens (the photo's cars between the two, the carrying, a film's second frame).
 - **A step of the camera** (`CameraShot::vf10` 0x37FFB0; begun by vf39 0x37FBE0): the eye's height by up to 0.05 m a step
   (faster over 30 steps, 0x36F6A0); the zoom by the right stick up and down, up to 5 % a step (18 steps), between the closest view
   (2 atan(0.35 / d): a 0.7 m stretch, at least 2 degrees, set once a camera) and 83.2 degrees; the check of the new view (0x380C50 ->

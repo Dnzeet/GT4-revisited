@@ -6,6 +6,7 @@
 
 #include "base/log.h"
 #include "base/config.h"
+#include "vfs/mod_wheels.h"
 
 #include <algorithm>
 #include <charconv>
@@ -425,6 +426,43 @@ const std::vector<std::string>& SpecDb::oem_shop_wheels() {
         additions.emplace_back(id, Bytes(template_row.begin(), template_row.end()));
         names.entries.emplace_back(label, id);
         if (!hidden.count(label)) oem_wheels_.push_back(label);
+    }
+    const auto is_glb_wheel = [&](const std::string& path) {
+        try {
+            const auto data = read_(path);
+            return data && gt3r::is_glb_rim(gt3r::unwrap_rim(*data));
+        } catch (const std::exception& error) {
+            LOG_WARN("Mod wheel %s: %s", path.c_str(), error.what());
+            return false;
+        }
+    };
+    for (const auto& wheel : gt3r::mod_wheels(read_)) {
+        if (!wheel.error.empty() || !gt3r::disc_rim(wheel.menu_file()).empty() ||
+            !gt3r::disc_rim(wheel.race_file()).empty() || names.id(wheel.label))
+            continue;
+        // GT4's stock wheel models need not have a shop row on the disc.
+        if (read_("wheel/menu/" + wheel.label) || read_("wheel/lod/" + wheel.label)) {
+            LOG_WARN("Mod wheel %s: label already belongs to a native wheel", wheel.label.c_str());
+            continue;
+        }
+        if (!is_glb_wheel("wheel/" + wheel.label) ||
+            (wheel.menu_file() != wheel.race_file() && !is_glb_wheel("menu/wheel/" + wheel.label))) {
+            LOG_WARN("Mod wheel %s: a wheel model is not a binary glTF rim", wheel.label.c_str());
+            continue;
+        }
+        // Derive the row from the label so installing or reordering other packs
+        // does not change an equipped wheel's save ID.
+        u32 hash = 2166136261u;
+        for (const unsigned char ch : wheel.label) hash = (hash ^ ch) * 16777619u;
+        const u32 id = 0x40000000u | (hash & 0x3fffffffu);
+        if (!rows.row(id).empty() || names.label(id)) {
+            LOG_WARN("Mod wheel %s: save ID collision, choose another label", wheel.label.c_str());
+            continue;
+        }
+        const ByteSpan template_row = rows.row_at(0);
+        additions.emplace_back(id, Bytes(template_row.begin(), template_row.end()));
+        names.entries.emplace_back(wheel.label, id);
+        if (wheel.for_sale) oem_wheels_.push_back(wheel.label);
     }
     rows.add_rows(std::move(additions));
     return oem_wheels_;

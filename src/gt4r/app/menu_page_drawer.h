@@ -6,6 +6,8 @@
 
 #include "gt4r/app/app.h"
 #include "formats/pcsx2_textures.h"
+#include "formats/png_reader.h"
+#include "base/file.h"
 #include "gt4r/app/kanji_cells.h"
 #include "gt4r/app/menu_image_key.h"
 #include "gt4r/app/mod_car_pictures.h"
@@ -360,16 +362,31 @@ private:
             slot = std::make_unique<gt3r::Tex1::Image>(std::move(*own));
         return slot.get();
     }
-    // A wheel without a shop icon can use the disc's own face texture, which
-    // is also used to draw the wheel face at a distance.
+    // Native wheels can use their face texture. GLB packs can supply a PNG tile.
     const gt3r::Tex1::Image* wheel_picture(const std::string& wheel) {
-        const std::string key = "wheel/menu/" + wheel;
-        if (const auto it = disk_images_.find(key); it != disk_images_.end()) return it->second.get();
-        auto& slot = disk_images_[key];
+        const u32 generation = app_ ? app_->mods_generation() : 0;
+        if (generation != wheel_generation_) {
+            wheel_images_.clear();
+            wheel_generation_ = generation;
+        }
+        if (const auto it = wheel_images_.find(wheel); it != wheel_images_.end()) return it->second.get();
+        auto& slot = wheel_images_[wheel];
         if (!vfs_) return nullptr;
         try {
-            const auto file = vfs_->read(key);
-            if (!file) return nullptr;
+            const auto file = vfs_->read("wheel/menu/" + wheel);
+            if (!file) {
+                const auto& wheels = vfs_->mod_wheels();
+                const auto it = std::find_if(wheels.begin(), wheels.end(), [&](const auto& mod) {
+                    return mod.label == wheel && mod.error.empty() && !mod.picture.empty();
+                });
+                if (it != wheels.end())
+                    if (const auto png = gt3r::read_host_file(it->picture)) {
+                        auto image = gt3r::decode_png(*png, 1024);
+                        slot = std::make_unique<gt3r::Tex1::Image>(
+                            gt3r::Tex1::Image{image.width, image.height, std::move(image.rgba)});
+                    }
+                return slot.get();
+            }
             const gt3r::ByteSpan bytes = *file;
             const auto sets = gt3r::find_tex1_sets(bytes);
             if (sets.empty()) return nullptr;
@@ -1081,7 +1098,8 @@ private:
         float from = 0;
     };
     std::map<const LiveWidget*, Clock> clocks_;
-    std::map<std::string, std::unique_ptr<gt3r::Tex1::Image>> disk_images_;
+    std::map<std::string, std::unique_ptr<gt3r::Tex1::Image>> wheel_images_, disk_images_;
+    u32 wheel_generation_ = 0;
     std::set<std::string> tried_;
     std::string page_;
 };

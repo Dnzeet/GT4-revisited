@@ -246,6 +246,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             if (!wheel.empty() && car::CarFile::is_car(*file)) {
                 const std::string wheel_path = (showroom ? "wheel/menu/" : "wheel/lod/") + wheel;
                 job.wheel = app.vfs()->read(wheel_path);
+                if (!job.wheel) job.wheel = app.vfs()->read((showroom ? "menu/wheel/" : "wheel/") + wheel);
                 if (!job.wheel) LOG_WARN("Race car %s: no wheel model %s", entry->label.c_str(), wheel_path.c_str());
             }
             if (job.wheel) o.wheel = *job.wheel;
@@ -255,6 +256,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 if (job.showroom_car && car::CarFile::is_car(*job.showroom_car)) {
                     o.showroom_car = *job.showroom_car;
                     if (!wheel.empty()) job.showroom_wheel = app.vfs()->read("wheel/menu/" + wheel);
+                    if (!wheel.empty() && !job.showroom_wheel) job.showroom_wheel = app.vfs()->read("menu/wheel/" + wheel);
                     if (job.showroom_wheel) o.showroom_wheel = *job.showroom_wheel;
                 }
             }

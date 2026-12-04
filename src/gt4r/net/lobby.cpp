@@ -151,6 +151,9 @@ void Lobby::poll() {
     }
     publish(); // (a guest's record goes out once the host accepted it)
     refresh();
+    // A guest enters the barrier as it joins, before the host's record (its round) has come: joining a session past its
+    // first race, it takes the host's round once that record is here, or the host would wait for it forever.
+    if (!host() && heard(0) && mine_.sync > 0 && mine_.sync < round()) change([r = round()](Member& m) { m.sync = r; });
     fetch_packages();
     if (!host()) return;
     // The host: no more players than the pages hold, none while the menus of this round are over.

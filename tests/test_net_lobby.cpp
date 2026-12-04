@@ -164,6 +164,16 @@ TEST(net_lobby_conditions) {
     CHECK(!a.lost());
     b.end();
     CHECK(pump({&p.a}, [&] { return a.lost() && a.count() == 1; }));
+    // He comes back to the host's lobby of round 2, entering the barrier as he joins (the lobby page's way), and readies:
+    // he takes the host's round, and the host's race waits for nobody.
+    std::string error;
+    CHECK(p.b.session.join("127.0.0.1:" + std::to_string(p.a.session.port()), "Two", "", 0, &error));
+    b.begin("Two");
+    b.enter_sync();
+    b.change([](net::Member& m) { m.choice = some_choice("gto_90"), m.sequence = 8; });
+    a.change([](net::Member& m) { m.choice = some_choice("nsx_r_02"), m.sequence = 8; });
+    CHECK(pump({&p.a, &p.b}, [&] { return a.count() == 2 && a.member(1).sequence == 8 && a.member(1).choice && b.heard(0); }));
+    CHECK(pump({&p.a, &p.b}, [&] { return b.mine().sync == 2 && a.member(1).sync == 2 && a.waiting_for().empty(); }));
 }
 
 TEST(net_lobby_host_leaves) {

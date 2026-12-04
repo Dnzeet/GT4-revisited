@@ -247,7 +247,20 @@ TEST(save_card_image) {
     CHECK(dirs.size() == 2 && dirs[0].name == "BASCUS-97102GAMEDATA" && dirs[1].name == "BASCUS-97328GAMEDATA");
     // The game's files in the order the game writes them.
     CHECK(dirs[1].files.size() >= 2 && dirs[1].files[0].name == "garage" && dirs[1].files[1].name == "BASCUS-97328GAMEDATA");
-    for (const Bytes* from : {&image, &both}) {
+    // The same card as a 16 MB card (the superblock's cluster count gives the size) and as a
+    // 32 MB one without its spare bytes, as emulators make them.
+    auto larger = [&image](u32 clusters, bool spare) {
+        Bytes big = image;
+        big.resize(size_t(clusters) * 2 * 528, 0xFF);
+        std::memcpy(&big[0x30], &clusters, 4);
+        if (spare) return big;
+        Bytes plain;
+        for (size_t p = 0; p < big.size(); p += 528) plain.insert(plain.end(), big.begin() + std::ptrdiff_t(p), big.begin() + std::ptrdiff_t(p + 512));
+        return plain;
+    };
+    const Bytes big = larger(16384, true), big_plain = larger(32768, false);
+    CHECK(save::is_card_image(big) && big.size() == 0x1080000 && save::is_card_image(big_plain) && big_plain.size() == 0x2000000);
+    for (const Bytes* from : {&image, &both, &big, &big_plain}) {
         fs::remove_all(dir / "b");
         const save::CardImageResult r = save::import_card(*from, (dir / "b").string());
         CHECK(r.ok);

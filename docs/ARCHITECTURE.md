@@ -65,9 +65,12 @@ replay restarts the race from it and steps it by the log (docs/formats/race_flow
 
 ## Loading a race
 
-`app/race_world.cpp` reads the cars' files, then decodes their shapes on threads
-(`CarVisual::make_unuploaded`: a few cars ahead, the first of them while the course is read)
-and hands them to the GPU on the main thread, a car's equal pictures once. What several parts
+`app/race_world.cpp` reads the cars' files; a few threads decode their shapes
+(`CarVisual::make_unuploaded`), each car's from when its own files are read, while the main
+thread goes on to the course; every car may be decoded before the first is handed over. The
+main thread hands them to the GPU, a car's equal pictures once, and decodes cars too while the
+one it needs is not ready. The course's triangles for the
+sight tests are sorted on a thread of their own (`CourseScene::occluder`). What several parts
 of a race read is worked out once: the program unpacked (`Disc::program_image`, begun on a
 thread as the disc opens; every `sim::Program` of a disc holds that one image), the sound banks
 of the race's cars (`audio::EngineBanks`), the triangles of a road by cells of the ground for

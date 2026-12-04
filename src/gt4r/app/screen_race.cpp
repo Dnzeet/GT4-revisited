@@ -1638,6 +1638,10 @@ public:
     // The sequence keeps it for its next runs (0x3C0B30 keeps the run's best lap, 0x3C08C0 gives it to the next run's race:
     // the race information's +0x98, +0x94). A license test's run is its lap, from its start to its end; a graded run faster
     // than the ghost's becomes the ghost of the next run (report_result: ghost_run_graded). Up (BUTTON_GHOST) shows or hides it.
+    // A training test (tests 5, 10 and 15 behind a pace car: RaceTraining, a RaceSinglePlayer) has none: its class keeps
+    // RaceBase's empty virtuals 64 and 67 (no ghost loaded, no best lap kept), and its sequence (0x114E38) calls neither
+    // 0x3C0B30 nor 0x3C08C0. A section test's moving start drives the car for the player until it takes the section's start
+    // (handing_over): its lap, and its ghost's, begin as the car is handed over.
     // Here the ghost's entry is a car of its own on a session of its own (sim::Session::solo: the player's car as the lap's
     // crossing left it, alone on the course), stepped with the lap's records; ❓ a lap the computer drove (B-spec, a scripted
     // run) is not kept: its record is the driver's decision, not a controller's frame. ❓ The look (see-through at a half) is
@@ -1706,7 +1710,8 @@ public:
     }
     void begin_ghost(bool watched_or_demo) {
         const std::string& q = setup_.sequence;
-        ghost_on_ = ghost_option_ && !watched_or_demo && !gt3_road_ && world_->session() && (q == "time_trial" || q == "freerun" || q == "license");
+        const bool license = q == "license" && setup_.conductor != race::Conductor::Training;
+        ghost_on_ = ghost_option_ && !watched_or_demo && !gt3_road_ && world_->session() && (q == "time_trial" || q == "freerun" || license);
         ghost_frames_.clear(), ghost_given_.clear(), ghost_flags_ = 0, ghost_sections_.clear(), ghost_seed_.reset(), ghost_lap_open_ = false, ghost_run_done_ = false, ghost_pads_ = true;
         ghost_held_ = false, ghost_release_at_ = -1, ghost_held_inputs_.clear();
         ghost_run_ = {}, ghost_at_ = 0;
@@ -1762,7 +1767,8 @@ public:
         ghost_flags_ = world_->session()->given(0).pit_flags; // (the pit flow's, after the step: the next step's)
         bool start = false;
         if (license) {
-            start = !hold && !ghost_lap_open_ && !ghost_run_done_;
+            // (not while the race drives the car for the player: no controller's frame to keep)
+            start = !hold && !handing_over() && !ghost_lap_open_ && !ghost_run_done_;
         } else if (c.counter != ghost_counter_) {
             // A crossing of the line: the lap just completed kept when it is the best so far; a new lap begins.
             if (c.counter > ghost_counter_ && ghost_lap_open_ && ev.lap_done(0) && c.last_lap_ms > 0) keep_ghost(c.last_lap_ms);

@@ -215,8 +215,10 @@ events and liveries are not read.
 
 **PCSX2 texture packs** can be added in Settings > Mods. **Choose folder** registers the folder containing
 `replacements/` (or `replacements/` itself), so keep the folder available while the mod is on. **Choose ZIP**
-unpacks an archive into Mods. The ZIP can have `replacements/` at its root or inside its only top-level folder,
-with no `mod.ini` required. A pack's `replacements/` folder placed in a
+unpacks an archive into Mods, with no `mod.ini` required. The ZIP can have `replacements/` at its root or inside its
+only top-level folder. A ZIP of PCSX2's own `textures` folder works too: each `textures/<serial>/` holding
+`replacements/` becomes a mod named after the serial, as does a `<serial>/` holding `replacements/` inside the ZIP's
+only top-level folder. Only `replacements/` is unpacked; PCSX2's `dumps/` is left out. A pack's `replacements/` folder placed in a
 mod's folder (`mods/<name>/replacements/`) works too. Both PCSX2's current picture names and its older ones are
 recognized. The game lists the pack's pictures when it reads the mods folder (at start, on adding a pack, and on coming
 back to the game with the Mods page open) and reads each picture the first time its texture loads. Where two mods replace the same texture the upper one

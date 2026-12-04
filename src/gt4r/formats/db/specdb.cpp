@@ -5,8 +5,10 @@
 #include "gt4r/formats/db/specdb_prologue.h"
 
 #include "base/log.h"
+#include "base/config.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstring>
 
 namespace gt4r::db {
@@ -359,8 +361,78 @@ std::optional<Bytes> SpecDb::race_file(u32 race_row) {
     return read_(folder_ + name);
 }
 
+const std::vector<std::string>& SpecDb::oem_shop_wheels() {
+    if (oem_wheels_ready_ || prologue_) return oem_wheels_;
+    oem_wheels_ready_ = true;
+    const auto* wheel_table = table("WHEEL");
+    const auto* wheel_labels = labels("WHEEL");
+    if (!wheel_table || !wheel_labels || wheel_table->size() == 0) return oem_wheels_;
+
+    // Keep the prototype's Evo VI RS wheel ID for cars that already have it fitted.
+    constexpr const char* legacy_evo = "mits0028";
+    std::map<u32, std::string> requested{{1, legacy_evo}};
+    std::set<std::string> hidden{legacy_evo};
+    if (const auto data = read_("wheel/oem-shop.ini")) {
+        const auto ini = gt3r::IniDocument::parse(
+            std::string_view(reinterpret_cast<const char*>(data->data()), data->size()));
+        if (const auto* section = ini.find("wheels"))
+            for (const auto& [slot, label] : section->entries) {
+                u32 number = 0;
+                const auto [end, error] = std::from_chars(slot.data(), slot.data() + slot.size(), number);
+                if (error == std::errc{} && end == slot.data() + slot.size() && number >= 2 && number <= 65535)
+                    requested.emplace(number, label);
+            }
+    }
+
+    // User slots have a separate ID range from the original prototype's mod slots.
+    // Negative slots retain an equipped wheel's ID while hiding it from the shop.
+    if (const auto data = read_("wheel/oem-selection.ini")) {
+        const auto ini = gt3r::IniDocument::parse(
+            std::string_view(reinterpret_cast<const char*>(data->data()), data->size()));
+        if (const auto* section = ini.find("wheels"))
+            for (const auto& [label, value] : section->entries) {
+                int slot = 0;
+                const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), slot);
+                if (error != std::errc{} || end != value.data() + value.size() || slot == 0 || slot < -65535 || slot > 65535)
+                    continue;
+                if (label == legacy_evo) {
+                    if (slot > 0) hidden.erase(label);
+                    continue;
+                }
+                if (slot < 0) hidden.insert(label);
+                requested.emplace(0x01000000u + u32(slot < 0 ? -slot : slot), label);
+            }
+    }
+
+    auto& rows = *tables_.at("WHEEL");
+    auto& names = *labels_.at("WHEEL");
+    std::vector<std::pair<u32, Bytes>> additions;
+    std::set<std::string> seen;
+    for (const auto& [slot, label] : requested) {
+        if (label.size() != 8 || label.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
+            !seen.insert(label).second || !read_("wheel/menu/" + label) || !read_("wheel/lod/" + label))
+            continue;
+        if (const auto existing = names.id(label)) {
+            if (!rows.row(*existing).empty() && !hidden.count(label)) oem_wheels_.push_back(label);
+            continue;
+        }
+        const u32 id = 0x20000000u + slot;
+        if (!rows.row(id).empty() || names.label(id)) {
+            LOG_WARN("OEM wheel %s: slot %u is already in use", label.c_str(), slot);
+            continue;
+        }
+        const ByteSpan template_row = rows.row_at(0);
+        additions.emplace_back(id, Bytes(template_row.begin(), template_row.end()));
+        names.entries.emplace_back(label, id);
+        if (!hidden.count(label)) oem_wheels_.push_back(label);
+    }
+    rows.add_rows(std::move(additions));
+    return oem_wheels_;
+}
+
 const Table* SpecDb::table(const std::string& name) {
     prepare_mods();
+    if (name == "WHEEL") oem_shop_wheels();
     auto it = tables_.find(name);
     if (it == tables_.end()) {
         std::optional<Table> t;
@@ -375,6 +447,7 @@ const Table* SpecDb::table(const std::string& name) {
 
 const Labels* SpecDb::labels(const std::string& name) {
     prepare_mods();
+    if (name == "WHEEL") oem_shop_wheels();
     auto it = labels_.find(name);
     if (it == labels_.end()) {
         std::optional<Labels> l;

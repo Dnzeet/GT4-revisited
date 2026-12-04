@@ -9,6 +9,7 @@
 #include "gt4r/app/kanji_cells.h"
 #include "gt4r/app/menu_image_key.h"
 #include "gt4r/app/mod_car_pictures.h"
+#include "gt4r/app/wheel_icon.h"
 
 #include "base/log.h"
 #include "formats/text/charset.h"
@@ -289,14 +290,28 @@ private:
     // whole picture. `held`: the picture itself; else `path`'s of the page, or with `from_disk` of the disc.
     void image(const std::string& path, const Rect& at, const std::vector<Rgba>& colors, float opacity, bool add, const SDL_FPoint* uv = nullptr,
                bool from_disk = false, const gt3r::Tex1::Image* held = nullptr) {
-        const gt3r::Tex1::Image* img = held ? held : path.empty() ? nullptr : from_disk ? disk_image(path) : pack_image(path);
+        bool generated_wheel = false;
+        const gt3r::Tex1::Image* img = held ? held : path.empty() ? nullptr : from_disk ? disk_image(path) : pack_image(path, generated_wheel);
         SDL_Texture* t = texture(img, path);
-        if (!t) return;
+        if (!t) {
+            constexpr std::string_view prefix = "image/piece/wheel_mini/";
+            if (page_ == "WheelShopRoot" && path.starts_with(prefix) && path.ends_with(".png")) {
+                const std::string wheel = path.substr(prefix.size(), path.size() - prefix.size() - 4);
+                Widget fallback{"TextFace", {}};
+                menu::Property label;
+                label.name = "text";
+                label.type = "string";
+                label.values = {wheel == "mits0028" ? "Evo VI RS" : wheel};
+                fallback.properties.push_back(std::move(label));
+                text(fallback, at, opacity, at);
+            }
+            return;
+        }
         SDL_SetTextureColorMod(t, 255, 255, 255);
         SDL_SetTextureAlphaMod(t, 255);
-        const bool corners = colors.size() >= 4;
-        const Rgba tint = colors.empty() ? Rgba{} : colors[0];
-        const SDL_BlendMode blend = add ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND;
+        const bool corners = !generated_wheel && colors.size() >= 4;
+        const Rgba tint = generated_wheel || colors.empty() ? Rgba{} : colors[0];
+        const SDL_BlendMode blend = add && !generated_wheel ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND;
         if (m_.identity() && !uv && !corners && at.w >= 0 && at.h >= 0) {
             SDL_SetTextureColorMod(t, tint.r, tint.g, tint.b);
             SDL_SetTextureAlphaMod(t, u8(std::clamp(tint.a * opacity, 0.0f, 255.0f)));
@@ -314,9 +329,21 @@ private:
         quad(t, at, uv ? uv : whole, c, blend);
     }
     // A picture of the page's packs; a mod car's stands in by its body car's, a mod maker's is its own (mod_car_pictures.h).
-    const gt3r::Tex1::Image* pack_image(const std::string& path) {
+    const gt3r::Tex1::Image* pack_image(const std::string& path, bool& generated_wheel) {
         const gt3r::Tex1::Image* img = project_->image(page_, path);
-        if (img || (path.find("piece/car_") == std::string::npos && path.find("piece/tune") == std::string::npos)) return img;
+        if (img) return img;
+        constexpr std::string_view wheel_prefix = "image/piece/wheel_mini/";
+        if (page_ == "WheelShopRoot" && path.starts_with(wheel_prefix) && path.ends_with(".png")) {
+            // The Evo RS steel rim shares its face texture with the disc's mits0024 wheel,
+            // whose shop picture is available even when mits0028 has no entry.
+            if (path == "image/piece/wheel_mini/mits0028.png")
+                if (const auto* shared_icon = project_->image(page_, "image/piece/wheel_mini/mits0024.png"))
+                    return shared_icon;
+            img = wheel_picture(path.substr(wheel_prefix.size(), path.size() - wheel_prefix.size() - 4));
+            generated_wheel = img != nullptr;
+            return img;
+        }
+        if (path.find("piece/car_") == std::string::npos && path.find("piece/tune") == std::string::npos) return nullptr;
         const std::string key = page_ + "|" + path;
         if (const auto it = mod_pack_images_.find(key); it != mod_pack_images_.end()) return it->second.get();
         std::unique_ptr<gt3r::Tex1::Image>& slot = mod_pack_images_[key];
@@ -333,6 +360,33 @@ private:
             slot = std::make_unique<gt3r::Tex1::Image>(std::move(*own));
         return slot.get();
     }
+    // A wheel without a shop icon can use the disc's own face texture, which
+    // is also used to draw the wheel face at a distance.
+    const gt3r::Tex1::Image* wheel_picture(const std::string& wheel) {
+        const std::string key = "wheel/menu/" + wheel;
+        if (const auto it = disk_images_.find(key); it != disk_images_.end()) return it->second.get();
+        auto& slot = disk_images_[key];
+        if (!vfs_) return nullptr;
+        try {
+            const auto file = vfs_->read(key);
+            if (!file) return nullptr;
+            const gt3r::ByteSpan bytes = *file;
+            const auto sets = gt3r::find_tex1_sets(bytes);
+            if (sets.empty()) return nullptr;
+            const auto data = bytes.subspan(sets.front());
+            const auto set = gt3r::Tex1::parse(data);
+            if (set.textures.empty()) return nullptr;
+            gt3r::GsMemory gs;
+            set.upload(data, gs);
+            auto picture = set.decode(gs, 0);
+            if (picture.width == 0 || picture.width != picture.height) return nullptr;
+            slot = std::make_unique<gt3r::Tex1::Image>(angled_wheel_icon(picture));
+        } catch (const std::exception& error) {
+            LOG_WARN("Wheel picture %s: %s", wheel.c_str(), error.what());
+        }
+        return slot.get();
+    }
+
     // A picture face's `from_disk` picture: a Tex1 file of the disc (`piece/nation_bg/japan.img`).
     const gt3r::Tex1::Image* disk_image(const std::string& path) {
         std::unique_ptr<gt3r::Tex1::Image>& slot = disk_images_[path];

@@ -240,6 +240,16 @@ DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opa
 and a picture of part of a texture is placed into a picture of the whole at the same scale. From the command line:
 `gt4tool pcsx2-pack <disc> <PCSX2 textures/<serial> folder> <mod folder>`.
 
+**OEM wheels** selected in the Car Database appear at the end of GT Auto's
+**Today’s Specials** list, including the Evo VI RS Tommi Mäkinen Edition steel wheels
+when selected. They use the existing wheel purchase and fitting flow.
+
+To add another car's wheels, highlight it in **Car Database** and press **Select** or
+click **OEM wheel**. The button is available for cars with separate showroom and race
+wheel models. Press it again to remove the wheel from the shop. Wheels already fitted
+remain in the save. The shop uses the disc icon when available and can use the wheel's
+face texture to generate an angled icon when the disc has no matching artwork.
+
 **Mod cars** are text files, `mods/<name>/cars/<label>.ini`, each naming a car of the disc it is made from (its donor)
 and what is different; the file format is GT3 Revisited's (its MODDING.md, "Adding cars"), with this game's limits:
 

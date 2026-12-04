@@ -119,6 +119,7 @@ public:
     };
     bool car_wheels(const std::string& car_label, WheelLayout& out);
     std::vector<CourseEntry> courses();
+    const std::vector<std::string>& oem_shop_wheels();
 
     // The mods' cars (mod_cars.h): the cars of the files the reader lists (gt3r::Vfs::kModCarsList), worked out when the first
     // table, label list or pool is read and added to each as it is. `makers` (menu::ProgramTables::makers) match a car's
@@ -156,6 +157,8 @@ public:
 
 private:
     void prepare_mods();
+    bool oem_wheels_ready_ = false;
+    std::vector<std::string> oem_wheels_;
     Reader read_;
     std::string folder_, language_;
     bool prologue_ = false;

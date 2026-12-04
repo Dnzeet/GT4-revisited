@@ -13,10 +13,13 @@
 #include "gt4r/menu/project.h"
 
 #include "base/log.h"
+#include "base/file.h"
+#include "base/config.h"
 #include "formats/tex1.h"
 
 #include <algorithm>
 #include <cmath>
+#include <charconv>
 #include <cstdio>
 #include <future>
 #include <map>
@@ -77,7 +80,7 @@ private:
     }
 };
 
-enum Hit { kCarRow = 1, kTab, kSort, kPanel, kList, kExport };
+enum Hit { kCarRow = 1, kTab, kSort, kPanel, kList, kExport, kOemWheel };
 
 class DatabaseScreen : public Screen {
 public:
@@ -137,6 +140,7 @@ public:
         if (m.pressed(PadButton::Cross)) in_panel_ = true;
         if (m.pressed(PadButton::Square)) next_sort();
         if (m.pressed(PadButton::Start) && can_export(app)) export_car(app);
+        if (m.pressed(PadButton::Select)) toggle_oem_wheel(app);
         const int n = int(order_.size());
         int step = m.vertical();
         if (m.pressed(PadButton::R1)) step = 10;
@@ -160,11 +164,12 @@ public:
             return;
         }
         export_shown_ = can_export(app);
+        wheel_label_ = oem_wheel_label(app);
         render_list(ui);
         render_panel(app, ui);
         ui.footer(in_panel_ ? "{Up/Down}: scroll  {Left/Right}: tab  {Triangle}: back to the list"
                             : std::string("{Up/Down}: car  {L1}/{R1}: 10 cars  {Left/Right}: tab  {Cross}: scroll the details  {Square}: order") +
-                                  (can_export(app) ? "  {Start}: export" : "") + "  {Triangle}: back");
+                                  (can_export(app) ? "  {Start}: export" : "") + (!wheel_label_.empty() ? "  {Select}: OEM wheel" : "") + "  {Triangle}: back");
     }
 
 private:
@@ -296,6 +301,7 @@ private:
             case kCarRow: choose(h->arg, false), in_panel_ = false; break;
             case kTab: tab_ = h->arg, panel_top_ = 0; break;
             case kSort: next_sort(); break;
+            case kOemWheel: toggle_oem_wheel(app); break;
             case kExport:
                 if (can_export(app)) export_car(app);
                 break;
@@ -330,6 +336,67 @@ private:
         app.rescan_mods();
         app.set_mod_enabled(mod, false);
     }
+    static constexpr const char* kWheelMod = "oem-wheel-selections";
+    std::string wheel_label_;
+
+    std::string oem_wheel_label(App& app) {
+        if (prologue_ || !cdb_ || order_.empty() || !app.vfs()) return {};
+        const std::string& label = car_at(sel_).label;
+        if (catalog_car_ != label || catalog_generation_ != app.mods_generation()) {
+            catalog_car_ = label;
+            catalog_generation_ = app.mods_generation();
+            catalog_wheel_.clear();
+            const std::string& model = car_at(sel_).model;
+            if (!model.empty() && app.vfs()->exists("wheel/menu/" + model) && app.vfs()->exists("wheel/lod/" + model))
+                catalog_wheel_ = model;
+        }
+        return catalog_wheel_;
+    }
+
+    void toggle_oem_wheel(App& app) {
+        const std::string wheel = oem_wheel_label(app);
+        if (wheel.empty()) {
+            status_ = "This car has no separate stock wheel models.";
+            return;
+        }
+        const std::string root = app.mods_dir() + "/" + kWheelMod;
+        const std::string dir = root + "/files/wheel";
+        const std::string path = dir + "/oem-selection.ini";
+        auto picks = gt3r::IniDocument::load(path).value_or(gt3r::IniDocument{});
+        auto* database = app.db();
+        if (!database) {
+            status_ = "The wheel database is unavailable.";
+            return;
+        }
+        const auto& available = database->oem_shop_wheels();
+        const bool add = std::find(available.begin(), available.end(), wheel) == available.end();
+        int current = 0, last = 0;
+        if (const auto* list = picks.find("wheels"))
+            for (const auto& [label, value] : list->entries) {
+                int slot = 0;
+                const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), slot);
+                if (error != std::errc{} || end != value.data() + value.size() || slot < -65535 || slot > 65535) continue;
+                last = std::max(last, std::abs(slot));
+                if (label == wheel) current = std::abs(slot);
+            }
+        const int slot = current ? current : last + 1;
+        if (slot > 65535) {
+            status_ = "No stock wheel slots left.";
+            return;
+        }
+        picks.set("wheels", wheel, std::to_string(add ? slot : -slot));
+        if (!gt3r::host_make_dir(dir) || !picks.save(path)) {
+            status_ = "Could not save the wheel selection.";
+            return;
+        }
+        app.config().set(app.vfs()->mods_section(), kWheelMod, "on");
+        app.save_config();
+        app.rescan_mods();
+        status_ = add ? "Stock wheel added to Used Wheels" : "Stock wheel removed from the shop";
+    }
+
+    std::string catalog_car_, catalog_wheel_;
+    u32 catalog_generation_ = 0;
     std::string status_;
     bool export_shown_ = false;
 
@@ -338,6 +405,11 @@ private:
         const std::string label = std::string("Order: ") + sort_name(sort_);
         const UiRect b{kListX, 23, std::max(96.0f, ui.tab_width(label)), 15};
         float mx = 0, my = 0;
+        if (!wheel_label_.empty()) {
+            const UiRect wheel{kListX + kListW - 66, 23, 66, 15};
+            ui.button(wheel, "OEM wheel", false, false);
+            hits_.add(wheel, kOemWheel);
+        }
         ui.button(b, label, false, false);
         hits_.add(b, kSort);
         if (export_shown_) { // (a disc car: export it as a mod)

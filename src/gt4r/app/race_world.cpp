@@ -809,6 +809,19 @@ void RaceWorld::animate_colors(float seconds) {
     impl_->billboards.clut_animations().animate(seconds), impl_->wet.clut_animations().animate(seconds);
 }
 
+RaceWorld::Animations RaceWorld::animations() const {
+    return {course_->animation_state(), impl_->billboards.clut_animations().state(), impl_->wet.clut_animations().state()};
+}
+
+void RaceWorld::set_animations(const Animations& a) {
+    course_->set_animation_state(a.course);
+    impl_->billboards.clut_animations().set_state(a.billboards), impl_->wet.clut_animations().set_state(a.wet);
+}
+
+void RaceWorld::animate_on(int steps, std::span<const race::CarState> cars) {
+    for (int i = 0; i < steps; ++i) course_->animate(kStep, cars), animate_colors(kStep);
+}
+
 void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool player_by_computer, u32 hold_left) {
     bool logged = false;
     if (const LogScope log(*this); log.outer) log_.step(inputs, hold, player_by_computer, hold_left), logged = true;

@@ -134,6 +134,15 @@ public:
     // replayed one moves them on by `seconds`.
     void begin_colors(float countdown_seconds);
     void animate_colors(float seconds);
+    // Where the course's animations and every color animation are, to be put back; `steps` race steps of them on from
+    // there (ours: the free photo mode's pictures, each at its own time while the shutter is open).
+    struct Animations {
+        race::CourseScene::AnimationState course;
+        std::vector<gt3r::ClutPlayer> billboards, wet;
+    };
+    Animations animations() const;
+    void set_animations(const Animations& a);
+    void animate_on(int steps, std::span<const race::CarState> cars);
     // The entries' cars as a demonstration's file enters them (each its equipment, grid place, gearbox and
     // aids; sim/ai/demo_driver.h), or back as set up (empty); the world starts again.
     void set_entry_overrides(std::vector<std::optional<WorldEntry>> overrides);

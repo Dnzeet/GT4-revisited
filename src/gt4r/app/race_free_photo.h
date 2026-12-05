@@ -1,22 +1,23 @@
 #pragma once
 
 // The free photo mode (ours; the shared engine's race/photo_camera.h): a camera that leaves the race's views and flies freely
-// round the frozen moment, steered by the pad or by touch, in every replay and in a paused offline race (never online). R3 opens
-// it from a replay held still (Select), from Gran Turismo 4's own photo pause and from the race's pause; Circle (or Triangle)
-// goes back there.
+// round the frozen moment, steered by the pad or by touch, in every replay and in a paused offline race (never online, nor in a
+// VR headset). R3 opens it from a replay held still (Select), from Gran Turismo 4's own photo pause and from the race's pause;
+// Circle (or Triangle) goes back there.
 //
 // The pad: the left stick moves level, the right stick turns, L2 / R2 down / up, L1 / R1 zoom, Triangle held with L1 / R1 rolls,
-// L3 a faster move, Square held half a second focuses at the crosshair, Select the camera menu (Camera, Shutter, Aperture,
-// Aspect, Orientation, Grid: Up / Down a row, Left / Right its value), Cross saves, Start the controls' legend. Touch: the
-// engine's Photo layout (input/touch_controls.h): a stick, UP / DOWN, ROLL L / R, BACK, MENU, SAVE, the crosshair a focus button,
-// a finger on the open screen aims, two pinch the zoom.
+// L3 a faster move, Square held half a second focuses at the crosshair (on the course or a car's body), Select the camera menu
+// (Camera, Shutter, Aperture, Aspect, Orientation, Grid: Up / Down a row, Left / Right its value), Cross saves, Start the
+// controls' legend. Touch: the engine's Photo layout (input/touch_controls.h): a stick, UP / DOWN, ROLL L / R, BACK, MENU, SAVE,
+// the crosshair a focus button, a finger on the open screen aims, two pinch the zoom.
 //
 // Once the camera has been still for a second the photo builds: race::kPhotoSamples renders, one a frame, each at its own time
 // while the shutter is open (the cars between the steps kept for the replay, up to the shutter's length before the moment),
 // its own fraction of a pixel and its own point of a thin lens (the depth of field: the 35 mm equivalent focal length over the
 // menu's f-number, focused at the crosshair's last focus or the followed car), into the race view's running mean
 // (DrawOptions::accumulate). The car the focus hit, or none, decides what the camera does meanwhile (race::photo_follow_mode).
-// Every car is drawn at its nearest detail; the course's animations stay as they were at the moment. Cross saves the 3D picture
+// Every car is drawn at its nearest detail; the course's animations (flags, people, signs and lights) run on from the
+// moment by each render's time past the shutter's opening, and the moment's are put back after. Cross saves the 3D picture
 // alone as screenshots/GT4R photo <date> <time>.png in the save folder.
 
 #include "gt4r/app/app.h"
@@ -39,8 +40,10 @@ public:
     // What it asks of the race.
     struct Race {
         RaceWorld* world = nullptr;
-        // The race drawn over `rect` from `pose` through `lens`, its cars `t` steps from the moment shown (0; negative: before it).
-        std::function<void(Ui& ui, const SDL_FRect& rect, const race::ViewPose& pose, const RaceWorld::Lens& lens, float t)> draw;
+        // The race drawn over `rect` from `pose` through `lens`, its cars `t` steps from the moment shown (0; negative: before it)
+        // and the course's animations `opened` steps on from the moment (they only run forward: the render's time past the
+        // shutter's opening).
+        std::function<void(Ui& ui, const SDL_FRect& rect, const race::ViewPose& pose, const RaceWorld::Lens& lens, float t, int opened)> draw;
         // Car `car`'s body (its course-space matrix) `t` steps from the moment.
         std::function<Mat4(int car, float t)> car_matrix;
         // What the ray from `o` along unit `d` meets first within `max` metres: its distance, and the car it is (-1: the course).

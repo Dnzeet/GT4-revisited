@@ -240,6 +240,7 @@ void RaceFreePhoto::render(App& app, Ui& ui, const SDL_FRect& screen) {
     lens.photo_lists = false, lens.photo_map = false; // (the race's own lists and reflections: a frame a picture, as the replay's)
     lens.full_detail = true;
     float t = 0;
+    int opened = 0;
     Vec3 eye = camera_.eye();
     Mat4 view = camera_.view();
     if (!camera_.still()) {
@@ -249,8 +250,9 @@ void RaceFreePhoto::render(App& app, Ui& ui, const SDL_FRect& screen) {
     } else {
         lens.accumulate = A::Add;
         const float length = camera_.shutter_seconds() * 60.0f; // (in steps)
-        const race3::PhotoSample s = race3::photo_sample(race_.world->accumulated(), race3::kPhotoSamples, race3::photo_shutter(0, length, race_.earliest));
-        t = s.t;
+        const race3::PhotoShutter sh = race3::photo_shutter(0, length, race_.earliest);
+        const race3::PhotoSample s = race3::photo_sample(race_.world->accumulated(), race3::kPhotoSamples, sh);
+        t = s.t, opened = int(std::lround(std::max(0.0f, t - sh.open)));
         // The camera at the render's time by the mode, then through the render's point of the lens.
         race3::PhotoView v{eye, view};
         if (mode_ != race3::PhotoMode::Free) v = race3::photo_view(mode_, eye, view, race_.car_matrix(target_, 0), race_.car_matrix(target_, t));
@@ -260,7 +262,7 @@ void RaceFreePhoto::render(App& app, Ui& ui, const SDL_FRect& screen) {
         lens.after = l.shear;
         lens.jitter_x = s.dx, lens.jitter_y = s.dy;
     }
-    race_.draw(ui, f, pose(eye, view, aspect), lens, t);
+    race_.draw(ui, f, pose(eye, view, aspect), lens, t, opened);
     if (save_ && finished()) save(app); // (the mean just drawn)
     draw_finder(app, ui, f);
 }

@@ -2999,36 +2999,29 @@ public:
         for (size_t i = 0; i < now.size(); ++i) free_blend_[i] = free_photo_car(i, t);
         return free_blend_;
     }
-    // Where the ray from `o` along unit `d` enters car `f`'s box (its bounds in its body's frame), within `max`.
-    std::optional<float> car_box_hit(size_t f, const race::CarState& st, const RVec& o, const RVec& d, float max) const {
+    // Where the ray from `o` along unit `d` first meets car `f`'s body (its opaque triangles), within `max`.
+    std::optional<float> car_body_hit(size_t f, const race::CarState& st, const RVec& o, const RVec& d, float max) const {
         const race::CarVisual& v = world_->visual(f);
+        if (v.occluder().empty()) return std::nullopt;
         const render::Mat4 body = v.body_matrix(st);
-        const RVec at = body.transform_point({0, 0, 0});
-        const RVec ax[3] = {body.transform_point({1, 0, 0}) - at, body.transform_point({0, 1, 0}) - at, body.transform_point({0, 0, 1}) - at};
-        const float lo[3] = {v.bounds_min().x, std::min(0.0f, v.bounds_min().y), v.bounds_min().z}, hi[3] = {v.bounds_max().x, v.bounds_max().y, v.bounds_max().z};
-        float t0 = 0, t1 = max;
-        const RVec rel = o - at;
-        for (int k = 0; k < 3; ++k) {
-            const float len2 = render::dot(ax[k], ax[k]);
-            if (len2 < 1e-8f) return std::nullopt;
-            const float p = render::dot(rel, ax[k]) / len2, q = render::dot(d, ax[k]) / len2;
-            if (std::fabs(q) < 1e-7f) {
-                if (p < lo[k] || p > hi[k]) return std::nullopt;
-                continue;
-            }
-            float a = (lo[k] - p) / q, e = (hi[k] - p) / q;
-            if (a > e) std::swap(a, e);
-            t0 = std::max(t0, a), t1 = std::min(t1, e);
-        }
-        if (t0 > t1 || t0 <= 0) return std::nullopt; // (from inside a car: not that car)
-        return t0;
+        const RVec at = body.transform_point({0, 0, 0}), rel = at - o;
+        const float along = render::dot(rel, d);
+        const float reach = render::length(v.bounds_max() - v.bounds_min()) + 1; // (a car well off the ray: not tested)
+        if (along < -reach || along > max + reach || render::length(rel - d * along) > reach) return std::nullopt;
+        const render::Mat4 to_body = render::inverse(body);
+        const RVec a = to_body.transform_point(o), b = to_body.transform_point(o + d * max);
+        const float len = render::length(b - a);
+        if (len < 1e-6f) return std::nullopt;
+        const float t = v.occluder().nearest(a, (b - a) * (1.0f / len), len);
+        if (t >= len) return std::nullopt;
+        return max * t / len;
     }
     RaceFreePhoto::Race free_photo_race() {
         RaceFreePhoto::Race r;
         r.world = world_.get();
         r.followed = int(focus() < shown().size() ? focus() : 0);
         r.earliest = free_photo_earliest();
-        r.draw = [this](Ui& ui, const SDL_FRect& rect, const race::ViewPose& pose, const RaceWorld::Lens& lens, float t) {
+        r.draw = [this, moment = world_->animations()](Ui& ui, const SDL_FRect& rect, const race::ViewPose& pose, const RaceWorld::Lens& lens, float t, int opened) {
             auto grade = picture_settings(true).grade();
             if (const gt3r::race::SunParams& env = world_->course().env(); env.has_env && env.grade)
                 grade = race::correction_grade(env.grade_g.data(), env.grade_black, env.grade_white, env.saturation, 235), grade.on = true;
@@ -3039,7 +3032,10 @@ public:
             fx.replay = true;
             world_->set_effects(fx, effect_settings_);
             world_->set_lens(lens);
+            world_->set_animations(moment);
+            world_->animate_on(opened, free_photo_cars(0));
             world_->render(ui, rect, free_photo_cars(t), pose, focus(), -1);
+            world_->set_animations(moment); // (the moment's again: the race goes on from there)
             world_->set_lens(std::nullopt);
         };
         r.car_matrix = [this](int car, float t) {
@@ -3052,7 +3048,7 @@ public:
             int car = -1;
             const std::span<const race::CarState> cars = shown();
             for (size_t i = 0; i < cars.size() && i < world_->car_count(); ++i)
-                if (const std::optional<float> t = car_box_hit(i, cars[i], o, d, best); t && *t < best) best = *t, car = int(i);
+                if (const std::optional<float> t = car_body_hit(i, cars[i], o, d, best); t && *t < best) best = *t, car = int(i);
             if (best >= max) return std::nullopt;
             return std::pair<float, int>{best, car};
         };
@@ -4812,6 +4808,11 @@ private:
         return race_->viewing() ? replay_paused_ : paused_;
     }
     void open_free_photo(App& app) {
+        if (vr::head_looks(app)) { // (a headset's view is the wearer's head, not a camera to fly)
+            if (audio::AppSound* sound = app.sound()) sound->menu().play("disable");
+            race_->post_notice("Photo mode is not available in VR");
+            return;
+        }
         free_photo_ = std::make_unique<RaceFreePhoto>(app, race_->free_photo_race(), race_->free_photo_from());
     }
     // Where it opens from: "R3 photo mode" at the top's middle (clear of the race display's corners and its time).

@@ -485,10 +485,11 @@ points (the marks flash red); a car there is the one the camera pans with while 
 menu: Camera (Roadside: stands by the road and pans with the focused car; Fixed to car: rides with it), Shutter (1/1000 to
 1/8 s), Aperture (f/1.4 to f/22), Aspect (16:9, 4:3), Orientation (landscape, portrait) and Grid (thirds, square diagonals,
 golden triangle). A second after the camera stops the photo builds from 64 pictures, the line along the bottom showing how far:
-the cars blur across the shutter and the depth of field is a real lens's at that focal length and f-number. Cross saves the
+the cars blur across the shutter, the course's flags, people, signs and lights move on while it is open, and the depth of
+field is a real lens's at that focal length and f-number. Cross saves the
 picture alone as `screenshots/GT4R photo <date> <time>.png` in the data folder. Start hides the controls' legend; Circle goes
 back. On a touch screen: a stick, UP and DOWN, ROLL, MENU, SAVE and BACK, the crosshair to focus, a finger on the picture to
-aim and two to zoom.
+aim and two to zoom. It is not available in a VR headset.
 
 ## Known problems
 

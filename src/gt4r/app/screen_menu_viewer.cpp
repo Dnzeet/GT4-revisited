@@ -416,12 +416,27 @@ private:
         advertise_on_ = false, skip_opening_ = true;
         run(app, true);
     }
+    // The transitions' pictures (the screen can go without stop(): another disc chosen; the app ends with the screens
+    // before the renderer).
+public:
+    ~MenuViewer() override { release_pictures(); }
+
+private:
+    void release_pictures() {
+        for (SDL_Texture** t : {&held_, &trail_, &built_, &page_picture_})
+            if (*t) SDL_DestroyTexture(*t), *t = nullptr;
+    }
+    // Another screen over the menus (a race, a photo shoot, the saves, our controls): they are not drawn under it, so
+    // their pictures and the cars' and models' drawing targets are let go now, and made again when the menus are next drawn.
+    void cover(App& app, std::unique_ptr<Screen> screen) {
+        release_pictures();
+        if (cars_) cars_->release_pictures();
+        if (models_) models_->release_pictures();
+        app.push(std::move(screen));
+    }
     void stop() {
         typing_stop();
-        if (held_) SDL_DestroyTexture(held_), held_ = nullptr;
-        if (trail_) SDL_DestroyTexture(trail_), trail_ = nullptr;
-        if (built_) SDL_DestroyTexture(built_), built_ = nullptr;
-        if (page_picture_) SDL_DestroyTexture(page_picture_), page_picture_ = nullptr;
+        release_pictures();
         gate_on_ = false;
         menu::text_measure().measure = nullptr;
         movies_.reset(), cars_.reset(), models_.reset(), slides_.reset(), loading_.reset(), advertise_.reset(), live_drawer_.reset(), online_.reset(), runtime_.reset(), race_.reset();
@@ -507,13 +522,13 @@ private:
                 hooks.save_now = [this]() { return menu::save_game_now(*runtime_); };
                 hooks.load = [this](const std::string& card) { restart(card, {}); };
                 hooks.new_game = [this](const std::string& card) { restart({}, card); };
-                app.push(make_saves_screen(app, hooks));
+                cover(app, make_saves_screen(app, hooks));
                 return;
             }
             // The Status page's transfer asks which earlier game's save to take.
             if (std::optional<menu::TransferChoice> choice = menu::take_transfer_choice(*runtime_)) {
                 std::weak_ptr<int> life = life_;
-                app.push(make_earlier_saves_screen(std::move(*choice), [this, life](std::optional<save::EarlierGame> g) {
+                cover(app, make_earlier_saves_screen(std::move(*choice), [this, life](std::optional<save::EarlierGame> g) {
                     if (life.lock() && runtime_) menu::answer_transfer_choice(*runtime_, std::move(g));
                 }));
                 return;
@@ -592,7 +607,7 @@ private:
                     start.attract = std::exchange(attract_replay_, false);
                     race_.reset();
                     if (audio::AppSound* sound = app.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
-                    app.push(make_race_screen(app, start));
+                    cover(app, make_race_screen(app, start));
                 }
             } else if (race_ && m.pressed(PadButton::Cross)) {
                 // The race the menus asked for, on the course as it is driven forward (a reversed
@@ -604,7 +619,7 @@ private:
                 start.cars = std::max(1, race_->max_entry);
                 if (race_->laps > 0) start.laps = race_->laps;
                 if (audio::AppSound* sound = app.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
-                app.push(make_race_screen(app, start));
+                cover(app, make_race_screen(app, start));
             }
         } catch (const std::exception& ex) {
             runtime_->note(std::string("stopped: ") + ex.what());
@@ -615,7 +630,7 @@ private:
         const menu::RaceRequest request = *race_;
         race_.reset();
         if (audio::AppSound* sound = app.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
-        app.push(make_photo_screen(app, *runtime_, request));
+        cover(app, make_photo_screen(app, *runtime_, request));
     }
 
     void render_running(Ui& ui) {
@@ -787,7 +802,7 @@ private:
             player = port.is_number() && port.as_float() == 1 ? 1 : 0;
             if (device.kind == script::Kind::String && device.as_string() != "DUALSHOCK 2") section = ControlsSection::Wheel;
         }
-        app.push(make_controls_screen(app, player, true, section, running_game_options(runtime_->game())));
+        cover(app, make_controls_screen(app, player, true, section, running_game_options(runtime_->game())));
     }
     // The page's table, its buttons (Cancel, Default, OK) and its tool tip hidden: the page's frame and title stay.
     void hide_key_table() {
@@ -941,6 +956,7 @@ private:
         for (const auto& page : runtime_->open_pages()) pages.push_back(page.get());
         if (phase != 0 && phase != 1) {
             gate_on_ = false;
+            if (built_) SDL_DestroyTexture(built_), built_ = nullptr; // (wanted only while a transition waits)
             return;
         }
         if (!gate_on_) gate_on_ = true, gate_built_ = false, gate_start_ = runtime_->frame(), gate_pages_ = covered_in ? std::vector<const LiveWidget*>{} : pages;

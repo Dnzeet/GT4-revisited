@@ -49,6 +49,13 @@ void MenuModels::release(Picture& p) {
     p = Picture{};
 }
 
+void MenuModels::release_pictures() {
+    for (auto& [w, f] : faces_) release(f.picture);
+    faces_.clear();
+    views_.clear();
+    picture_views_.clear();
+}
+
 void MenuModels::begin_frame() {
     ++shown_;
     for (auto& [w, f] : faces_) f.seen = false;

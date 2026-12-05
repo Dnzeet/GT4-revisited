@@ -97,6 +97,14 @@ MenuCars::~MenuCars() {
     }
 }
 
+void MenuCars::release_pictures() {
+    faces_.clear();
+    for (render::View3D* v : {view_.get(), mirror_view_.get(), stage_view_.get()})
+        if (v) v->release_picture_targets();
+    for (SDL_Texture** t : {&mirror_target_, &stage_target_, &focus_targets_[0], &focus_targets_[1]})
+        if (*t) SDL_DestroyTexture(*t), *t = nullptr;
+}
+
 void MenuCars::begin_frame(u64 frame, u64 motion_frame) {
     frame_ = frame, motion_frame_ = motion_frame, ++shown_;
     for (auto& [w, f] : faces_) f.seen = false;

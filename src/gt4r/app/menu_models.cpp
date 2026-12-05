@@ -28,14 +28,52 @@ bool MenuModels::PictureKey::operator==(const PictureKey& o) const {
            !std::memcmp(light, o.light, sizeof light);
 }
 
+bool MenuModels::PictureKey::same_scene(const PictureKey& o) const {
+    return model == o.model && env == o.env && msaa == o.msaa && !std::memcmp(&placed, &o.placed, sizeof placed) &&
+           !std::memcmp(&view, &o.view, sizeof view) && !std::memcmp(&eye, &o.eye, sizeof eye) && !std::memcmp(light, o.light, sizeof light);
+}
+
+MenuModels::PictureKey MenuModels::key_of(const render::Mat4& view, const render::Mat4& proj, const render::Vec3& eye, const render::DrawOptions& o,
+                                          int width, int height) const {
+    PictureKey key;
+    key.model = items_.front().model, key.env = o.env_sphere;
+    key.placed = items_.front().transform, key.view = view, key.proj = proj, key.eye = eye;
+    float* l = key.light;
+    for (int i = 0; i < 3; ++i) *l++ = o.light_ambient[i], *l++ = o.light_diffuse[i], *l++ = o.light_specular[i];
+    *l++ = o.light_dir.x, *l++ = o.light_dir.y, *l++ = o.light_dir.z;
+    for (int k = 0; k < 3; ++k)
+        for (int i = 0; i < 3; ++i) *l++ = o.fill_dir[k][i], *l++ = o.fill_diffuse[k][i], *l++ = o.fill_specular[k][i];
+    *l++ = float(o.fill_count);
+    key.width = width, key.height = height, key.msaa = app_.gpu()->msaa();
+    return key;
+}
+
+void MenuModels::keep_spare_view(const menu::LiveWidget* face, SDL_Point shown) {
+    const auto it = views_.find(face);
+    if (it == views_.end()) return;
+    if (it->second) {
+        if (spare_views_.size() >= kSpareViews) spare_views_.erase(spare_views_.begin()); // (the oldest)
+        spare_views_.push_back({std::move(it->second), shown});
+    }
+    views_.erase(it);
+}
+
+void MenuModels::keep_spare(Picture& p) {
+    if (!p.valid) return release(p);
+    if (spare_.size() >= kSparePictures) release(spare_.front().picture), spare_.erase(spare_.begin()); // (the oldest)
+    spare_.push_back({p, 0});
+    p = Picture{};
+}
+
 MenuModels::MenuModels(App& app) : app_(app) {
     if (app.gpu()) view_ = std::make_unique<render::View3D>(*app.gpu());
 }
 
 MenuModels::~MenuModels() {
     for (auto& [w, f] : faces_) release(f.picture);
+    for (Spare& s : spare_) release(s.picture);
     models_.clear();
-    views_.clear();
+    views_.clear(), spare_views_.clear();
     picture_views_.clear();
     view_.reset();
     if (app_.gpu())
@@ -51,8 +89,9 @@ void MenuModels::release(Picture& p) {
 
 void MenuModels::release_pictures() {
     for (auto& [w, f] : faces_) release(f.picture);
-    faces_.clear();
-    views_.clear();
+    for (Spare& s : spare_) release(s.picture);
+    faces_.clear(), spare_.clear();
+    views_.clear(), spare_views_.clear();
     picture_views_.clear();
 }
 
@@ -64,8 +103,11 @@ void MenuModels::begin_frame() {
 void MenuModels::end_frame() {
     for (auto it = faces_.begin(); it != faces_.end();)
         if (it->second.widget.expired() || (!it->second.seen && ++it->second.unseen > kUnseenPictures))
-            release(it->second.picture), views_.erase(it->first), it = faces_.erase(it);
+            keep_spare(it->second.picture), keep_spare_view(it->first, it->second.shown), it = faces_.erase(it);
         else if (it->second.seen) it->second.unseen = 0, ++it;
+        else ++it;
+    for (auto it = spare_.begin(); it != spare_.end();)
+        if (++it->idle > kSpareFor) release(it->picture), it = spare_.erase(it);
         else ++it;
     // The views of picture sizes no face has drawn at for a while (another page, the window
     // resized) go with their targets.
@@ -156,17 +198,7 @@ bool MenuModels::draw_kept(Face& f, const SDL_FRect& shown, const SDL_FRect& src
         p.width = width, p.height = height;
     }
 
-    PictureKey key;
-    key.model = items_.front().model, key.env = o.env_sphere;
-    key.placed = items_.front().transform, key.view = view, key.proj = proj, key.eye = eye;
-    float* l = key.light;
-    for (int i = 0; i < 3; ++i) *l++ = o.light_ambient[i], *l++ = o.light_diffuse[i], *l++ = o.light_specular[i];
-    *l++ = o.light_dir.x, *l++ = o.light_dir.y, *l++ = o.light_dir.z;
-    for (int k = 0; k < 3; ++k)
-        for (int i = 0; i < 3; ++i) *l++ = o.fill_dir[k][i], *l++ = o.fill_diffuse[k][i], *l++ = o.fill_specular[k][i];
-    *l++ = float(o.fill_count);
-    key.width = width, key.height = height, key.msaa = gpu.msaa();
-
+    const PictureKey key = key_of(view, proj, eye, o, width, height);
     if (!p.valid || !(key == p.key)) {
         PictureView& pv = picture_views_[{width, height}];
         if (!pv.view) pv.view = std::make_unique<render::View3D>(gpu);
@@ -258,6 +290,17 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
                 const float scale = std::min(app_.gpu()->render_scale(), 1.0f);
                 kx = dst.w / at.w * sx * scale, ky = dst.h / at.h * sy * scale;
             }
+            // A new face (its page opened again): a spare picture of the same model seen the same way, at pixels as near.
+            if (!f.picture.gpu && !spare_.empty()) {
+                const PictureKey scene = key_of(view, {}, eye, o, 0, 0);
+                for (auto it = spare_.begin(); it != spare_.end(); ++it) {
+                    const Picture& s = it->picture;
+                    if (s.kx >= kx / 2 && s.kx <= kx * 2 && s.ky >= ky / 2 && s.ky <= ky * 2 && s.key.same_scene(scene)) {
+                        f.picture = s, spare_.erase(it);
+                        break;
+                    }
+                }
+            }
             // The picture it has, while its pixels are within half and twice those asked for: the same part of the page,
             // so drawn again only when what it shows changes, and laid larger or smaller. A page coming in through a
             // cross transition shrinks from twice its size: its faces' pictures are not drawn again each picture.
@@ -291,13 +334,38 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
     const SDL_FRect shown = menu_face3d::on_screen(part, at, dst);
     // A supersampled picture (render scale above 100%) is not kept once for each draw: the face's
     // view, drawn once in the shown picture, takes the render scale; drawn again in it (the page
-    // drawn twice), the shared view at 100% (DrawOptions::repeated).
+    // drawn twice), the shared view at 100% (DrawOptions::repeated). While a transition grows the
+    // page (set_page_scale), the shared view too, so the face's own view keeps the targets it has
+    // once the page is in.
     std::unique_ptr<render::View3D>& own = views_[&face];
+    const SDL_Point size{int(std::lround(shown.w / page_scale_)), int(std::lround(shown.h / page_scale_))}; // (once the page is in)
+    if (!own && !spare_views_.empty()) {
+        // (A spare view that drew at this size, else the last let go.)
+        auto pick = spare_views_.end() - 1;
+        for (auto it = spare_views_.begin(); it != spare_views_.end(); ++it)
+            if (it->shown.x == size.x && it->shown.y == size.y) pick = it;
+        own = std::move(pick->view), spare_views_.erase(pick);
+    }
     if (!own) own = std::make_unique<render::View3D>(*app_.gpu());
+    f.shown = size;
     render::View3D* v3 = own.get();
-    if (f.drawn == shown_) v3 = view_.get(), o.repeated = true;
+    if (f.drawn == shown_ || page_scale_ != 1) v3 = view_.get(), o.repeated = true;
     f.drawn = shown_;
     if (const SDL_Point px = app_.menu_model_size(shown); px.x > 0) o.fixed_width = px.x, o.fixed_height = px.y;
+    else if (page_scale_ != 1) { // (the shared view: o.repeated)
+        // A growing page (set_page_scale): the picture made at the size View3D::draw makes it for the face once the page
+        // is in (the screen's pixels at the scale its targets are made for), and stretched over the grown face.
+        float sx = 1, sy = 1;
+        int lw = 0, lh = 0;
+        SDL_RendererLogicalPresentation mode;
+        SDL_FRect lr;
+        if (SDL_GetRenderLogicalPresentation(app_.renderer(), &lw, &lh, &mode) && lw > 0 && lh > 0 && SDL_GetRenderLogicalPresentationRect(app_.renderer(), &lr))
+            sx = lr.w / float(lw), sy = lr.h / float(lh);
+        const render::GpuContext& gpu = *app_.gpu();
+        const float alloc = std::clamp(std::max(gpu.render_scale(), gpu.render_ceiling()), 0.5f, 1.0f); // (o.repeated: at most 1)
+        o.fixed_width = std::max(1, int(std::lround(shown.w / page_scale_ * sx * alloc)));
+        o.fixed_height = std::max(1, int(std::lround(shown.h / page_scale_ * sy * alloc)));
+    }
     v3->draw(app_.renderer(), shown, view, proj, eye, items_, o);
 }
 

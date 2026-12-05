@@ -673,6 +673,7 @@ private:
             }
             const menu::TransitionPicture tp = menu::transition_picture(runtime_->vm().attribute(runtime_->context(), "transition"));
             if (cars_) cars_->set_still(tp.trail), cars_->set_page_scale(tp.page_scale); // (a cross transition running: the cars fade in once their page is in)
+            if (models_) models_->set_page_scale(tp.page_scale);
             // A cross transition coming in: the pages grown about the screen's middle.
             Affine grown;
             grown.a = grown.d = tp.page_scale, grown.e = 320 * (1 - tp.page_scale), grown.f = 240 * (1 - tp.page_scale);
@@ -979,6 +980,10 @@ private:
         drawn_frame_ = runtime_->frame();
         std::vector<const LiveWidget*> pages;
         for (const auto& page : runtime_->open_pages()) pages.push_back(page.get());
+        // Pages the scripts opened in this picture's steps are drawn in the next picture: opening a page (its scripts
+        // building it) and drawing it the first time are each a picture's work, and both in one missed the display's.
+        const bool just_opened = pages != pages_before_;
+        pages_before_ = pages;
         if (phase != 0 && phase != 1) {
             gate_on_ = false;
             if (built_) SDL_DestroyTexture(built_), built_ = nullptr; // (wanted only while a transition waits)
@@ -987,7 +992,7 @@ private:
         if (!gate_on_) gate_on_ = true, gate_built_ = false, gate_start_ = runtime_->frame(), gate_pages_ = covered_in ? std::vector<const LiveWidget*>{} : pages;
         gate_frozen_ = frozen;
         // (Drawn again while its cars are being built: they go on only while drawn.)
-        if ((gate_built_ && !cars_loading()) || pages.empty() || pages == gate_pages_ || !page_target(built_, tw, th)) return;
+        if ((gate_built_ && !cars_loading()) || pages.empty() || pages == gate_pages_ || just_opened || !page_target(built_, tw, th)) return;
         SDL_Renderer* r = app_->renderer();
         SDL_Texture* before = SDL_GetRenderTarget(r);
         SDL_SetRenderTarget(r, built_);
@@ -1069,6 +1074,7 @@ private:
     static constexpr int kFrozenFrames = 60;
     bool gate_on_ = false, gate_built_ = false, gate_frozen_ = false;
     std::vector<const LiveWidget*> gate_pages_;
+    std::vector<const LiveWidget*> pages_before_; // the pages open in the last picture (build_next_page)
     u64 gate_start_ = 0, drawn_frame_ = 0, darkened_frame_ = 0;
     int project_sel_ = 0, page_sel_ = 0, state_ = 0;
     bool player_ = false; // the game itself

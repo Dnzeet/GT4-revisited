@@ -561,6 +561,10 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     }
     // The suspension links' parts: the shapes the body's program draws under callback 20 + link.
     links_ = car::suspension_links(file, c);
+    {
+        const car::TireTops tops = car::tire_tops(file, c);
+        for (int a = 0; a < 2; ++a) spec_.tire_top[a] = tops.top[a];
+    }
     link_parts_.resize(links_.size());
     for (size_t k = 0; k < links_.size(); ++k) {
         mdls::Scene sc = body_scene(false, opt.lamp_level);

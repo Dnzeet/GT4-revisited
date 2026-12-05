@@ -152,3 +152,48 @@ TEST(drawn_car_rim_hidden_behind_its_body) {
     gt3r::race::RimDisc empty;
     CHECK(!race::rim_hidden(whole, empty, rim, behind));   // no rim measured
 }
+
+// A wheel is drawn no higher than its tire's top allows: the car file's tire tops (info +0x58 / +0x5C) less R, in the body's
+// frame (race::drawn_hub; docs/formats/model.md "Wheels as the game places them"). The AC Cobra's rear squats under power
+// until its tires would rise past their arches.
+TEST(drawn_car_keeps_its_tires_under_the_arches) {
+    Disc* disc = nullptr;
+    for (Disc* d : test::reference_discs())
+        if (d->info().game == Game::GT4 && sim::Program::load(*d).known()) disc = d;
+    if (!disc) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
+    gt3r::Volume* vol = &disc->volume();
+    db::SpecDb sdb([vol](const std::string& path) -> std::optional<Bytes> {
+        const gt3r::Volume::Entry* e = vol->find(path);
+        return e ? std::optional<Bytes>(vol->read(*e)) : std::nullopt;
+    }, [vol](const std::string& dir) { return vol->list_dir(dir); });
+    const std::string car = "ac_427_sc_66";
+    const Bytes file = vol->read(*vol->find("car/lod/ac__0014"));
+    const car::TireTops tops = car::tire_tops(file, car::CarFile::parse(file));
+    CHECK(tops.top[0] > 0.5f && tops.top[0] < 1.0f && tops.top[1] > 0.5f && tops.top[1] < 1.0f);
+    race::CarSpec spec = race::read_car_spec(sdb, car);
+    for (int a = 0; a < 2; ++a) spec.tire_top[a] = tops.top[a];
+    const auto s = sim::Session::open(*disc, "tsukuba", std::span<const std::string>(&car, 1));
+    const race::RailLine line(s->ground().road());
+    double worst_given = -1, worst_drawn = -1;
+    int over = 0;
+    for (int i = 0; i < 60 * 20; ++i) {
+        race::CarInput in = race::follow_line(line, s->cars()[0], 0, 1.0f);
+        s->step_once(std::span<const race::CarInput>(&in, 1));
+        const race::CarState& c = s->cars()[0];
+        const gt3r::render::Mat4 m = race::body_matrix(c, spec);
+        const gt3r::render::Vec3 up{c.up.x, c.up.y, c.up.z}, origin{m.m[12], m.m[13], m.m[14]};
+        for (int w = 0; w < 4; ++w) {
+            const int a = w / 2;
+            const race::Vec3& o = c.wheels[w].center;
+            const double given = gt3r::render::dot(gt3r::render::Vec3{o.x, o.y, o.z} - origin, up) + spec.tire_radius[a] - spec.tire_top[a];
+            const double drawn = gt3r::render::dot(race::drawn_hub(c, spec, w) - origin, up) + spec.tire_radius[a] - spec.tire_top[a];
+            over += given > 0, worst_given = std::max(worst_given, given), worst_drawn = std::max(worst_drawn, drawn);
+            // Below its arch a hub is drawn where the simulation has it.
+            if (given <= 0) CHECK(std::fabs(drawn - given) < 1e-5);
+        }
+    }
+    std::printf("  tire tops %.4f / %.4f m; a tire's top past its arch in %d wheel-steps, by at most %.4f m; drawn at most %.4f m\n",
+                tops.top[0], tops.top[1], over, worst_given, worst_drawn);
+    CHECK(over > 0);
+    CHECK(worst_drawn < 1e-4);
+}

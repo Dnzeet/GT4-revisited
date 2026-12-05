@@ -1141,9 +1141,12 @@ The menus step at the program's 60 pictures a second whatever the display's rate
 with content of their own are drawn in their place in the page's order (`draw_live` of
 `app/menu_page_drawer.h`): movies, cars and models below.
 
-Here: every model face draws through a view of its own (the engine's view is read when the
-frame is submitted, so two faces of one size through one view showed the same picture), and a
-picture's texture is kept by what the picture holds (pictures are freed with their pages).
+Here: every model face keeps a picture of its own, drawn again only when what it shows changes
+(the model, its turn, the camera, the lights, the reflection, the picture's size), and laid in its
+place in the page's order; the OpenGL ES device draws each face through a view of its own every
+picture (the engine's view is read when the frame is submitted, so two faces of one size through
+one view showed the same picture). A picture's texture is kept by what the picture holds (pictures
+are freed with their pages).
 
 The title page left alone for the option `timeout_count_to_autodemo` (20 s) asks for the
 sequence `autodemo` (its `onTick`, `context.time_after_last_input`). **The title's
@@ -1465,8 +1468,12 @@ faces are its places' icons (`image/gtmode/map/panel_*.mdl` of the page's pack);
 [0, 0, 0]` and, except at the eleven places that pass a third argument (the three race halls,
 the three event halls, Rally, Mission, Endurance, License, Home), `target_mode = 1`: those stop where
 they are, the others ease home. Only the focused place spins. Here the runtime turns each face
-a step a picture (`menu/faces_model.*`) and the app draws it over a part of the page three times
-its rectangle around it.
+a step a picture (`menu/faces_model.*`) and the app draws the part of the page the model can
+cover however it is turned (the sphere about its origin that holds its meshes' spheres, as the
+face's camera sees it) into the face's own picture, again only when the picture would change: on
+the map, the place that spins; a face moved over the page keeps its picture, its projection being
+centred on it. Where that sphere reaches the camera, the face is drawn over a part of the page
+three times its rectangle around it, every picture.
 
 ### The Car database
 

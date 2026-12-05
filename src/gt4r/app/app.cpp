@@ -414,6 +414,7 @@ std::string App::open_disc(const std::string& path) {
     disc_ = std::move(disc);
     disc_->prepare_program(); // (on a thread: the menus and the races read its tables)
     vfs_ = std::make_unique<gt3r::Vfs>(&disc_->volume());
+    vfs_->set_wheel_dirs({"wheel/lod/", "wheel/menu/"}); // (mod wheels' rims served where the disc keeps its: formats/db/mod_wheels.h)
     vfs_->scan_mods(mods_dir(), &config_);
     use_texture_packs();
     // Remembered as an absolute path, so a launch from another folder finds it.

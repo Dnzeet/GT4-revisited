@@ -3,8 +3,6 @@
 #include "gt4r/photo/film.h"
 
 #include "gt4r/menu/game_network.h"
-#include "gt4r/menu/game_internal.h"
-#include "gt4r/formats/db/specdb.h"
 #include "gt4r/menu/race_natives.h"
 
 #include "gt4r/menu/game_settings.h"
@@ -565,24 +563,6 @@ void Runtime::start_project(const std::string& asked, const std::string& languag
     note("project " + name + " (" + root_widget_->name + ")");
     vm_->instructions = 0, vm_->budget = kCallBudget;
     vm_->require("/projects/" + name + "/" + name);
-    if (name == "gtmode") {
-        const auto wheel_data = vm_->lookup("GTmodeProject::WheelData").as<script::Module>();
-        const auto natives = natives_of(*this);
-        auto* database = wheel_data && natives ? natives->database->get(config_) : nullptr;
-        if (database) {
-            const auto& extras = database->oem_shop_wheels();
-            for (const auto& [key, member] : wheel_data->members) {
-                if (!key.starts_with("used") || !key.ends_with("_carlist")) continue;
-                if (auto* list = member->value.items()) {
-                    for (const auto& label : extras)
-                        if (std::none_of(list->begin(), list->end(), [&](const Value& item) { return item.as_string() == label; }))
-                            list->push_back(Value::string(label));
-                    const auto count = wheel_data->find(key.substr(0, key.size() - 7) + "carnum");
-                    if (count) count->value = Value::integer(int(list->size()));
-                }
-            }
-        }
-    }
     answer_photo_destination(*root_widget_);
     // A new transition and cursor for each project: the scripts set theirs in onLoad.
     if (auto render = render_context_.as<Object>()) render->set("transition", Value{}), render->set("cursor_visible", Value::integer(1));

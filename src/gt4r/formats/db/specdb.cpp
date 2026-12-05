@@ -2,14 +2,12 @@
 
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/formats/db/mod_makers.h"
+#include "gt4r/formats/db/mod_wheels.h"
 #include "gt4r/formats/db/specdb_prologue.h"
 
 #include "base/log.h"
-#include "base/config.h"
-#include "vfs/mod_wheels.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstring>
 
 namespace gt4r::db {
@@ -248,7 +246,7 @@ const ModMakers& SpecDb::mod_makers() {
 std::optional<ModPicture> SpecDb::mod_picture(std::string_view path) {
     if (const std::optional<ModCars::Picture> p = mod_cars().picture(path)) return ModPicture{p->disc, p->png};
     if (const std::optional<ModCars::Picture> p = mod_makers().picture(path)) return ModPicture{p->disc, p->png};
-    return std::nullopt;
+    return mod_wheels().picture(path);
 }
 
 // The mods' cars are worked out from the tables as the disc has them; then what they add goes into every table, label list
@@ -268,13 +266,34 @@ void SpecDb::prepare_mods() {
                 m = ModCars();
             }
     mods_ = std::make_unique<ModCars>(std::move(m));
+    // The mods' wheels: against the disc's WHEEL labels and row size.
+    ModWheels w;
+    if (!prologue_) try {
+            std::optional<Labels> disc_labels;
+            if (const std::optional<Bytes> file = read_(folder_ + "WHEEL.idi")) disc_labels = Labels::parse(*file);
+            size_t row_size = 0;
+            if (const auto it = tables_.find("WHEEL"); it != tables_.end() && it->second) row_size = it->second->row_size();
+            else if (const std::optional<Bytes> file = read_(folder_ + "WHEEL.dbt")) row_size = Table::parse(*file).row_size();
+            w = ModWheels::build(read_, disc_labels ? &*disc_labels : nullptr, row_size);
+            for (const ModWheelStatus& s : w.statuses())
+                if (!s.loaded()) LOG_WARN("Mod wheel %s (%s): %s", s.label.c_str(), s.mod.c_str(), s.error.c_str());
+        } catch (const std::exception& e) {
+            LOG_WARN("Mod wheels: %s", e.what());
+            w = ModWheels();
+        }
+    wheels_ = std::make_unique<ModWheels>(std::move(w));
     for (auto& [name, t] : tables_)
-        if (t) mods_->extend(name, *t);
+        if (t) mods_->extend(name, *t), wheels_->extend(name, *t);
     for (auto& [name, l] : labels_)
-        if (l) mods_->extend(name, *l);
+        if (l) mods_->extend(name, *l), wheels_->extend(name, *l);
     for (auto& [name, s] : strings_)
         if (s) mods_->extend(name, *s);
     mods_state_ = 2;
+}
+
+const ModWheels& SpecDb::mod_wheels() {
+    prepare_mods();
+    return *wheels_;
 }
 
 const ModCars& SpecDb::mod_cars() {
@@ -362,115 +381,8 @@ std::optional<Bytes> SpecDb::race_file(u32 race_row) {
     return read_(folder_ + name);
 }
 
-const std::vector<std::string>& SpecDb::oem_shop_wheels() {
-    if (oem_wheels_ready_ || prologue_) return oem_wheels_;
-    oem_wheels_ready_ = true;
-    const auto* wheel_table = table("WHEEL");
-    const auto* wheel_labels = labels("WHEEL");
-    if (!wheel_table || !wheel_labels || wheel_table->size() == 0) return oem_wheels_;
-
-    // Keep the prototype's Evo VI RS wheel ID for cars that already have it fitted.
-    constexpr const char* legacy_evo = "mits0028";
-    std::map<u32, std::string> requested{{1, legacy_evo}};
-    std::set<std::string> hidden{legacy_evo};
-    if (const auto data = read_("wheel/oem-shop.ini")) {
-        const auto ini = gt3r::IniDocument::parse(
-            std::string_view(reinterpret_cast<const char*>(data->data()), data->size()));
-        if (const auto* section = ini.find("wheels"))
-            for (const auto& [slot, label] : section->entries) {
-                u32 number = 0;
-                const auto [end, error] = std::from_chars(slot.data(), slot.data() + slot.size(), number);
-                if (error == std::errc{} && end == slot.data() + slot.size() && number >= 2 && number <= 65535)
-                    requested.emplace(number, label);
-            }
-    }
-
-    // User slots have a separate ID range from the original prototype's mod slots.
-    // Negative slots retain an equipped wheel's ID while hiding it from the shop.
-    if (const auto data = read_("wheel/oem-selection.ini")) {
-        const auto ini = gt3r::IniDocument::parse(
-            std::string_view(reinterpret_cast<const char*>(data->data()), data->size()));
-        if (const auto* section = ini.find("wheels"))
-            for (const auto& [label, value] : section->entries) {
-                int slot = 0;
-                const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), slot);
-                if (error != std::errc{} || end != value.data() + value.size() || slot == 0 || slot < -65535 || slot > 65535)
-                    continue;
-                if (label == legacy_evo) {
-                    if (slot > 0) hidden.erase(label);
-                    continue;
-                }
-                if (slot < 0) hidden.insert(label);
-                requested.emplace(0x01000000u + u32(slot < 0 ? -slot : slot), label);
-            }
-    }
-
-    auto& rows = *tables_.at("WHEEL");
-    auto& names = *labels_.at("WHEEL");
-    std::vector<std::pair<u32, Bytes>> additions;
-    std::set<std::string> seen;
-    for (const auto& [slot, label] : requested) {
-        if (label.size() != 8 || label.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
-            !seen.insert(label).second || !read_("wheel/menu/" + label) || !read_("wheel/lod/" + label))
-            continue;
-        if (const auto existing = names.id(label)) {
-            if (!rows.row(*existing).empty() && !hidden.count(label)) oem_wheels_.push_back(label);
-            continue;
-        }
-        const u32 id = 0x20000000u + slot;
-        if (!rows.row(id).empty() || names.label(id)) {
-            LOG_WARN("OEM wheel %s: slot %u is already in use", label.c_str(), slot);
-            continue;
-        }
-        const ByteSpan template_row = rows.row_at(0);
-        additions.emplace_back(id, Bytes(template_row.begin(), template_row.end()));
-        names.entries.emplace_back(label, id);
-        if (!hidden.count(label)) oem_wheels_.push_back(label);
-    }
-    const auto is_glb_wheel = [&](const std::string& path) {
-        try {
-            const auto data = read_(path);
-            return data && gt3r::is_glb_rim(gt3r::unwrap_rim(*data));
-        } catch (const std::exception& error) {
-            LOG_WARN("Mod wheel %s: %s", path.c_str(), error.what());
-            return false;
-        }
-    };
-    for (const auto& wheel : gt3r::mod_wheels(read_)) {
-        if (!wheel.error.empty() || !gt3r::disc_rim(wheel.menu_file()).empty() ||
-            !gt3r::disc_rim(wheel.race_file()).empty() || names.id(wheel.label))
-            continue;
-        // GT4's stock wheel models need not have a shop row on the disc.
-        if (read_("wheel/menu/" + wheel.label) || read_("wheel/lod/" + wheel.label)) {
-            LOG_WARN("Mod wheel %s: label already belongs to a native wheel", wheel.label.c_str());
-            continue;
-        }
-        if (!is_glb_wheel("wheel/" + wheel.label) ||
-            (wheel.menu_file() != wheel.race_file() && !is_glb_wheel("menu/wheel/" + wheel.label))) {
-            LOG_WARN("Mod wheel %s: a wheel model is not a binary glTF rim", wheel.label.c_str());
-            continue;
-        }
-        // Derive the row from the label so installing or reordering other packs
-        // does not change an equipped wheel's save ID.
-        u32 hash = 2166136261u;
-        for (const unsigned char ch : wheel.label) hash = (hash ^ ch) * 16777619u;
-        const u32 id = 0x40000000u | (hash & 0x3fffffffu);
-        if (!rows.row(id).empty() || names.label(id)) {
-            LOG_WARN("Mod wheel %s: save ID collision, choose another label", wheel.label.c_str());
-            continue;
-        }
-        const ByteSpan template_row = rows.row_at(0);
-        additions.emplace_back(id, Bytes(template_row.begin(), template_row.end()));
-        names.entries.emplace_back(wheel.label, id);
-        if (wheel.for_sale) oem_wheels_.push_back(wheel.label);
-    }
-    rows.add_rows(std::move(additions));
-    return oem_wheels_;
-}
-
 const Table* SpecDb::table(const std::string& name) {
     prepare_mods();
-    if (name == "WHEEL") oem_shop_wheels();
     auto it = tables_.find(name);
     if (it == tables_.end()) {
         std::optional<Table> t;
@@ -478,6 +390,7 @@ const Table* SpecDb::table(const std::string& name) {
         if (const std::optional<Bytes> file = read_(folder_ + file_name + ".dbt")) t = Table::parse(*file);
         if (t && prologue_) t = prologue::to_gt4(name, *t, *this);
         if (t && mods_) mods_->extend(name, *t);
+        if (t && wheels_) wheels_->extend(name, *t);
         it = tables_.emplace(name, std::move(t)).first;
     }
     return it->second ? &*it->second : nullptr;
@@ -485,13 +398,13 @@ const Table* SpecDb::table(const std::string& name) {
 
 const Labels* SpecDb::labels(const std::string& name) {
     prepare_mods();
-    if (name == "WHEEL") oem_shop_wheels();
     auto it = labels_.find(name);
     if (it == labels_.end()) {
         std::optional<Labels> l;
         if (const std::optional<Bytes> file = read_(folder_ + (prologue_ ? prologue::file_name(name) : name) + ".idi")) l = Labels::parse(*file);
         if (l && prologue_) l = prologue::to_gt4(std::move(*l));
         if (l && mods_) mods_->extend(name, *l);
+        if (l && wheels_) wheels_->extend(name, *l);
         it = labels_.emplace(name, std::move(l)).first;
     }
     return it->second ? &*it->second : nullptr;

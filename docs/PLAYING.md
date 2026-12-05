@@ -50,7 +50,8 @@ language, and the options' Language changes it.
    parts* (what the tune shops sell for it, with prices) and *Events* (which of Gran Turismo mode's events the car as sold
    may enter, and the rules it breaks in the others). Up and down choose a car, left and right the tab, Cross moves into the
    details to scroll them; a click or tap chooses, the wheel or a finger's drag scrolls. Above the tabs are the car's buttons,
-   each named with its pad button: *Export car* (Start; see Mods). Prologue's has the first two tabs.
+   each named with its pad button: *Export car* (Start) and *Export wheels to shop* (Select; see Mod wheels). Prologue's has
+   the first two tabs.
 6. The *Save editor* changes a saved game: credits and the day, the garage (any car of the game, its paint, parts and
    settings), licenses, events, missions, prize cars, records, what Arcade mode has open. Nothing is written until you
    save, and the save as it was is kept in the save folder's `backups/` first. It also opens PlayStation 2 memory card
@@ -241,16 +242,6 @@ DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opa
 and a picture of part of a texture is placed into a picture of the whole at the same scale. From the command line:
 `gt4tool pcsx2-pack <disc> <PCSX2 textures/<serial> folder> <mod folder>`.
 
-**OEM wheels** selected in the Car Database appear at the end of GT Auto's
-**Today’s Specials** list, including the Evo VI RS Tommi Mäkinen Edition steel wheels
-when selected. They use the existing wheel purchase and fitting flow.
-
-To add another car's wheels, highlight it in **Car Database** and press **Select** or
-click **OEM wheel**. The button is available for cars with separate showroom and race
-wheel models. Press it again to remove the wheel from the shop. Wheels already fitted
-remain in the save. The shop uses the disc icon when available and can use the wheel's
-face texture to generate an angled icon when the disc has no matching artwork.
-
 **Mod cars** are text files, `mods/<name>/cars/<label>.ini`, each naming a car of the disc it is made from (its donor)
 and what is different; the file format is GT3 Revisited's (its MODDING.md, "Adding cars"), with this game's limits:
 
@@ -336,6 +327,21 @@ is left empty. Not yet: another rim for a body of its own
 (`[model] wheel`). A file with `type = electric` is not loaded: the game has no drive without an engine (its motors,
 the Priuses', the Insight's and the DN-X's, each work beside one; a car made from one of them keeps it), and a drive of
 ours would behave as no car of the game does; one gear and a curve of your own come closest.
+
+**Mod wheels** are text files in GT3 Revisited's format, `mods/<name>/wheels/<label>.ini` (its MODDING.md, "Adding
+wheels"), sold at GT Auto's wheel shop for Cr. 500 like the disc's. A wheel whose `brand` is one of the shop's wheel makers
+(Bridgestone, BBS, Dunlop, Enkei, Falken, OZ, RAYS, Speedline, Yokohama; "OZ" is enough) is on that maker's list. Any other
+brand is a maker of its own, as in GT3 Revisited: a button after the disc's makers on the makers' page (the mod's `[brand]
+logo`, shown 178 x 58, else the brand's name in the menu font), *Used Wheels* under them, and the page scrolls to follow the
+cursor or a finger's drag. Its rim is a rim of the disc (`model = disc:<rim>`,
+the files `wheel/lod/<rim>` and `wheel/menu/<rim>`), a file of the mod's in that format (MDLS), or a binary glTF rim made as
+GT3 Revisited's MODDING.md says ("The rim model"), which a `[shape]` may reshape; the car wears it in the showroom and in
+races. The shop shows the mod's `picture`, else the disc rim's own tile, else one drawn from the rim's face. A save keeps a fitted wheel by a code its label gives; with its mod off the car shows its own wheels.
+
+The Car database's *Export wheels to shop* button (Select), beside *Export car*, puts the shown car's stock wheels (its rim,
+`wheel/lod/<the car's model>`) into this disc's wheel shop, under the car's maker (Acura's button, after the disc's makers),
+named as the car: the mod `mods/wheels_<disc>/`, one file per car, `<rim>_stock`.
+The button then reads *Remove wheels from shop* and takes them out again (a car wearing them keeps them in the save).
 
 **Your music.** MP3, FLAC, WAV and Ogg Vorbis files in the music folder (by default `music/` in the data folder, any
 depth; on Android the Files app shows it as *GT4 Revisited > music*) play as race songs. Settings > Audio > *Race songs*:

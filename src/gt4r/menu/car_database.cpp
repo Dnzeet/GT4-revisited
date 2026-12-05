@@ -190,8 +190,7 @@ void CarDatabase::read_cars() {
     if (!d.db) return;
     for (const db::CarEntry& e : d.cars) {
         Car c;
-        c.label = e.label;
-        c.model = e.model;
+        c.label = e.label, c.model = e.model;
         const auto named = names_.find(e.label);
         c.name = named != names_.end() && !named->second.empty() ? named->second : e.name.empty() ? e.label : e.name;
         c.name = one_line(latin(c.name));

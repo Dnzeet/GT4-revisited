@@ -164,8 +164,6 @@ MenuCars::Car* MenuCars::car(const std::string& code, int color, const std::stri
         if (!wing.empty() && !wing_file) LOG_WARN("Menu car %s: no wing model wing/menu/%s", code.c_str(), wing.c_str());
         // A fitted wheel: its showroom model set (wheel/menu/<label>).
         std::optional<Bytes> wheel_file = wheel.empty() || !car::CarFile::is_car(*file) ? std::nullopt : app_.vfs()->read("wheel/menu/" + wheel);
-        if (!wheel.empty() && !wheel_file && car::CarFile::is_car(*file))
-            wheel_file = app_.vfs()->read("menu/wheel/" + wheel);
         if (!wheel.empty() && !wheel_file) LOG_WARN("Menu car %s: no wheel model wheel/menu/%s", code.c_str(), wheel.c_str());
         render::GpuContext* gpu = app_.gpu();
         c->loading = std::async(std::launch::async, [gpu, f = std::move(*file), p = pat ? std::move(*pat) : Bytes{}, w = wing_file ? std::move(*wing_file) : Bytes{},

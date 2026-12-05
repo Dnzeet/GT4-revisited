@@ -2,7 +2,8 @@
 // car's spec sheet, engine curves, tune shop parts and Gran Turismo mode's events it may enter (menu/car_database.h). Pad,
 // keyboard, mouse and touch: up and down choose a car, left and right (L1 / R1 with the details in front) turn the tab, Cross
 // moves into the details to scroll them, Square changes the order, Triangle goes back. The car's buttons above the tabs, each
-// with its pad button: Start exports the car as a mod for the player's other discs (formats/db/car_export.h). A click or a tap
+// with its pad button: Start exports the car as a mod for the player's other discs (formats/db/car_export.h), Select puts its
+// stock wheels into this disc's wheel shop or takes them out (game/data/wheel_export.h, formats/db/mod_wheels.h). A click or a tap
 // chooses a car or a tab or presses a button, the wheel or a finger's drag scrolls the list or the details; rows, tabs and
 // buttons are finger-sized on touch screens, and nothing needs a right click or a double click.
 
@@ -15,6 +16,8 @@
 #include "gt4r/menu/project.h"
 
 #include "base/log.h"
+#include "game/data/wheel_export.h"
+#include "vfs/mod_wheels.h"
 #include "formats/tex1.h"
 
 #include <algorithm>
@@ -79,7 +82,7 @@ private:
     }
 };
 
-enum Hit { kCarRow = 1, kTab, kSort, kPanel, kList, kExportCar };
+enum Hit { kCarRow = 1, kTab, kSort, kPanel, kList, kExportCar, kWheels };
 
 class DatabaseScreen : public Screen {
 public:
@@ -140,6 +143,7 @@ public:
         if (m.pressed(PadButton::Cross)) in_panel_ = true;
         if (m.pressed(PadButton::Square)) next_sort();
         if (m.pressed(PadButton::Start) && can_export(app)) export_car(app);
+        if (m.pressed(PadButton::Select)) toggle_stock_wheels(app);
         const int n = int(order_.size());
         int step = m.vertical();
         if (m.pressed(PadButton::R1)) step = 10;
@@ -309,6 +313,7 @@ private:
             case kExportCar:
                 if (can_export(app)) export_car(app);
                 break;
+            case kWheels: toggle_stock_wheels(app); break;
             default: break;
             }
         }
@@ -339,6 +344,59 @@ private:
         LOG_INFO("Car database: %s exported to %s (%zu files)", car_at(sel_).label.c_str(), mod.c_str(), ex->files.size());
         app.rescan_mods();
         app.set_mod_enabled(mod, false);
+        wheels_.clear();
+    }
+
+    // A car's stock wheels at this disc's wheel shop: its rim (the wheel set named as its model, wheel/lod/<model>), whether
+    // the disc's stock wheels mod sells it, and whether that mod is on.
+    struct StockWheels {
+        std::string rim;
+        bool exported = false, on = true;
+    };
+    std::map<std::string, StockWheels> wheels_; // by car (forgotten when the mods change)
+    const StockWheels& stock_wheels(App& app) {
+        const CarDatabase::Car& c = car_at(sel_);
+        auto it = wheels_.find(c.label);
+        if (it == wheels_.end()) it = wheels_.emplace(c.label, read_stock_wheels(app, c)).first;
+        return it->second;
+    }
+    StockWheels read_stock_wheels(App& app, const CarDatabase::Car& c) const {
+        StockWheels w;
+        db::SpecDb* sdb = app.db();
+        if (prologue_ || !app.vfs() || !sdb || sdb->prologue() || sdb->mod_cars().def(c.label)) return w;
+        if (c.model.empty() || !gt3r::data::can_export_stock_wheel(*app.vfs(), c.model)) return w;
+        w.rim = c.model;
+        const std::string mod = gt3r::data::stock_wheels_mod_id(app.vfs()->disc_key());
+        w.exported = gt3r::data::stock_wheel_exported(app.mods_dir() + "/" + mod, w.rim);
+        for (const gt3r::ModInfo& m : app.vfs()->mods())
+            if (m.id == mod) w.on = m.active();
+        return w;
+    }
+    // The wheel shop's maker for a car's stock wheels: its maker, else its name.
+    std::string wheel_maker(const CarDatabase::Car& c) const { return gt3r::wheel_brand_key(c.maker).empty() ? c.name : c.maker; }
+    // Puts the shown car's stock wheels into this disc's wheel shop (mods/wheels_<disc>/), or takes them out.
+    void toggle_stock_wheels(App& app) {
+        if (!cdb_ || order_.empty()) return;
+        const StockWheels w = stock_wheels(app);
+        if (w.rim.empty()) return;
+        const CarDatabase::Car& c = car_at(sel_);
+        const Disc* disc = app.disc();
+        const std::string key = app.vfs()->disc_key(), mod = gt3r::data::stock_wheels_mod_id(key);
+        const std::string dir = app.mods_dir() + "/" + mod;
+        const std::string source = disc && !disc->info().description.empty() ? disc->info().description : disc ? disc->info().serial : key;
+        std::string err;
+        bool ok = false;
+        if (w.exported) {
+            ok = gt3r::data::remove_stock_wheel(dir, w.rim, &err);
+            status_ = ok ? "Stock wheels taken out of the wheel shop" : "Could not take them out: " + err;
+        } else {
+            ok = gt3r::data::export_stock_wheel(dir, key, source, w.rim, wheel_maker(c), c.name, &err);
+            status_ = ok ? "Stock wheels sold at the wheel shop (Today's Specials)" : "Could not add them: " + err;
+        }
+        if (ok) LOG_INFO("Car database: %s's stock wheels %s (%s)", c.label.c_str(), w.exported ? "taken out" : "exported", mod.c_str());
+        app.rescan_mods();
+        wheels_.clear();
+        if (ok && !w.exported && !stock_wheels(app).on) status_ += "; turn on " + mod + " in Mods";
     }
     std::string status_;
     bool export_shown_ = false;
@@ -412,6 +470,8 @@ private:
             bx = b.right() + 6;
         };
         if (export_shown_) button("{Start} Export car", kExportCar); // (a disc car: export it as a mod)
+        if (const StockWheels& w = stock_wheels(app); !w.rim.empty())
+            button(w.exported ? "{Select} Remove wheels from shop" : "{Select} Export wheels to shop", kWheels);
         // The tabs.
         static const char* const kTabNames[] = {"Specifications", "Power & torque", "Tune shop parts", "Events"};
         const float body = body_y(), th = tab_h();

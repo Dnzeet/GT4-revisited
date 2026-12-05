@@ -225,8 +225,15 @@ private:
             rows_.choice("Aspect ratio", {"Fill the screen", "16:9", "4:3"}, at, [set](size_t i) { set([&](auto& n) { n.aspect = kShapes[std::min<size_t>(i, 2)]; }); });
         }
         // (for mods drawn for a TV that stretches the console's 4:3 picture to 16:9; nothing to stretch on a 4:3 picture)
-        rows_.choice("Stretch menus", {"Off, 4:3", "On, 16:9"}, v.stretch_menus, [set](size_t i) { set([&](auto& n) { n.stretch_menus = i == 1; }); })
-            .enabled = v.aspect != gt3r::platform::Aspect::Classic;
+        {
+            using settings::Stretch;
+            static constexpr Stretch kWays[] = {Stretch::Automatic, Stretch::On, Stretch::Off};
+            const size_t at = v.stretch_16_9 == Stretch::On ? 1 : v.stretch_16_9 == Stretch::Off ? 2 : 0;
+            // (Automatic: on while an enabled mod has pictures drawn narrow for a TV that stretches the console's picture)
+            const std::string automatic = app.stretches_16_9() && v.stretch_16_9 == Stretch::Automatic ? "Automatic, on for your mods" : "Automatic";
+            rows_.choice("Stretch images to 16:9", {automatic, "On", "Off"}, at, [set](size_t i) { set([&](auto& n) { n.stretch_16_9 = kWays[std::min<size_t>(i, 2)]; }); })
+                .enabled = v.aspect != gt3r::platform::Aspect::Classic;
+        }
         rows_.choice("VSync", {"Lowest input delay", "No tearing"}, v.vsync, [set](size_t i) { set([&](auto& n) { n.vsync = i == 1; }); });
         {
             const double hz = app.refresh_rate(), rate = settings::limited_rate(hz, true);

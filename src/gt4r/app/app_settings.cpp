@@ -2,6 +2,7 @@
 
 #include "gt4r/app/app.h"
 #include "gt4r/app/game_area.h"
+#include "gt4r/settings/pcsx2_pack.h"
 
 #include "audio/audio_engine.h"
 #include "audio/voice_mixer.h"
@@ -208,7 +209,7 @@ void App::layout_ui(bool game, bool view) {
         SDL_SetRenderLogicalPresentation(renderer_, w, Ui::kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     if (ui_) ui_->set_layout(float(w), float(Ui::kHeight), {0, 0, float(w), float(Ui::kHeight)}, false);
     if (touch_ui_) touch_.controls().set_game_area(float(w), float(Ui::kHeight)); // (the on-screen controls lay out beside it)
-    game_area::set_width(float(w), video_.stretch_menus);
+    game_area::set_width(float(w), stretches_16_9());
 }
 
 // The window clear of a phone's display cutout and rounded corners (window units): where the on-screen controls go. SDL's own safe
@@ -414,6 +415,15 @@ std::string App::set_save_dir(const std::string& path, bool* has_its_own) {
 void App::use_texture_packs() {
     course_ahead_.forget(); // (built with the pictures before)
     gt3r::texture_pack::set_pack(vfs_ && video_.texture_packs ? vfs_->textures() : nullptr);
+    // (Stretch images to 16:9's automatic: whether these mods have pictures squeezed for a 16:9 TV)
+    mods_squeezed_ = false;
+    if (vfs_ && video_.texture_packs)
+        for (const auto& m : vfs_->mods())
+            if (m.active() && settings::squeezed_for_16_9(m.pcsx2_pictures)) {
+                mods_squeezed_ = true;
+                LOG_INFO("Mod %s: pictures drawn for a 16:9 TV (Stretch images to 16:9, automatic: on)", m.id.c_str());
+                break;
+            }
 }
 
 void App::rescan_mods() {

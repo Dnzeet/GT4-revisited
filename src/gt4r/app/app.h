@@ -114,6 +114,10 @@ public:
 
     // The display's settings (settings/video.h), applied at once and kept in config.ini; the 3D renderer is taken at the start.
     const settings::Video& video() const { return video_; }
+    // Stretch images to 16:9 now: on, or automatic with an enabled mod's pictures squeezed for a 16:9 TV (settings::squeezed_for_16_9).
+    bool stretches_16_9() const {
+        return video_.stretch_16_9 == settings::Stretch::On || (video_.stretch_16_9 == settings::Stretch::Automatic && mods_squeezed_);
+    }
     void set_video(const settings::Video& v);
     bool renderer_needs_restart() const { return video_.gpu != video_started_; }
     bool fullscreen() const;
@@ -314,6 +318,7 @@ private:
 #endif
 
     settings::Video video_;
+    bool mods_squeezed_ = false; // (use_texture_packs)
     settings::Gpu video_started_ = settings::Gpu::Automatic;
     Sound sound_settings_;
     settings::RunMode run_;

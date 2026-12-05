@@ -4,6 +4,7 @@
 // them (docs/formats/menu.md, "Drawing"). Faces with content of their own (movies, 3D) are
 // drawn by `draw_live`, called in their place in the page's order.
 
+#include "gt4r/app/picture_shape.h"
 #include "gt4r/app/app.h"
 #include "formats/pcsx2_textures.h"
 #include "gt4r/app/kanji_cells.h"
@@ -246,14 +247,17 @@ private:
     }
     // A quad of the page, corners clockwise from the top left, through the transforms: a
     // picture's coordinates `uv` (0..1) and a colour at each corner.
-    void quad(SDL_Texture* t, const Rect& at, const SDL_FPoint uv[4], const SDL_FColor color[4], SDL_BlendMode blend) {
+    // `glyph`: a text's, which keeps its shape under a stretch (picture_shape.h; the pages' pictures stretch, as a 16:9 TV shows
+    // them: a mod drawn for one squeezed those it wanted in their shape, and buttons and frames are pieces side by side).
+    void quad(SDL_Texture* t, const Rect& at, const SDL_FPoint uv[4], const SDL_FColor color[4], SDL_BlendMode blend, bool glyph = false) {
         const float xs[4] = {at.x, at.x + at.w, at.x + at.w, at.x}, ys[4] = {at.y, at.y, at.y + at.h, at.y + at.h};
         SDL_Vertex v[4];
         for (int i = 0; i < 4; ++i) v[i].position = to_screen(xs[i], ys[i]), v[i].color = color[i], v[i].tex_coord = uv[i];
         const int index[6] = {0, 1, 2, 0, 2, 3};
         if (t) SDL_SetTextureBlendMode(t, blend);
         else SDL_SetRenderDrawBlendMode(r_, blend);
-        SDL_RenderGeometry(r_, t, v, 4, index, 6);
+        if (glyph) shape::render_geometry(r_, t, v, 4, index, 6);
+        else SDL_RenderGeometry(r_, t, v, 4, index, 6);
     }
     // A clip of the page (the stack's: each cut by the one before, 0x231A50) on the screen: the program's
     // scissor is in whole lines (menu::scissor; ❓ Prologue's is not read and kept as it is).
@@ -276,6 +280,7 @@ private:
             t = SDL_CreateTexture(r_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(image->width), int(image->height));
             if (t) {
                 SDL_UpdateTexture(t, nullptr, image->rgba.data(), int(image->width * 4));
+                shape::mark(t, *image);
                 SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
                 SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
             }
@@ -732,6 +737,7 @@ private:
             atlas = SDL_CreateTexture(r_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(img.width), int(img.height));
             if (!atlas) return nullptr;
             SDL_UpdateTexture(atlas, nullptr, img.rgba.data(), int(img.width * 4));
+            shape::mark(atlas, img);
             SDL_SetTextureBlendMode(atlas, SDL_BLENDMODE_BLEND);
             SDL_SetTextureScaleMode(atlas, SDL_SCALEMODE_LINEAR);
         }
@@ -830,8 +836,10 @@ private:
         if (spread) st.justify_width = at.w;
         const menu::TextLayout lay = menu::layout_menu_text(s, st, x, y);
 
-        // A pass of the glyphs; `shadow`: all in one colour, offset.
+        // A pass of the glyphs; `shadow`: all in one colour, offset. Under a stretch the line keeps its shape about where its
+        // alignment holds it (picture_shape.h).
         auto pass = [&](const Rgba* shadow, float dx, float dy) {
+            const shape::Anchor anchor(to_screen(x + dx, y + dy).x);
             for (const menu::PlacedGlyph& g : lay.glyphs) {
                 if (!g.sw || !g.sh) continue;
                 SDL_Texture* atlas = nullptr;
@@ -852,7 +860,7 @@ private:
                 SDL_SetTextureAlphaMod(atlas, u8(std::clamp(c.a * opacity, 0.0f, 255.0f)));
                 if (m_.identity()) {
                     const SDL_FRect dst = to_screen({g.x + dx, g.y + dy, g.w, g.h});
-                    SDL_RenderTexture(r_, atlas, &src, &dst);
+                    shape::render_texture(r_, atlas, &src, &dst);
                     continue;
                 }
                 float aw = 1, ah = 1;
@@ -863,7 +871,7 @@ private:
                 const SDL_FColor fcs[4] = {fc, fc, fc, fc};
                 SDL_SetTextureColorMod(atlas, 255, 255, 255);
                 SDL_SetTextureAlphaMod(atlas, 255);
-                quad(atlas, {g.x + dx, g.y + dy, g.w, g.h}, uv, fcs, SDL_BLENDMODE_BLEND);
+                quad(atlas, {g.x + dx, g.y + dy, g.w, g.h}, uv, fcs, SDL_BLENDMODE_BLEND, true);
             }
         };
         if (tip_clip) set_clip(*tip_clip);

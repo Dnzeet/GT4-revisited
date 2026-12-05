@@ -96,8 +96,8 @@ public:
             return;
         }
         if (rt_.photo && rt_.photo->rendering) expose(ui);
-        const game_area::MenuStretch stretch(ui.renderer()); // ([video] stretch_menus)
-        const float scale = float(Ui::kHeight) / 480.0f, x = stretch.page_x(ui.width());
+        const game_area::MenuStretch stretch(ui.renderer()); // ([video] stretch_images_to_16_9)
+        const float scale = float(Ui::kHeight) / 480.0f, x = stretch.page_x();
         ui_ = &ui;
         const menu::TransitionPicture tp = menu::transition_picture(rt_.vm().attribute(rt_.context(), "transition"));
         drawer_.menu_frame = rt_.frame();

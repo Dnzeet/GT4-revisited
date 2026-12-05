@@ -1,3 +1,4 @@
+#include "gt4r/app/picture_shape.h"
 #include "gt4r/app/race_hud_prologue.h"
 
 #include "gt4r/app/app.h"
@@ -152,6 +153,7 @@ struct PrologueHud::Impl {
         SDL_Texture* t = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(img.width), int(img.height));
         if (!t) return nullptr;
         SDL_UpdateTexture(t, nullptr, img.rgba.data(), int(img.width * 4));
+        shape::mark(t, img);
         SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
         return t;
@@ -168,7 +170,7 @@ struct PrologueHud::Impl {
         SDL_SetTextureColorMod(p.texture, part(tint), part(tint >> 8), part(tint >> 16));
         SDL_SetTextureAlphaMod(p.texture, u8(std::clamp(float(std::min(255u, (tint >> 24) * 255u / 128u)) * opacity, 0.0f, 255.0f)));
         const SDL_FRect dst = to_ui(at);
-        SDL_RenderTexture(r, p.texture, nullptr, &dst);
+        shape::render_texture(r, p.texture, nullptr, &dst);
     }
     // 0x395050: a picture at its own size by its alignments.
     Box place(const Picture& p, float x, float y, int ha, int va) const { return {left_of(x, p.w, ha), left_of(y, p.h, va & 3), p.w, p.h}; }
@@ -223,6 +225,7 @@ struct PrologueHud::Impl {
         const Rgba8 c = gs(color, opacity);
         SDL_SetTextureColorMod(atlas, c.r, c.g, c.b);
         SDL_SetTextureAlphaMod(atlas, c.a);
+        const shape::Anchor anchor(to_ui(Box{x, 0, 0, 0}).x); // (the line keeps its shape about its pen: picture_shape.h)
         for (const gt3r::text::GlyphQuad& q : lay.quads) {
             if (q.kanji || !q.sw || !q.sh) continue;
             SDL_FRect src{q.sx * k[0], q.sy * k[1], q.sw * k[0], q.sh * k[1]};
@@ -234,7 +237,7 @@ struct PrologueHud::Impl {
                 b.y = top, b.h = bottom - top;
             }
             const SDL_FRect dst = to_ui(b);
-            SDL_RenderTexture(r, atlas, &src, &dst);
+            shape::render_texture(r, atlas, &src, &dst);
         }
     }
     // Text that may hold kana or kanji: the menus' layout with the double-byte face nearest the font's cell (its palette by the
@@ -250,6 +253,7 @@ struct PrologueHud::Impl {
         SDL_Texture*& atlas = atlases[{f.font, f.variant}];
         if (!atlas) atlas = make_texture(menu::shown_atlas(*f.font, f.variant));
         const auto k = menu::atlas_scale(*f.font, f.variant); // (a texture pack's larger picture)
+        const shape::Anchor anchor(to_ui(Box{x, 0, 0, 0}).x);
         for (const menu::PlacedGlyph& g : lay.glyphs) {
             if (!g.sw || !g.sh) continue;
             SDL_Texture* t = nullptr;
@@ -263,7 +267,7 @@ struct PrologueHud::Impl {
             SDL_SetTextureColorMod(t, c.r, c.g, c.b);
             SDL_SetTextureAlphaMod(t, c.a);
             const SDL_FRect dst = to_ui({g.x, g.y, g.w, g.h});
-            SDL_RenderTexture(r, t, &src, &dst);
+            shape::render_texture(r, t, &src, &dst);
         }
     }
     void triangles(const std::vector<SDL_Vertex>& v) { SDL_RenderGeometry(r, nullptr, v.data(), int(v.size()), nullptr, 0); }
@@ -493,7 +497,7 @@ void PrologueHud::Impl::draw_map(const hr::HudRow& row, const HudState& s, float
     SDL_SetTextureColorMod(map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(map_texture, u8(255 * std::clamp(opacity, 0.0f, 1.0f)));
     const SDL_FRect dst = to_ui(at);
-    SDL_RenderTexture(r, map_texture, nullptr, &dst);
+    shape::render_texture(r, map_texture, nullptr, &dst);
     const Picture& point = picture("GT4_meter_texture_point");
     const auto mark = [&](const HudState::Dot& d, float size, u32 tint, float a) {
         float mx, my;
@@ -783,7 +787,8 @@ void PrologueHud::Impl::draw_simple(const HudState& s, const Extra& e, float opa
             SDL_SetTextureColorMod(p.texture, k.r, k.g, k.b);
             SDL_SetTextureAlphaMod(p.texture, k.a);
             const SDL_FRect src{0, 0, p.w * f, p.h}, dst = to_ui({b.x, b.y, b.w * f, b.h});
-            SDL_RenderTexture(r, p.texture, &src, &dst);
+            const shape::Anchor from_left(to_ui(b).x); // (the bar grows from its left edge, at its shape)
+            shape::render_texture(r, p.texture, &src, &dst);
         };
         part(std::clamp(share * 56, 4.0f, 64.0f) / 64, kRed);
         part(std::clamp(std::min(share, 1.0f) * 56, 4.0f, 64.0f) / 64, 0x801972FF);

@@ -620,9 +620,9 @@ private:
         ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
         if (player_ && way() == Way::Keys) hide_key_table(); // (from the page's first picture)
         const Uint64 t0 = SDL_GetTicksNS();
-        // The page (stretched across with [video] stretch_menus: x in the stretched units), then what goes beside it.
+        // The page (stretched across with [video] stretch_images_to_16_9: x in the stretched units), then what goes beside it.
         std::optional<game_area::MenuStretch> stretch(std::in_place, app_->renderer());
-        const float x = stretch->page_x(ui.width()), k = stretch->k();
+        const float x = stretch->page_x(), k = stretch->k();
         if (advertise_ && advertise_->active()) return advertise_->draw(x, scale);
         if (live_drawer_) {
             if (movies_) movies_->begin_frame();
@@ -1033,7 +1033,7 @@ public:
         drawer_.tip_hold = (rt.pad().buttons & menu::Runtime::Pad::kL3) != 0;
         drawer_.beside = scale > 0 ? x / scale : 0;
         cars_.begin_frame(rt.frame()), models_.begin_frame();
-        boxes_.clear(), drawer_.boxes = &boxes_, x_ = x, scale_ = scale, stretch_ = game_area::menu_stretch(); // (what the pointer is over)
+        boxes_.clear(), drawer_.boxes = &boxes_, x_ = x, scale_ = scale, stretch_ = game_area::stretch(); // (what the pointer is over)
         for (const auto& page : rt.open_pages())
             if (menu::Project* project = rt.project_of(*page)) drawer_.draw(*project, *page, x, 0, scale, 0, grown, tp.page_opacity);
         drawer_.boxes = nullptr;

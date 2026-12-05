@@ -9,6 +9,7 @@
 #include "formats/png_writer.h"
 #include "formats/texture_pack.h"
 #include "gt4r/app/game_area.h"
+#include "gt4r/app/picture_shape.h"
 #include "gt4r/app/loading_timing.h"
 #include "gt4r/disc/disc.h"
 #include "gt4r/formats/model/car_model.h"
@@ -37,14 +38,16 @@ using namespace gt4r::settings;
         if (!(cond)) return; \
     } while (0)
 
-// Stretch menus: the game's 4:3 pages drawn 4/3 wider at 16:9 and wider, as wide as the picture between 4:3 and 16:9, never
-// narrower; off, as they are. The page's left (stretched units) puts it in the picture's middle.
-TEST(settings_stretch_menus) {
-    CHECK(!Video{}.stretch_menus);
-    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nstretch_menus = on\n")).stretch_menus);
+// Stretch images to 16:9: the game's 4:3 pages and the race display drawn 4/3 wider at 16:9 and wider, as wide as the picture between
+// 4:3 and 16:9, never narrower; off, as they are. The page's left (stretched units) puts it in the picture's middle; the race
+// display is laid out on the picture narrower by the stretch (16:9: the 4:3 display, no push to the sides).
+TEST(settings_stretch_images_to_16_9) {
+    CHECK(Video{}.stretch_16_9 == Stretch::Automatic);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nstretch_images_to_16_9 = on\n")).stretch_16_9 == Stretch::On);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nstretch_images_to_16_9 = off\n")).stretch_16_9 == Stretch::Off);
     const auto stretch = [](float width, bool on) {
         game_area::set_width(width, on);
-        return game_area::menu_stretch();
+        return game_area::stretch();
     };
     CHECK(std::fabs(stretch(640, true) - 4.0f / 3.0f) < 1e-6f);
     CHECK(std::fabs(stretch(1440, true) - 4.0f / 3.0f) < 1e-6f);
@@ -54,9 +57,63 @@ TEST(settings_stretch_menus) {
     game_area::set_width(1440, true);
     {
         const game_area::MenuStretch s(nullptr);
-        CHECK(std::fabs(s.page_x(1440) * s.k() - 400.0f) < 1e-3f); // (1440 - 640) / 2 on the screen
+        CHECK(std::fabs(s.page_x() * s.k() - 400.0f) < 1e-3f); // (1440 - 640) / 2 on the screen
     }
+    game_area::set_width(640, true);
+    {
+        const game_area::RaceDisplayStretch s(nullptr);
+        CHECK(std::fabs(game_area::width() - 480.0f) < 1e-3f);
+        CHECK(std::fabs(game_area::side()) < 1e-3f);
+    }
+    CHECK_EQ(game_area::width(), 640.0f);
     game_area::set_width(640);
+}
+
+// A mod's pictures squeezed for a 16:9 TV: 4/3 wider in shape than the disc's textures their names give. Twenty or more and a
+// tenth of those sized turn Stretch images to 16:9's automatic on; pictures only made larger do not.
+TEST(settings_mod_squeezed_for_16_9) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "gt4r-test-squeezed";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const auto pictures = [&](const char* tag, u32 w, u32 h, int n) {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (int i = 0; i < n; ++i) {
+            const std::string path = (dir / (std::string(tag) + std::to_string(i) + ".png")).string();
+            CHECK(gt3r::write_host_file(path, gt3r::encode_png(w, h, std::vector<u32>(size_t(w) * h, 0xFF808080u))));
+            out.push_back({"00000000000000" + std::to_string(10 + i) + "-r64x32-00001594", path});
+        }
+        return out;
+    };
+    const auto squeezed = pictures("s", 256, 96, 20), larger = pictures("l", 256, 128, 30);
+    CHECK(settings::squeezed_for_16_9(squeezed));
+    CHECK(!settings::squeezed_for_16_9(larger));
+    CHECK(!settings::squeezed_for_16_9({squeezed.begin(), squeezed.begin() + 19})); // (too few)
+    auto mixed = larger;
+    for (int k = 0; k < 6; ++k) mixed.insert(mixed.end(), larger.begin(), larger.end());
+    mixed.insert(mixed.end(), squeezed.begin(), squeezed.end());
+    CHECK(!settings::squeezed_for_16_9(mixed)); // (20 of 230: under a tenth)
+    std::filesystem::remove_all(dir);
+
+    // Under the stretch a picture keeps its shape: one squeezed stretches with the page, another (and a text line, about its
+    // anchor) is narrowed back; one a third of the page wide or more stretches.
+    gt3r::Tex1::Image img;
+    img.width = 256, img.height = 96, img.original_width = 64, img.original_height = 32;
+    CHECK(std::fabs(shape::squeeze_of(img) - 4.0f / 3.0f) < 1e-6f);
+    img.height = 128;
+    CHECK_EQ(shape::squeeze_of(img), 1.0f);
+    {
+        const shape::Stretched on(4.0f / 3.0f, 480);
+        CHECK(std::fabs(shape::factor(nullptr, 40) - 0.75f) < 1e-6f);
+        CHECK_EQ(shape::factor(nullptr, 200), 1.0f);
+        SDL_FRect r{100, 0, 40, 10};
+        shape::fix(nullptr, r);
+        CHECK(std::fabs(r.x - 105) < 1e-4f && std::fabs(r.w - 30) < 1e-4f);
+        const shape::Anchor line(100);
+        SDL_FRect g{140, 0, 20, 10};
+        shape::fix(nullptr, g);
+        CHECK(std::fabs(g.x - 130) < 1e-4f && std::fabs(g.w - 15) < 1e-4f);
+    }
+    CHECK_EQ(shape::factor(nullptr, 40), 1.0f);
 }
 
 TEST(settings_video_round_trip) {
@@ -69,7 +126,7 @@ TEST(settings_video_round_trip) {
     CHECK(ini.serialize().find("video") == std::string::npos);
     // Every field changed comes back, and only the changed ones are written.
     v.fullscreen = true, v.vsync = false, v.limit_60fps = true, v.show_fps = true, v.dynamic_resolution = true, v.sharp_menu_models = false, v.texture_packs = false, v.quick_loading = false;
-    v.showroom_wheels = !v.showroom_wheels, v.stretch_menus = true;
+    v.showroom_wheels = !v.showroom_wheels, v.stretch_16_9 = Stretch::Off;
     v.msaa = 8, v.anisotropy = 16, v.render_scale = 1.25f, v.gamma = 1.15f, v.aspect = gt3r::platform::Aspect::Classic, v.gpu = Gpu::Gles;
     v.save(ini);
     CHECK(Video::load(ini) == v);

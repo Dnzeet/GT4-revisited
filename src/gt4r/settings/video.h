@@ -6,7 +6,9 @@
 //   [video]
 //   fullscreen = off         ; on | off (F11 changes it too)
 //   aspect = fill            ; fill | 16:9 | 4:3 (a config without it, or with another word: fill)
-//   stretch_menus = off      ; on: the game's 4:3 pages stretched to 16:9 (or the picture's width, when narrower), for mods made for a 16:9 TV
+//   stretch_images_to_16_9 = auto ; auto (on while an enabled mod has pictures squeezed for it) | on | off: the game's 4:3 pages,
+//                            ; the race display and its menus stretched to 16:9 (or the picture's width,
+//                            ; when narrower), for mods drawn for a TV that stretches the console's picture
 //   vsync = on               ; on | off
 //   limit_60fps = off        ; on: displays faster than 60 Hz get about 60 frames a second
 //   show_fps = off           ; on: the frames drawn a second in the top left corner
@@ -35,13 +37,16 @@ class IniDocument;
 namespace gt4r::settings {
 
 enum class Gpu { Automatic, Gles, GlesDriver, Off };
+// Stretch images to 16:9: Automatic while an enabled mod has pictures squeezed for a 16:9 TV (squeezed_for_16_9).
+enum class Stretch { Automatic, On, Off };
 
 struct Video {
     bool fullscreen = false, vsync = true, limit_60fps = false, show_fps = false;
     bool dynamic_resolution = gt3r::platform::is_mobile(), sharp_menu_models = true, texture_packs = true;
-    // The game's pages stretched across to 16:9 (game_area::menu_stretch): mods whose pictures are drawn narrow for a TV that
-    // stretches the console's picture come out in their shape.
-    bool stretch_menus = false;
+    // Stretch images to 16:9: the game's pages (game_area::MenuStretch) and the race display with its menus, laid out as on a 4:3 picture
+    // (game_area::RaceDisplayStretch), stretched across to 16:9: mods whose pictures are drawn narrow for a TV that stretches the
+    // console's picture come out in their shape.
+    Stretch stretch_16_9 = Stretch::Automatic;
     bool quick_loading = true; // the loading pages: quick (a short dip to black) or the original's
     // Race cars' nearest wheels and tires are their showroom models' (race::CarVisual::Options::showroom_car), read as a race
     // loads; off: the race models' (a picture on a disc for the rim).

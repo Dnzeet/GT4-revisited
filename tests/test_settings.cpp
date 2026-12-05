@@ -128,6 +128,7 @@ TEST(settings_video_round_trip) {
     v.fullscreen = true, v.vsync = false, v.limit_60fps = true, v.show_fps = true, v.dynamic_resolution = true, v.sharp_menu_models = false, v.texture_packs = false, v.quick_loading = false;
     v.showroom_wheels = !v.showroom_wheels, v.stretch_16_9 = Stretch::Off;
     v.msaa = 8, v.anisotropy = 16, v.render_scale = 1.25f, v.gamma = 1.15f, v.aspect = gt3r::platform::Aspect::Classic, v.gpu = Gpu::Gles;
+    v.split_side_by_side = true;
     v.save(ini);
     CHECK(Video::load(ini) == v);
     CHECK(Video::load(gt3r::IniDocument::parse(ini.serialize())) == v);
@@ -159,6 +160,10 @@ TEST(settings_video_round_trip) {
         d.save(c);
         CHECK(c.get("video", "aspect").value_or("") == "16:9");
     }
+    // The two-player split: top and bottom unless side_by_side is written.
+    CHECK(!Video{}.split_side_by_side);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nsplit_screen = side_by_side\n")).split_side_by_side);
+    CHECK(!Video::load(gt3r::IniDocument::parse("[video]\nsplit_screen = wide\n")).split_side_by_side);
     CHECK(odd.gpu == Gpu::Off);
     CHECK(std::fabs(odd.gamma - 2.0f) < 1e-6f);
 }
@@ -236,6 +241,9 @@ TEST(settings_picture_width) {
     CHECK_EQ(picture_width(Aspect::Wide, 2208, 1840, true), 640);
     CHECK_EQ(picture_width(Aspect::Classic, 2560, 1080, true), 480);
     CHECK_EQ(picture_width(Aspect::Fill, 0, 0, true), 640);
+    // The game's wide_mode: nearer 16:9 than 4:3 (16:10 is wide, 3:2 is not).
+    CHECK(wide_picture(640) && wide_picture(576) && wide_picture(560) && wide_picture(800));
+    CHECK(!wide_picture(480) && !wide_picture(540) && !wide_picture(558));
     // The view: wider than 4:3 shows more at the sides (the vertical angle stays), narrower keeps 4:3's width of the scene.
     race::ViewPose v;
     v.fov = 1.2f;

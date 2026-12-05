@@ -87,16 +87,22 @@ void CourseAhead::want(const gt3r::Vfs* vfs, gt3r::render::GpuContext* gpu, std:
     if (!vfs || !gpu || course.empty()) return;
     constexpr int kNoSection = -1; // (a license test's and a mission's are known only to their race)
     const auto begun = [&] { return job_ && !job_->dropped_ && &job_->vfs_ == vfs && job_->course_ == course && job_->section_ == kNoSection; };
-    if (begun()) return; // (before the disc is asked: this is called every frame)
+    // The one there, by the label it was asked for: before the disc is asked, as this is called every frame.
+    if (job_ && !job_->dropped_ && &job_->vfs_ == vfs && job_->asked_ == course) return;
+    std::string asked = course;
     // A reversed course the disc does not have is driven forward (as the race takes it).
     if (!vfs->exists("crs/" + course) && course.starts_with("r_")) course.erase(0, 2);
-    if (begun()) return;
+    if (begun()) {
+        job_->asked_ = std::move(asked);
+        return;
+    }
     if (!vfs->exists("crs/" + course)) return;
     if (job_) {
         std::lock_guard lock(job_->mutex_);
         job_->dropped_ = true;
     }
     std::unique_ptr<CourseJob> job(new CourseJob(*vfs, std::move(course), kNoSection));
+    job->asked_ = std::move(asked);
     try {
         job->thread_ = std::async(std::launch::async, [made = job.get(), gpu, before = std::move(job_)]() mutable {
             before.reset(); // (waits for its thread: one course at a time)

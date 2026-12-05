@@ -602,7 +602,9 @@ private:
         App* a = &app;
         Updates& up = updates();
         rows_.heading("Updates");
-        rows_.choice("Check for updates", {"Only when asked", "At startup"}, Updates::enabled(app), [a](size_t i) { Updates::set_enabled(*a, i == 1); });
+        const bool launcher = started_by_launcher(); // (it installs every release: only online play's minimum here, no download)
+        rows_.choice(launcher ? "Online version check" : "Check for updates", {"Only when asked", "At startup"}, Updates::enabled(app),
+                     [a](size_t i) { Updates::set_enabled(*a, i == 1); });
         rows_.action("Check now", up.status_text(), "ask " + Updates::server(app), [a] { updates().check_now(*a); });
         rows_.info("This version", net::this_version().to_string());
         rows_.info("Latest release", (up.latest().known() ? up.latest().number() : std::string("unknown")) + (up.checked().empty() ? "" : "  (as of " + up.checked() + ")"));
@@ -610,7 +612,8 @@ private:
         rows_.info("Online play needs", up.min_online().known() ? "version " + up.min_online().number() + " or later" : "any version");
         const gt3r::net::UpdateLinks links = up.links();
         const bool due = up.prompt() != gt3r::net::UpdatePrompt::None;
-        rows_.action("Download update", due ? "version " + up.latest().number() : up.known() ? std::string("up to date") : std::string("no release known"), "open the update", [] { updates().open_dialog(); }).enabled = due;
+        if (!launcher)
+            rows_.action("Download update", due ? "version " + up.latest().number() : up.known() ? std::string("up to date") : std::string("no release known"), "open the update", [] { updates().open_dialog(); }).enabled = due;
         rows_.action("Release notes", links.notes.empty() ? std::string("not known yet") : links.notes, "open the page", [] { updates().open_notes(); }).enabled = !links.notes.empty();
         if (Presence::supported() && !Presence::app_id(app).empty()) {
             rows_.heading("Discord");

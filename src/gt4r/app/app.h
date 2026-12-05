@@ -397,10 +397,14 @@ private:
     int record_frames_ = 0;             // --record-frames <n>: the recording ends after n frames (0: when the run ends)
 };
 
-// The folder of the config file and mods: GT4R_DATA_DIR, else the program's folder when it has a portable.ini
-// (a macOS app's: the folder holding gt4r.app; its own resources' folder still counts), else the system's per-user
-// folder. Ends with a separator.
+// The folder of the config file and mods: GT4R_DATA_DIR, else RECOMPLAUNCHER_DATA (the folder a launcher keeps for the
+// game), else the program's folder when it has a portable.ini (a macOS app's: the folder holding gt4r.app; its own
+// resources' folder still counts), else the system's per-user folder. Ends with a separator.
 std::string user_data_dir();
+
+// True when a launcher that installs and updates the game started it (RECOMPLAUNCHER=1): the game then neither checks for
+// updates nor offers one.
+bool started_by_launcher();
 
 std::unique_ptr<Screen> make_setup_screen();
 std::unique_ptr<Screen> make_hub_screen(bool developer = false); // developer: its Developer tools

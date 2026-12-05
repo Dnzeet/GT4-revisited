@@ -381,11 +381,14 @@ copy), and Gran Turismo 4: Prologue has no such race. Leaving the lobby goes bac
    address* takes the host's address. Lobbies found on the local network are listed below the relay server: Cross joins one.
 2. The lobby: the grid of players with their cars, whether they are ready and their round trip; the race rules; your car;
    and the session. The host chooses the course (every course of the disc, whatever your saved game has open), the laps,
-   above which round trip two cars drive through each other, tire wear, the boost for the cars behind, and the car rules: a
-   power limit, garage cars or not, and every car or each player's favorites alone. Everyone else sees them.
+   above which round trip two cars drive through each other, tire wear, the boost for the cars behind, the car rules (a
+   power limit, garage cars or not, and every car or each player's favorites alone) and the allowed tires: any of the tire
+   kinds, or one alone for everybody. Everyone else sees them.
 3. Your car: Cross on *Change car* opens the car picker; Left and Right step through your saved game's garage cars, which
-   race with their parts, settings and condition. Then its color, the transmission and the aids. A car the host's rules do
-   not allow is marked, and you cannot ready up with it.
+   race with their parts, settings and condition. Then its color, its tires (Left and Right step through the kinds the car
+   has that the host allows; a garage car keeps the tires it has), the transmission and the aids. A car the host's rules do
+   not allow, its tires included, is marked, and you cannot ready up with it. On a dirt or snow course every car races on
+   dirt or snow tires.
 4. Each guest readies up; the host's *Start race* begins once everyone is ready and every car races on every copy (a car
    another copy's disc builds differently is named). *Remove a player* is the host's.
 5. The race goes on for nobody's pause: Start opens a window to leave it. The names stand over the cars, the map has the
@@ -408,7 +411,8 @@ boost = 0                ; 0 none, 1 weak, 2 strong
 max_power = 0            ; PS; 0: no limit
 garage_cars = 1          ; 1 | 0: cars as sold alone
 any_car = 1              ; 1 | 0: each player's favorites alone
-car = ...                ; your car, its paint, gearbox (at | mt), asm, tcs
+allowed_tires = 8191     ; the tire kinds allowed, bit k for kind k (8191: all thirteen)
+car = ...                ; your car, its paint, tire (its tire kind; -1 the car's own), gearbox (at | mt), asm, tcs
 ```
 
 ## What works

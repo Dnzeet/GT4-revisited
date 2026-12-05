@@ -32,12 +32,22 @@ public:
     explicit MenuCars(App& app);
     ~MenuCars();
 
-    // `frame`: the menus' picture count (Runtime::frame()): the motions step once a picture.
-    void begin_frame(u64 frame);
+    // `frame`: the menus' picture count (Runtime::frame()): the motions step once a picture; `motion_frame`: the model
+    // motions' (Runtime::motion_frame()).
+    void begin_frame(u64 frame, u64 motion_frame);
     void end_frame();
     // Draws a car face (PageDrawer::draw_live): `at` its rectangle in the page, `dst` on the screen.
     void draw(const menu::LiveWidget& face, menu::Project* project, const std::string& page, const menu::Rect& at, const SDL_FRect& dst, float opacity);
     size_t shown() const { return faces_.size(); }
+    // While still, the cars' motions (their turning, their fading in) do not step: while a transition brings their page
+    // in, so a car fades in once its page is in, as in a recording of the original's course pages.
+    void set_still(bool still) { still_ = still; }
+    // Whether a car asked for is still being built (it goes on only while its face is drawn).
+    bool loading() const {
+        for (const auto& [key, c] : cars_)
+            if (c && !c->failed && !c->visual) return true;
+        return false;
+    }
     // For a face with a model stream (Prologue's new-car page): the film it stands in, and the
     // scripts' onStreamFinish told at the stream's end.
     const MenuMovies* movies = nullptr;
@@ -86,12 +96,13 @@ private:
     SDL_GPUTexture* env_texture(menu::Project* project, const std::string& page, const std::string& path);
 
     App& app_;
+    bool still_ = false;
     std::unique_ptr<gt3r::render::View3D> view_;
     std::unique_ptr<gt3r::render::View3D> mirror_view_; // the cars' mirrored copies (`mirror`)
     SDL_Texture* mirror_target_ = nullptr; // its picture, added to the page
     std::map<std::string, std::unique_ptr<Car>> cars_; // by code#paint#wing#wheel
     std::map<const menu::LiveWidget*, Face> faces_;
-    u64 frame_ = 0;
+    u64 frame_ = 0, motion_frame_ = 0;
     u64 shown_ = 0; // the pictures shown (begin_frame calls): a menu frame can be shown more than once
     std::map<std::string, std::string> models_; // car label -> model file name
     std::map<u64, SDL_GPUTexture*> env_; // by image_key

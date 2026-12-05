@@ -335,6 +335,18 @@ private:
                 if (audio::AppSound* sound = app.sound())
                     sound->menu().set_music_option(prologue_disc ? 1.0f : s.menu.music), sound->menu().set_effect_option(s.menu.effects);
             };
+            // A transition that covered the page comes in once the next page has been drawn out of sight (see
+            // build_next_page); at once when it brought no page, or when the menus are not being drawn (more steps
+            // without a picture than a slow picture's catching up makes). A cross transition's frozen picture is held
+            // until it has darkened to black first (kFrozenFrames). Times are the menus' steps, not pictures: the display's
+            // rate and a slow picture's catching up change neither.
+            runtime_->transition_ready = [this] {
+                if (runtime_->frame() > drawn_frame_ + kUndrawnFrames) return true;
+                if (!gate_on_) return false; // not drawn waiting yet: the next picture starts the hold
+                const u64 held = runtime_->frame() - gate_start_;
+                if (gate_frozen_ && held < kFrozenFrames) return false;
+                return (gate_built_ && !cars_loading()) || held > u64((gate_frozen_ ? kFrozenFrames : 0) + kGateFrames);
+            };
             live_drawer_ = std::make_unique<PageDrawer>(app);
             PageDrawer* drawer = live_drawer_.get();
             // The movie faces: played in their place; their events go to the scripts' event thread.
@@ -408,7 +420,9 @@ private:
         typing_stop();
         if (held_) SDL_DestroyTexture(held_), held_ = nullptr;
         if (trail_) SDL_DestroyTexture(trail_), trail_ = nullptr;
+        if (built_) SDL_DestroyTexture(built_), built_ = nullptr;
         if (page_picture_) SDL_DestroyTexture(page_picture_), page_picture_ = nullptr;
+        gate_on_ = false;
         menu::text_measure().measure = nullptr;
         movies_.reset(), cars_.reset(), models_.reset(), slides_.reset(), loading_.reset(), advertise_.reset(), live_drawer_.reset(), online_.reset(), runtime_.reset(), race_.reset();
         if (app_)
@@ -612,7 +626,7 @@ private:
         if (advertise_ && advertise_->active()) return advertise_->draw(x, scale);
         if (live_drawer_) {
             if (movies_) movies_->begin_frame();
-            if (cars_) cars_->begin_frame(runtime_->frame());
+            if (cars_) cars_->begin_frame(runtime_->frame(), runtime_->motion_frame());
             if (models_) models_->begin_frame();
             if (slides_) {
                 auto option = [this](const char* name, int otherwise) {
@@ -624,6 +638,7 @@ private:
                 slides_->begin_frame(runtime_->frame());
             }
             const menu::TransitionPicture tp = menu::transition_picture(runtime_->vm().attribute(runtime_->context(), "transition"));
+            if (cars_) cars_->set_still(tp.trail); // (a cross transition running: the cars fade in once their page is in)
             // A cross transition coming in: the pages grown about the screen's middle.
             Affine grown;
             grown.a = grown.d = tp.page_scale, grown.e = 320 * (1 - tp.page_scale), grown.f = 240 * (1 - tp.page_scale);
@@ -645,16 +660,21 @@ private:
                 SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
                 SDL_RenderClear(r);
             }
+            // Going out and waiting (a cross transition's frozen phase) the pages are not drawn: the last picture trails
+            // alone (draw_trail). The first picture of it is the pages as they stand.
+            const bool frozen = own && tp.frozen && trail_;
+            build_next_page(tw, th, grown, own && tp.frozen, tp.trail && !tp.frozen && tp.page_opacity == 0);
             boxes_.clear(), live_drawer_->boxes = &boxes_, page_x_ = x, page_scale_ = scale; // (what the pointer is over)
-            for (const auto& page : runtime_->open_pages())
-                if (menu::Project* project = runtime_->project_of(*page)) live_drawer_->draw(*project, *page, ox, 0, ps, 0, grown, tp.page_opacity);
+            if (!frozen)
+                for (const auto& page : runtime_->open_pages())
+                    if (menu::Project* project = runtime_->project_of(*page)) live_drawer_->draw(*project, *page, ox, 0, ps, 0, grown, tp.page_opacity);
             live_drawer_->boxes = nullptr;
             if (movies_) movies_->end_frame();
             if (cars_) cars_->end_frame();
             if (models_) models_->end_frame();
             if (slides_) slides_->end_frame();
             if (own) {
-                draw_trail(tp, ps);
+                draw_trail(tp, ps, frozen);
                 SDL_SetRenderTarget(r, before);
                 const SDL_FRect dst{x, 0, 640 * scale, 480 * scale};
                 SDL_SetTextureBlendMode(page_picture_, SDL_BLENDMODE_NONE);
@@ -874,25 +894,68 @@ private:
             }
     }
 
-    // A cross transition's trail (0x2182E0): while the pages come in, the picture shown last is
-    // drawn over the one just drawn at the transition's weight, from its rectangle cut by
-    // `magnify_diff` page pixels a side (so magnified), then black at 0.1 (`with_black`); the
-    // result is the next picture's last. (The first picture of the trail has none before it.)
-    void draw_trail(const menu::TransitionPicture& tp, float scale) {
+    // A cross transition's trail (0x2182E0): the picture shown last is drawn over the one just drawn at the
+    // transition's weight, from its rectangle cut by `magnify_diff` page pixels a side (so magnified), then black at
+    // 0.1 (`with_black`); the result is the next picture's last. (The first picture of the trail has none before
+    // it.) Frozen, nothing was drawn under it: the last picture again, read back a quarter page pixel aside, one way
+    // and the other by turns (the softening and the drift of the original's frame buffer read back as a texture), and
+    // the black once for two of our pictures (the original's pace: brightness 0.9 to a thirtieth of a second, measured
+    // from a recording of the original; ❓ its menus' pictures a second here are not read).
+    void draw_trail(const menu::TransitionPicture& tp, float scale, bool frozen) {
+        const u64 steps = runtime_->frame() - darkened_frame_; // (the menus' steps since the last picture)
+        darkened_frame_ = runtime_->frame();
         if (!tp.trail || !trail_) return;
         SDL_Renderer* r = app_->renderer();
         const float tw = float(trail_->w), th = float(trail_->h);
-        const float cut = std::clamp(tp.trail_diff * scale, 0.0f, std::min(tw, th) / 2 - 1);
-        const SDL_FRect src{cut, cut * th / tw, tw - 2 * cut, th - 2 * cut * th / tw};
-        SDL_SetTextureBlendMode(trail_, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureAlphaMod(trail_, u8(tp.trail_ratio * 255));
-        SDL_RenderTexture(r, trail_, &src, nullptr);
+        float black = 0.1f;
+        if (frozen) {
+            // Darkened and moved by the steps gone by, not the pictures: a picture with none shows the last again.
+            const float q = steps == 0 ? 0.0f : (runtime_->frame() & 1 ? 0.25f : -0.25f) * scale;
+            const SDL_FRect dst{q, q, tw, th};
+            SDL_SetTextureBlendMode(trail_, SDL_BLENDMODE_NONE);
+            SDL_SetTextureAlphaMod(trail_, 255);
+            SDL_RenderTexture(r, trail_, nullptr, &dst);
+            black = 1 - std::pow(0.9f, float(std::min<u64>(steps, 8)) / 2);
+        } else {
+            const float cut = std::clamp(tp.trail_diff * scale, 0.0f, std::min(tw, th) / 2 - 1);
+            const SDL_FRect src{cut, cut * th / tw, tw - 2 * cut, th - 2 * cut * th / tw};
+            SDL_SetTextureBlendMode(trail_, SDL_BLENDMODE_BLEND);
+            SDL_SetTextureAlphaMod(trail_, u8(tp.trail_ratio * 255));
+            SDL_RenderTexture(r, trail_, &src, nullptr);
+        }
         if (tp.trail_black) {
             SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-            SDL_SetRenderDrawColor(r, 0, 0, 0, u8(0.1f * 255));
+            SDL_SetRenderDrawColor(r, 0, 0, 0, u8(black * 255 + 0.5f));
             SDL_RenderFillRect(r, nullptr);
         }
     }
+
+    // While a transition covers the screen and waits, the page it brings is drawn once out of sight, so its models,
+    // pictures and movies are read under the cover rather than while it comes in; until then the runtime holds the
+    // transition (menu::Runtime::transition_ready). `frozen`: a cross transition's frozen picture is on the screen;
+    // `covered_in`: one started covered (panIn), whose page is the one open already.
+    void build_next_page(int tw, int th, const Affine& grown, bool frozen, bool covered_in) {
+        const int phase = menu::transition_phase(runtime_->vm().attribute(runtime_->context(), "transition"));
+        drawn_frame_ = runtime_->frame();
+        std::vector<const LiveWidget*> pages;
+        for (const auto& page : runtime_->open_pages()) pages.push_back(page.get());
+        if (phase != 0 && phase != 1) {
+            gate_on_ = false;
+            return;
+        }
+        if (!gate_on_) gate_on_ = true, gate_built_ = false, gate_start_ = runtime_->frame(), gate_pages_ = covered_in ? std::vector<const LiveWidget*>{} : pages;
+        gate_frozen_ = frozen;
+        // (Drawn again while its cars are being built: they go on only while drawn.)
+        if ((gate_built_ && !cars_loading()) || pages.empty() || pages == gate_pages_ || !page_target(built_, tw, th)) return;
+        SDL_Renderer* r = app_->renderer();
+        SDL_Texture* before = SDL_GetRenderTarget(r);
+        SDL_SetRenderTarget(r, built_);
+        for (const auto& page : runtime_->open_pages())
+            if (menu::Project* project = runtime_->project_of(*page)) live_drawer_->draw(*project, *page, 0, 0, float(tw) / 640, 0, grown, 1);
+        SDL_SetRenderTarget(r, before);
+        gate_built_ = true;
+    }
+    bool cars_loading() const { return cars_ && cars_->loading(); }
     // A texture the pages are drawn into, of this size (made when it has another).
     bool page_target(SDL_Texture*& t, int w, int h) {
         if (t && (t->w != w || t->h != h)) SDL_DestroyTexture(t), t = nullptr;
@@ -954,6 +1017,18 @@ private:
     SDL_Texture* page_picture_ = nullptr; // the pages as a picture, while something needs it
     SDL_Texture* held_ = nullptr; // a block transition's screen
     SDL_Texture* trail_ = nullptr; // a cross transition's last picture
+    SDL_Texture* built_ = nullptr; // the next page drawn out of sight (build_next_page)
+    // The transition being held: the pages when it started, whether the next page has been drawn, the menus' step it
+    // started at, the step when the pages were last drawn, the step the frozen picture was last darkened at.
+    static constexpr int kGateFrames = 30; // a transition that brings no page waits half a second at most
+    static constexpr u64 kUndrawnFrames = 8; // (a slow picture is caught up with 4 steps at most: sixtieths.h)
+    // A cross transition's frozen picture is held one second at least: at 0.9 a thirtieth of a second it has darkened to
+    // 0.04 of itself, black, as in a recording of the original, where it always reaches black before the page comes in
+    // (❓ what moves the program's transition on is not read).
+    static constexpr int kFrozenFrames = 60;
+    bool gate_on_ = false, gate_built_ = false, gate_frozen_ = false;
+    std::vector<const LiveWidget*> gate_pages_;
+    u64 gate_start_ = 0, drawn_frame_ = 0, darkened_frame_ = 0;
     int project_sel_ = 0, page_sel_ = 0, state_ = 0;
     bool player_ = false; // the game itself
     bool full_ = false, start_run_ = false, start_boot_ = false;
@@ -1016,7 +1091,7 @@ public:
         drawer_.menu_frame = rt.frame();
         drawer_.tip_hold = (rt.pad().buttons & menu::Runtime::Pad::kL3) != 0;
         drawer_.beside = scale > 0 ? x / scale : 0;
-        cars_.begin_frame(rt.frame()), models_.begin_frame();
+        cars_.begin_frame(rt.frame(), rt.motion_frame()), models_.begin_frame();
         boxes_.clear(), drawer_.boxes = &boxes_, x_ = x, scale_ = scale; // (what the pointer is over)
         for (const auto& page : rt.open_pages())
             if (menu::Project* project = rt.project_of(*page)) drawer_.draw(*project, *page, x, 0, scale, 0, grown, tp.page_opacity);

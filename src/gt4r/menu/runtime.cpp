@@ -935,26 +935,32 @@ bool Runtime::idle() const {
 }
 
 void Runtime::step_frame_objects() {
+    // A transition held covered while the next page is made ready (transition_ready) holds the pages' movement too
+    // (transition_holds_pages): what the page starts moves as it comes in.
+    const script::Value transition = vm_->attribute(render_context_, "transition");
+    const bool ready = !transition_ready || transition_ready();
+    const bool held = transition_holds_pages(transition, ready);
     for (size_t i = 0; i < actors_.size();) {
-        const std::shared_ptr<script::Heap> held = actors_[i].lock();
-        if (!held) {
+        const std::shared_ptr<script::Heap> actor = actors_[i].lock();
+        if (!actor) {
             actors_.erase(actors_.begin() + std::ptrdiff_t(i));
             continue;
         }
-        step_actor(*held);
+        if (!held) step_actor(*actor);
         ++i;
     }
-    step_transition(vm_->attribute(render_context_, "transition"));
+    step_transition(transition, ready);
     for (const auto& page : pages_) {
-        step_widgets(*this, *page);
+        if (!held) step_widgets(*this, *page);
         pack_page(*page);
     }
 }
 
 void Runtime::update() {
     ++frame_;
+    if (!transition_defers_focus(vm_->attribute(render_context_, "transition"))) ++motion_frame_;
     step_frame_objects();
-    queue_focus_events();
+    if (!transition_defers_focus(vm_->attribute(render_context_, "transition"))) queue_focus_events();
     pump();
     if (autosave_due_ && running_.empty() && events_.empty()) {
         autosave_due_ = false;
@@ -1009,6 +1015,15 @@ void Runtime::open_page(const std::shared_ptr<LiveWidget>& page, bool replace, s
     pages_.push_back(page);
     autosave_due_ = true;
     note("page " + page->name);
+    // A page opened again starts its car faces afresh: the car fades in again and what the page plays (its camera motion,
+    // its model sets' motions) plays from its start (a recording of the original's GT Auto entered twice; ❓ the program's
+    // mechanism is not read).
+    const std::function<void(LiveWidget&)> fresh_cars = [&](LiveWidget& w) {
+        if (w.is("CarFace")) w.extras.erase("car_model");
+        for (const auto& c : w.children)
+            if (c) fresh_cars(*c);
+    };
+    fresh_cars(*page);
     // A page that names its music: the same as the scripts' keepMusic of it.
     if (page->data.has("bgm")) {
         const Value group = Value::string(page->data.text("bgm"));

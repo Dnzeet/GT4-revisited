@@ -97,8 +97,8 @@ MenuCars::~MenuCars() {
     }
 }
 
-void MenuCars::begin_frame(u64 frame) {
-    frame_ = frame, ++shown_;
+void MenuCars::begin_frame(u64 frame, u64 motion_frame) {
+    frame_ = frame, motion_frame_ = motion_frame, ++shown_;
     for (auto& [w, f] : faces_) f.seen = false;
 }
 
@@ -486,7 +486,7 @@ void MenuCars::add_model_motions(Face& f, const menu::CarFaceSettings& s, const 
         // The motion's start: the car's matrix, the place, turned, scaled (flattened onto the
         // floor for a shadow).
         const Mat4 start = car * render::translate({p.x, 0, p.z}) * render::rotate_y((mm.rot + p.yaw) * kDeg) * render::scale({k, mm.shadow ? 0.0f : k, k});
-        const float t = m.clock.time(frame_, motion->length(), motion->loop_start());
+        const float t = m.clock.time(motion_frame_, motion->length(), motion->loop_start());
         const std::map<std::string, Mat4> nodes = motion->nodes(t, start);
         // A symbol named as a node: that model drawn there (the oil change's cart, careerPos).
         for (const mdls::Symbol& sym : set->symbols) {
@@ -681,7 +681,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     if (const auto it = live.extras.find("car_model"); it != live.extras.end())
         if (auto cell = std::dynamic_pointer_cast<script::Variable>(it->second)) model = cell->value.as<menu::CarModelObject>();
     if (!model) {
-        model = menu::make_car_model_object([this] { return frame_; });
+        model = menu::make_car_model_object([this] { return motion_frame_; });
         live.extras["car_model"] = std::make_shared<script::Variable>(menu::object_value(model));
     }
     Face& f = faces_[&face];
@@ -695,9 +695,9 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     f.car = key;
     f.seen = true;
     menu::CarMotion& m = model->m;
-    // One step a picture of the menus, however often the screen is drawn.
+    // One step a picture of the menus, however often the screen is drawn; none while held still (still()).
     if (f.stepped == 0 || f.stepped > frame_) f.stepped = frame_ ? frame_ - 1 : 0;
-    for (int n = 0; f.stepped < frame_ && n < 10; ++n, ++f.stepped) m.step();
+    for (int n = 0; !still_ && f.stepped < frame_ && n < 10; ++n, ++f.stepped) m.step();
     f.stepped = frame_;
 
     // The camera's picture covers the whole page.
@@ -722,7 +722,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     // `shadowOpacity` the car's shadow (0x156F18).
     float fade = 1, lift = 0, shadow_opacity = -1;
     if (om) {
-        const float t = m.clock.time(frame_, om->length(), m.option_loop_start);
+        const float t = m.clock.time(motion_frame_, om->length(), m.option_loop_start);
         fade = std::clamp(om->named_at("fade", t, 1.0f), 0.0f, 1.0f);
         lift = std::max(om->named_at("lift", t, 0.0f), 0.0f);
         if (om->named.count("shadowOpacity")) shadow_opacity = std::clamp(om->named_at("shadowOpacity", t, 1.0f), 0.0f, 1.0f);

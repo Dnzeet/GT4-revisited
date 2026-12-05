@@ -215,6 +215,8 @@ the textures of the 3D models, the menus' pictures and the race display's pictur
 race display picture drawn larger than the original takes the original's place on screen. Mods' cars are below; their
 events and liveries are not read.
 
+See [Wheel packs](WHEEL_PACKS.md) for making a wheel mod.
+
 **PCSX2 texture packs** can be added in Settings > Mods. **Choose folder** registers the folder containing
 `replacements/` (or `replacements/` itself), so keep the folder available while the mod is on. **Choose ZIP**
 unpacks an archive into Mods, with no `mod.ini` required. The ZIP can have `replacements/` at its root or inside its

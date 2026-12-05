@@ -87,7 +87,7 @@ private:
 class SettingsScreen : public Screen {
 public:
     enum Page { kDisplay, kAudio, kControls, kViews, kDisc, kMods, kPages };
-    static_assert(int(kMods) == kModsPage && int(kDisc) == kDiscPage);
+    static_assert(int(kDisplay) == kDisplayPage && int(kMods) == kModsPage && int(kDisc) == kDiscPage);
 
     SettingsScreen(App& app, int page, std::string install) : scripted_(app.scripted()), page_(std::clamp(page, 0, int(kPages) - 1)), install_(std::move(install)) {}
 

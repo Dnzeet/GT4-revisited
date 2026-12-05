@@ -63,7 +63,9 @@ void MenuModels::begin_frame() {
 
 void MenuModels::end_frame() {
     for (auto it = faces_.begin(); it != faces_.end();)
-        if (!it->second.seen || it->second.widget.expired()) release(it->second.picture), views_.erase(it->first), it = faces_.erase(it);
+        if (it->second.widget.expired() || (!it->second.seen && ++it->second.unseen > kUnseenPictures))
+            release(it->second.picture), views_.erase(it->first), it = faces_.erase(it);
+        else if (it->second.seen) it->second.unseen = 0, ++it;
         else ++it;
     // The views of picture sizes no face has drawn at for a while (another page, the window
     // resized) go with their targets.
@@ -256,6 +258,12 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
                 const float scale = std::min(app_.gpu()->render_scale(), 1.0f);
                 kx = dst.w / at.w * sx * scale, ky = dst.h / at.h * sy * scale;
             }
+            // The picture it has, while its pixels are within half and twice those asked for: the same part of the page,
+            // so drawn again only when what it shows changes, and laid larger or smaller. A page coming in through a
+            // cross transition shrinks from twice its size: its faces' pictures are not drawn again each picture.
+            const Picture& had = f.picture;
+            if (had.valid && had.kx > 0 && had.ky > 0 && had.kx >= kx / 2 && had.kx <= kx * 2 && had.ky >= ky / 2 && had.ky <= ky * 2)
+                kx = had.kx, ky = had.ky;
             // A pixel's margin; sizes rounded up to 32 pixels (a few sizes, so a few views),
             // the part grown to match about its middle.
             constexpr int kStep = 32;
@@ -271,7 +279,10 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
             if (vx1 <= vx0 || vy1 <= vy0) return; // (off the page)
             const menu::Rect on_page{vx0, vy0, vx1 - vx0, vy1 - vy0};
             const SDL_FRect src{(vx0 - ax) * kx, (vy0 - ay) * ky, on_page.w * kx, on_page.h * ky};
-            if (draw_kept(f, menu_face3d::on_screen(on_page, at, dst), src, width, height, view, proj, eye, o, opacity)) return;
+            if (draw_kept(f, menu_face3d::on_screen(on_page, at, dst), src, width, height, view, proj, eye, o, opacity)) {
+                f.picture.kx = kx, f.picture.ky = ky;
+                return;
+            }
         }
     }
 

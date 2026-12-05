@@ -224,6 +224,9 @@ private:
             const size_t at = v.aspect == Aspect::Wide ? 1 : v.aspect == Aspect::Classic ? 2 : 0;
             rows_.choice("Aspect ratio", {"Fill the screen", "16:9", "4:3"}, at, [set](size_t i) { set([&](auto& n) { n.aspect = kShapes[std::min<size_t>(i, 2)]; }); });
         }
+        // (for mods drawn for a TV that stretches the console's 4:3 picture to 16:9; nothing to stretch on a 4:3 picture)
+        rows_.choice("Stretch menus", {"Off, 4:3", "On, 16:9"}, v.stretch_menus, [set](size_t i) { set([&](auto& n) { n.stretch_menus = i == 1; }); })
+            .enabled = v.aspect != gt3r::platform::Aspect::Classic;
         rows_.choice("VSync", {"Lowest input delay", "No tearing"}, v.vsync, [set](size_t i) { set([&](auto& n) { n.vsync = i == 1; }); });
         {
             const double hz = app.refresh_rate(), rate = settings::limited_rate(hz, true);

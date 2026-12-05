@@ -1,17 +1,18 @@
 #pragma once
 
 // The mouse and fingers on the running menus' shown page (menu/pointer.h): what App::pointer() did this frame, from the
-// UI's units to the page's 640 x 480 (drawn at `x`, `scale` UI units a page unit, from the top), each to the page.
+// UI's units to the page's 640 x 480 (drawn at `x`, `scale` UI units a page unit, from the top, all stretched across by `stretch`:
+// game_area::MenuStretch), each to the page.
 
 #include "gt4r/app/app.h"
 #include "gt4r/menu/pointer.h"
 
 namespace gt4r {
 
-inline void menu_pointer_frame(App& app, menu::Runtime& rt, const std::vector<menu::DrawnBox>& boxes, menu::PointerDrag& drag, float x, float scale) {
+inline void menu_pointer_frame(App& app, menu::Runtime& rt, const std::vector<menu::DrawnBox>& boxes, menu::PointerDrag& drag, float x, float scale, float stretch = 1) {
     using Kind = gt3r::PointerInput::Action::Kind;
-    if (scale <= 0) return;
-    const auto px = [x, scale](float ux) { return (ux - x) / scale; };
+    if (scale <= 0 || stretch <= 0) return;
+    const auto px = [x, scale, stretch](float ux) { return (ux / stretch - x) / scale; };
     const auto py = [scale](float uy) { return uy / scale; };
     for (const gt3r::PointerInput::Action& a : app.pointer()) {
         switch (a.kind) {

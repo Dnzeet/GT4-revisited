@@ -58,6 +58,7 @@ Video Video::load(const gt3r::IniDocument& c) {
     v.dynamic_resolution = flag(c, "dynamic_resolution", v.dynamic_resolution);
     v.texture_packs = flag(c, "texture_packs", v.texture_packs);
     v.showroom_wheels = flag(c, "showroom_wheels", v.showroom_wheels);
+    v.stretch_menus = flag(c, "stretch_menus", v.stretch_menus);
     v.sharp_menu_models = gt3r::to_lower(c.get(kSection, "menu_models").value_or("screen")) != "console";
     v.quick_loading = gt3r::to_lower(gt3r::trim(c.get(kSection, "loading_page").value_or("quick"))) != "original";
     if (const auto t = c.get(kSection, "msaa")) v.msaa = step_of(std::atoi(t->c_str()), {1, 2, 4, 8});
@@ -86,6 +87,7 @@ void Video::save(gt3r::IniDocument& c) const {
     on_off("dynamic_resolution", dynamic_resolution, was.dynamic_resolution);
     on_off("texture_packs", texture_packs, was.texture_packs);
     on_off("showroom_wheels", showroom_wheels, was.showroom_wheels);
+    on_off("stretch_menus", stretch_menus, was.stretch_menus);
     if (sharp_menu_models != was.sharp_menu_models) c.set(kSection, "menu_models", sharp_menu_models ? "screen" : "console");
     if (quick_loading != was.quick_loading) c.set(kSection, "loading_page", quick_loading ? "quick" : "original");
     if (msaa != was.msaa) c.set(kSection, "msaa", std::to_string(msaa));

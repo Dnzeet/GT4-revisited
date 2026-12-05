@@ -139,7 +139,9 @@ rotation = 900           ; how far your wheel turns, lock to lock, as its own dr
 Every change is applied at once and kept in `config.ini`; the 3D renderer is taken at the next start (the row says so).
 
 - *Display*: window or full screen; the aspect ratio (Fill the screen, the default on every platform: races and
-  replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
+  replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); *Stretch menus*
+  (off: the game's pages at 4:3; on: stretched across to 16:9, or to the picture's width when it is narrower, for mods whose
+  pictures are drawn narrow for a TV that stretches the console's picture; the race display stays as it is); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
   rate counter; gamma over the whole picture; anti-aliasing; anisotropic filtering; the 3D views' resolution, and
   whether it is lowered while the GPU is too slow; the menus' cars and prizes at the 3D resolution or the
   console's 640x448; showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
@@ -167,6 +169,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
 [video]
 fullscreen = off         ; on | off
 aspect = fill            ; fill | 16:9 | 4:3
+stretch_menus = off      ; on: the game's pages stretched to 16:9, for mods made for a 16:9 TV
 vsync = on               ; on | off
 limit_60fps = off        ; on: about 60 frames a second on a faster display
 show_fps = off           ; on | off

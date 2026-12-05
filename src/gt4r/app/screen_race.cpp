@@ -18,6 +18,7 @@
 // championship, license, mission, time_trial, freerun, practice, machinetest), `race=<label>` its event.
 
 #include "gt4r/app/app.h"
+#include "gt4r/app/game_area.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/app/menu_painter.h"
@@ -4106,9 +4107,12 @@ public:
             // The photo pause: its finder and movie; the photo's page over them.
             photo_->render(ui);
             if (photo_saving_ && menus_) {
-                const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
+                const float scale = float(Ui::kHeight) / 480.0f;
                 if (!painter_) painter_ = make_menu_painter(app);
-                painter_->draw(*menus_, x, scale);
+                {
+                    const game_area::MenuStretch stretch(app.renderer()); // ([video] stretch_menus)
+                    painter_->draw(*menus_, stretch.page_x(ui.width()), scale);
+                }
                 if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             }
             last_frame_ns_ = 0;
@@ -4154,8 +4158,11 @@ public:
                 prologue_hud_->draw(ui, hud_state_, e);
             }
             // The race's menus over the scene.
-            const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
-            if (painter_) painter_->draw(*menus_, x, scale);
+            const float scale = float(Ui::kHeight) / 480.0f;
+            if (painter_) {
+                const game_area::MenuStretch stretch(app.renderer()); // ([video] stretch_menus)
+                painter_->draw(*menus_, stretch.page_x(ui.width()), scale);
+            }
             if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             last_frame_ns_ = 0; // (the race's frame times count the race's frames only)
             return;

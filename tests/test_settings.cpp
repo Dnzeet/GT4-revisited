@@ -8,6 +8,7 @@
 #include "formats/png_reader.h"
 #include "formats/png_writer.h"
 #include "formats/texture_pack.h"
+#include "gt4r/app/game_area.h"
 #include "gt4r/app/loading_timing.h"
 #include "gt4r/disc/disc.h"
 #include "gt4r/formats/model/car_model.h"
@@ -36,6 +37,28 @@ using namespace gt4r::settings;
         if (!(cond)) return; \
     } while (0)
 
+// Stretch menus: the game's 4:3 pages drawn 4/3 wider at 16:9 and wider, as wide as the picture between 4:3 and 16:9, never
+// narrower; off, as they are. The page's left (stretched units) puts it in the picture's middle.
+TEST(settings_stretch_menus) {
+    CHECK(!Video{}.stretch_menus);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nstretch_menus = on\n")).stretch_menus);
+    const auto stretch = [](float width, bool on) {
+        game_area::set_width(width, on);
+        return game_area::menu_stretch();
+    };
+    CHECK(std::fabs(stretch(640, true) - 4.0f / 3.0f) < 1e-6f);
+    CHECK(std::fabs(stretch(1440, true) - 4.0f / 3.0f) < 1e-6f);
+    CHECK(std::fabs(stretch(560, true) - 560.0f / 480.0f) < 1e-6f);
+    CHECK_EQ(stretch(480, true), 1.0f);
+    CHECK_EQ(stretch(640, false), 1.0f);
+    game_area::set_width(1440, true);
+    {
+        const game_area::MenuStretch s(nullptr);
+        CHECK(std::fabs(s.page_x(1440) * s.k() - 400.0f) < 1e-3f); // (1440 - 640) / 2 on the screen
+    }
+    game_area::set_width(640);
+}
+
 TEST(settings_video_round_trip) {
     // Nothing written: the defaults, and saving them writes nothing.
     gt3r::IniDocument ini;
@@ -46,7 +69,7 @@ TEST(settings_video_round_trip) {
     CHECK(ini.serialize().find("video") == std::string::npos);
     // Every field changed comes back, and only the changed ones are written.
     v.fullscreen = true, v.vsync = false, v.limit_60fps = true, v.show_fps = true, v.dynamic_resolution = true, v.sharp_menu_models = false, v.texture_packs = false, v.quick_loading = false;
-    v.showroom_wheels = !v.showroom_wheels;
+    v.showroom_wheels = !v.showroom_wheels, v.stretch_menus = true;
     v.msaa = 8, v.anisotropy = 16, v.render_scale = 1.25f, v.gamma = 1.15f, v.aspect = gt3r::platform::Aspect::Classic, v.gpu = Gpu::Gles;
     v.save(ini);
     CHECK(Video::load(ini) == v);

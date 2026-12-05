@@ -6,6 +6,7 @@
 //   [video]
 //   fullscreen = off         ; on | off (F11 changes it too)
 //   aspect = fill            ; fill | 16:9 | 4:3 (a config without it, or with another word: fill)
+//   stretch_menus = off      ; on: the game's 4:3 pages stretched to 16:9 (or the picture's width, when narrower), for mods made for a 16:9 TV
 //   vsync = on               ; on | off
 //   limit_60fps = off        ; on: displays faster than 60 Hz get about 60 frames a second
 //   show_fps = off           ; on: the frames drawn a second in the top left corner
@@ -38,6 +39,9 @@ enum class Gpu { Automatic, Gles, GlesDriver, Off };
 struct Video {
     bool fullscreen = false, vsync = true, limit_60fps = false, show_fps = false;
     bool dynamic_resolution = gt3r::platform::is_mobile(), sharp_menu_models = true, texture_packs = true;
+    // The game's pages stretched across to 16:9 (game_area::menu_stretch): mods whose pictures are drawn narrow for a TV that
+    // stretches the console's picture come out in their shape.
+    bool stretch_menus = false;
     bool quick_loading = true; // the loading pages: quick (a short dip to black) or the original's
     // Race cars' nearest wheels and tires are their showroom models' (race::CarVisual::Options::showroom_car), read as a race
     // loads; off: the race models' (a picture on a disc for the rim).

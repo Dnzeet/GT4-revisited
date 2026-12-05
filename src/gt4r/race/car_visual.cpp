@@ -5,11 +5,13 @@
 #include "formats/course/course_model.h"
 #include "formats/model/brake_model.h"
 #include "formats/model/gltf.h"
+#include "formats/model/rim_light.h"
 #include "formats/model/wheel_model.h"
 #include "race/wheel_fx.h"
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/picture_scale.h"
+#include "gt4r/race/rim_texture_transfer.h"
 #include "gt4r/formats/model/mdls_skin.h"
 #include "gt4r/formats/model/car_model.h"
 #include "gt4r/formats/model/mdls.h"
@@ -333,6 +335,11 @@ scene::Model own_body(const ModCarBody& b, const CarSpec& spec, const std::strin
 
 } // namespace
 
+// A menus' rim's image lit from one side past this (its brightness's first harmonic round the axle over its mean,
+// rim_light_one_sidedness): the light painted in, which would turn with the wheel. The engine's measure puts Gran Turismo 3's
+// painted stock rims at about 0.04 and the wheel shop's at about 0.015; an image under 0.02 is taken as evenly lit.
+constexpr double kOneSidedRim = 0.02;
+
 CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const CarSpec& spec, const Options& opt, const std::string& name)
     : spec_(spec), ctx_(&ctx) {
     if (!car::CarFile::is_car(file) && is_gt3_car(file)) {
@@ -613,6 +620,9 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             const ByteSpan near_set = mdls::is_mdls(opt.showroom_wheel) ? opt.showroom_wheel
                                     : opt.wheel.empty() && mc.wheel ? menu.subspan(mc.wheel) : wheel_set;
             const u32 wheel_models = near_rim ? 4 : near_set.empty() ? 0 : mdls::read_header(near_set).models;
+            // (the menus' rim from the disc: the showroom wheel's file or the showroom model's own set; not a mod's GLB rim,
+            // whose picture is its own, nor the race's set standing in)
+            const bool menu_set = !near_rim && !near_set.empty() && near_set.data() != wheel_set.data();
             for (u32 w = 0; w < 4 && w < wheel_models; ++w) {
                 const int axle = int(w / 2), side = int(w & 1);
                 const u32 tire_at = mc.tire[axle] ? mc.tire[axle] : mc.tire[0];
@@ -634,8 +644,37 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     o.node = int(w);
                     wheel = near_rim ? *near_rim : mdls::build_model(near_set, o, ws, "wheel");
                     for (scene::Mesh& mesh : wheel.meshes) mesh.lod = 0;
+                    // A menus' rim whose image is lit from one side (formats/model/rim_light.h: the menus never turn their
+                    // rims): that light evened out round the axle (+x), as the rim turns here; an evenly lit one is left.
+                    if (menu_set)
+                        if (const std::optional<double> lit = gt3r::rim_light_one_sidedness(wheel); lit && *lit > kOneSidedRim) gt3r::even_rim_light(wheel);
                     if (near_rim ? (w & 1) != 0 : is_mirror_model(near_set, w)) mirror_z(wheel);
                 }
+                // The race wheel's colors on the showroom rim (race/rim_texture_transfer.h): the same wheel's nearest level,
+                // its still face, built and placed as the race's.
+                if (menu_set && !opt.showroom_rim_own_colors && w < mdls::read_header(wheel_set).models) try {
+                        mdls::Scene rs;
+                        rs.resolve_callbacks = true;
+                        rs.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet;
+                        rs.wheel_face = 0;
+                        gt3r::gtm1::Options o = car_options();
+                        o.node = int(w);
+                        o.run.lod = 0;
+                        scene::Model race = mdls::build_model(wheel_set, o, rs, "wheel");
+                        if (is_mirror_model(wheel_set, w)) mirror_z(race);
+                        // (the tire's width in units of the rim's radius)
+                        const float width = spec.rim_radius[axle] > 0 ? spec.tire_width[axle] / spec.rim_radius[axle] : 1.0f;
+                        const RimTransfer t = take_race_rim_colors(wheel, race, width);
+                        if (t.culled)
+                            LOG_INFO("Car %s: showroom wheel %u: lined up %.0f degrees as the renderer culls (match %.2f; as modelled %.2f), %zu texels "
+                                     "with the race wheel's color",
+                                     name.c_str(), w, t.turn, t.culled_match, t.match, t.texels);
+                        else
+                            LOG_INFO("Car %s: showroom wheel %u: lined up %.0f degrees as modelled (match %.2f), %zu texels with the race wheel's color",
+                                     name.c_str(), w, t.turn, t.match, t.texels);
+                    } catch (const std::exception& e) {
+                        LOG_WARN("Car %s: the race wheel's colors for showroom wheel %u: %s", name.c_str(), w, e.what());
+                    }
                 // The spin blur's filter masks: the rim's disc a little beyond its farthest vertex (half a centimetre, in
                 // units of the rim's radius), with a sidewall to the tire's inner ring.
                 const gt3r::race::RimDisc disc = gt3r::race::rim_disc(wheel);

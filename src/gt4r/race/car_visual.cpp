@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <cstring>
 #include <map>
 #include <set>
@@ -646,6 +647,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                 for (const scene::Mesh& mesh : both.meshes) any |= !mesh.indices.empty();
                 if (!any) continue;
                 to_gpu(showroom_wheels_[w], std::move(both));
+                rim_discs_[w] = disc;
                 if (disc.radius > 0)
                     for (int face = 0; face < 2; ++face) to_gpu(spin_masks_[w][size_t(face)], gt3r::race::spin_mask_shape(disc, ring, face == 0, out));
             }
@@ -1054,6 +1056,7 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
                           const Motion* motion) const {
     const Mat4 body = body_matrix(s);
     const int lod = level(s, eye, view);
+    std::optional<Mat4> to_body; // (for rim_hidden, made when a rim asks)
     if (wing_) {
         render::DrawItem it{wing_.get(), body * render::translate(wing_place_) * render::scale({wing_scale_, wing_scale_, wing_scale_}), std::min(lod, wing_lods_ - 1)};
         it.far_whole = true;
@@ -1123,7 +1126,9 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
             // The showroom wheel, its turning shown by copies of it turned back over the last step's turn about its axle
             // (+x; the right wheels' frame turned half a turn about y, so their turn the other way).
             render::DrawItem it{near, m, 0};
-            if (turning) it.spin_turn = std::clamp(s.wheels[w].spin_rate * step * ((w & 1) ? -1.0f : 1.0f), -6.2831853f, 6.2831853f);
+            if (turning && !to_body) to_body = render::inverse(body);
+            if (turning && !rim_hidden(occluder_, rim_discs_[size_t(w)], *to_body * m, to_body->transform_point(eye)))
+                it.spin_turn = std::clamp(s.wheels[w].spin_rate * step * ((w & 1) ? -1.0f : 1.0f), -6.2831853f, 6.2831853f);
             items.push_back(it);
             // Its filter's mask, for the face towards the eye.
             const float eye_x = render::inverse(m).transform_point(eye).x;
@@ -1136,6 +1141,21 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
         }
         if (wheel) items.push_back({wheel, m, std::min(lod, kWheelLevels - 1)});
     }
+}
+
+bool rim_hidden(const gt3r::race::Occluder& body, const gt3r::race::RimDisc& disc, const Mat4& rim_to_body, const render::Vec3& eye) {
+    if (body.empty() || !(disc.radius > 0)) return false;
+    const auto seen = [&](float x, float r, float a) {
+        return !body.segment_blocked(eye, rim_to_body.transform_point({x, r * std::cos(a), r * std::sin(a)}));
+    };
+    for (const float x : {disc.min_x, disc.max_x}) {
+        if (seen(x, 0, 0)) return false;
+        for (int k = 0; k < 12; ++k) {
+            const float a = float(k) * (6.2831853f / 12);
+            if (seen(x, 0.95f * disc.radius, a) || ((k & 1) == 0 && seen(x, 0.5f * disc.radius, a))) return false;
+        }
+    }
+    return true;
 }
 
 void CarVisual::add_loose_wheel(std::vector<render::DrawItem>& items, int wheel, const Mat4& hub) const {

@@ -117,3 +117,38 @@ TEST(drawn_car_shadow_stays_on_the_road) {
     race::wheel_ground(s, radius, nullptr, g);
     CHECK(std::fabs(g[1].y - 2.5f) < 1e-5f);
 }
+
+// A spinning showroom rim keeps its blur's copies only where some sight line from the eye reaches one of its faces past the
+// car's own body (race::rim_hidden): the chase view's own rims, behind the body, are drawn once.
+TEST(drawn_car_rim_hidden_behind_its_body) {
+    // The rim: its faces at x -0.1 and 0.1 of the wheel's frame, 0.3 across, the wheel at (0.8, 0.3, 0) in the body's frame.
+    gt3r::race::RimDisc disc;
+    disc.radius = 0.3f, disc.min_x = -0.1f, disc.max_x = 0.1f;
+    const gt3r::render::Mat4 rim = gt3r::render::translate({0.8f, 0.3f, 0});
+    // A panel of the body across z = -2: x -3 .. 3, y from -1 up to `top`.
+    auto panel = [](float top) {
+        gt3r::scene::Model m;
+        gt3r::scene::Mesh& mesh = m.meshes.emplace_back();
+        for (const auto& [x, y] : {std::pair{-3.0f, -1.0f}, std::pair{3.0f, -1.0f}, std::pair{3.0f, top}, std::pair{-3.0f, top}}) {
+            gt3r::scene::Vertex v{};
+            v.pos[0] = x, v.pos[1] = y, v.pos[2] = -2;
+            mesh.vertices.push_back(v);
+        }
+        mesh.indices = {0, 1, 2, 0, 2, 3};
+        gt3r::scene::Primitive pr;
+        pr.first_index = 0, pr.index_count = 6;
+        mesh.primitives.push_back(pr);
+        gt3r::race::Occluder o;
+        o.add(m);
+        o.build();
+        return o;
+    };
+    const gt3r::race::Occluder whole = panel(3), low = panel(0.4f), none;
+    const gt3r::render::Vec3 behind{0, 0.5f, -6}, beside{5, 0.3f, 0};
+    CHECK(race::rim_hidden(whole, disc, rim, behind));     // the body between the eye and the whole rim
+    CHECK(!race::rim_hidden(whole, disc, rim, beside));    // seen from the side
+    CHECK(!race::rim_hidden(low, disc, rim, behind));      // the rim's top over the panel
+    CHECK(!race::rim_hidden(none, disc, rim, behind));     // no body: drawn as before
+    gt3r::race::RimDisc empty;
+    CHECK(!race::rim_hidden(whole, empty, rim, behind));   // no rim measured
+}

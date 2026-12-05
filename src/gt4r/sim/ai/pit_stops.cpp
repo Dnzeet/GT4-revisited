@@ -117,6 +117,7 @@ void PitStops::after(const Session& session, Field& field) {
     for (size_t i = 0; i < cars_.size() && i < session.cars().size(); ++i) {
         if (session.posed(i)) continue; // (an online race's other cars: their owners' machines run their stops)
         PitCar& c = cars_[i];
+        PitFlow::count_down(c); // (the car's phase 4, before the pass)
         const race::CarState& st = session.cars()[i];
         const F d(st.course_v);
         const int crossings = session.crossings(i); // (F +0x4AC)

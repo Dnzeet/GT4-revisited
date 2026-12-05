@@ -1588,9 +1588,11 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         if (const std::optional<db::ModPicture> p = g->database->db->mod_picture(path); p && !p->disc.empty()) return read(p->disc);
         return file;
     };
-    // The dealers' lists with the mods' cars as the file is read (mod_car_lists.cpp).
+    // The dealers' lists with the mods' cars, the wheel shop's with the mods' wheels, as the file is read (mod_car_lists.cpp,
+    // mod_wheel_lists.cpp).
     rt.vm().after_load = [g = n.get(), r](Vm& vm, const std::string& name, const std::shared_ptr<script::Module>& into) {
         if (name.size() >= 8 && name.compare(name.size() - 8, 8, "_carlist") == 0) add_mod_cars_to_lists(*g, into);
+        add_mod_wheels_to_lists(*g, into);
         add_mod_makers_to_menus(*g); // (once Gran Turismo mode's script made its NationData)
         shorten_tune_shop_wait(*r, vm);
     };

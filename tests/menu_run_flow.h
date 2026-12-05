@@ -21,9 +21,10 @@ struct Flow {
     std::unique_ptr<menu::Runtime> rt;
 
     // `console_card`: with a console's memory card and its dialogs (the original's pages); else saves of their own (menu/no_card.h).
-    // `region`: another region's lists than the disc's own (empty: the disc's).
+    // `region`: another region's lists than the disc's own (empty: the disc's). `files`: what the menus read (a file layer with
+    // mods); empty: the disc's files.
     explicit Flow(Disc& d, const std::string& language = "US", const std::string& data_dir = {}, bool console_card = true, const std::string& new_card = {},
-                  const std::string& region = {})
+                  const std::string& region = {}, menu::FileReader files = {})
         : disc(d) {
         menu::Runtime::Config config;
         config.language = language;
@@ -47,13 +48,13 @@ struct Flow {
         if (!region.empty()) config.region = region;
         if (const std::vector<std::string> langs = menu::project_languages(config.list, "boot"); !langs.empty() && std::find(langs.begin(), langs.end(), config.language) == langs.end())
             config.language = std::find(langs.begin(), langs.end(), d.info().language) != langs.end() ? d.info().language : langs[0];
-        rt = std::make_unique<menu::Runtime>(
-            [&d](const std::string& path) -> std::optional<Bytes> {
+        if (!files)
+            files = [&d](const std::string& path) -> std::optional<Bytes> {
                 const gt3r::Volume::Entry* e = d.volume().find(path);
                 if (!e) return std::nullopt;
                 return d.volume().read(*e);
-            },
-            config);
+            };
+        rt = std::make_unique<menu::Runtime>(std::move(files), config);
     }
     void press(std::initializer_list<menu::Key> keys) {
         for (menu::Key k : keys) {

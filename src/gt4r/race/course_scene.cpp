@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <system_error>
 
 namespace gt4r::race {
 
@@ -131,7 +132,11 @@ CourseScene::CourseScene(render::GpuContext& ctx, ByteSpan course_file, const st
     scene::Model backdrop;
     backdrop_ = build(ctx, course::kSlotFar, name + "/backdrop", true, true, &backdrop, nullptr, true);
     occluder_.add(backdrop);
-    occluder_.build();
+    try {
+        occluder_job_ = std::async(std::launch::async, [this] { occluder_.build(); });
+    } catch (const std::system_error&) {
+        occluder_.build(); // (no thread to be had)
+    }
 
     scene::Model sky;
     sky_ = build(ctx, course::kSlotSky, name + "/sky", false, false, &sky, &animated_sky_, true);

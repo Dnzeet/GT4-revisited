@@ -20,6 +20,7 @@
 #include "render/view3d.h"
 
 #include <array>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -90,7 +91,10 @@ public:
     // The cones and boards where the cars have left them (null: at their places); kept by the caller.
     void set_gadget_bodies(const class GadgetBodies* bodies) { gadget_bodies_ = bodies; }
     // Opaque scenery and backdrop triangles, for sight tests (the sun's glare, the lamp glows).
-    const gt3r::race::Occluder& occluder() const { return occluder_; }
+    const gt3r::race::Occluder& occluder() const {
+        if (occluder_job_.valid()) occluder_job_.wait();
+        return occluder_;
+    }
     // The sections other parts of the race view read (copies of the file's bytes; empty: none).
     ByteSpan section(int slot) const;
     // Mean colors of the sky's upper half and of the scenery: what a car's paint reflects where no
@@ -147,6 +151,7 @@ private:
     std::array<gt3r::course::Visibility, 5> vis_; // slot 1's lists per View
     gt3r::course::Visibility env_vis_;            // slot 5's
     gt3r::race::Occluder occluder_;
+    std::future<void> occluder_job_; // builds its tree; occluder() waits for it (after occluder_: it ends first)
     render::ItemLights lights_;
     bool has_lights_ = false;
     Stats stats_;

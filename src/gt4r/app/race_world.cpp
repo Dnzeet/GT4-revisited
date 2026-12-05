@@ -49,10 +49,15 @@
 #include "render/view3d.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
+#include <exception>
 #include <future>
 #include <map>
+#include <mutex>
+#include <system_error>
 #include <thread>
 
 namespace gt4r {
@@ -69,32 +74,96 @@ using RVec = render::Vec3;
 constexpr float kStep = 1.0f / 60;
 constexpr float kPi = 3.14159265f;
 
-// A car being made for the race: what it is made from, and its shapes while a thread decodes them.
+// A car being made for the race: what it is made from, and its shapes once decoded.
 struct CarJob {
     std::string key, label;
     std::optional<Bytes> file, pat, wing, wheel, showroom_car, showroom_wheel; // (showroom_*: Options::showroom_car, showroom_wheel)
     race::CarSpec spec;
     race::CarVisual::Options options;
-    std::future<std::unique_ptr<race::CarVisual>> made; // (after what it reads: it ends before that goes)
+    std::promise<std::unique_ptr<race::CarVisual>> made;
 };
 
-// Starts job `at`'s car and the next few (no more: each waits in memory).
-void start_cars(render::GpuContext& gpu, std::vector<std::unique_ptr<CarJob>>& jobs, size_t at) {
-    const size_t ahead = std::clamp<size_t>(std::thread::hardware_concurrency() / 4, 1, 3);
-    for (size_t k = at; k < jobs.size() && k <= at + ahead; ++k) {
-        CarJob& j = *jobs[k];
-        if (j.made.valid() || !j.file) continue;
-        j.made = std::async([&gpu, &j] { return race::CarVisual::make_unuploaded(gpu, *j.file, j.pat ? ByteSpan(*j.pat) : ByteSpan{}, j.spec, j.options, j.label); });
+// The race's cars, their shapes decoded on a few threads as soon as each one's files are read, while the main thread goes on to
+// the course; each is handed to the GPU as it is taken. Every car may be decoded before the first is taken, so all of them can
+// be held at once in the form that is not yet on the GPU.
+class CarJobs {
+public:
+    explicit CarJobs(render::GpuContext& gpu) : gpu_(gpu) {}
+    ~CarJobs() {
+        {
+            std::lock_guard lock(mutex_);
+            next_ = ready_, closed_ = true; // (a load given up: the cars not begun stay unmade)
+        }
+        more_.notify_all();
+        threads_.clear(); // (they end before what they read)
     }
-}
-// Job `at`'s car, on the GPU; the next few cars' shapes are decoded meanwhile.
-std::unique_ptr<race::CarVisual> take_car(render::GpuContext& gpu, std::vector<std::unique_ptr<CarJob>>& jobs, size_t at) {
-    start_cars(gpu, jobs, at);
-    std::unique_ptr<race::CarVisual> car = jobs[at]->made.get();
-    car->upload();
-    jobs[at].reset(); // (its files)
-    return car;
-}
+
+    size_t size() const { return jobs_.size(); }
+    CarJob& operator[](size_t at) { return *jobs_[at]; }
+    // A car to be filled in, then begun with ready().
+    CarJob& add() {
+        std::lock_guard lock(mutex_);
+        return *jobs_.emplace_back(std::make_unique<CarJob>());
+    }
+    void ready() {
+        {
+            std::lock_guard lock(mutex_);
+            ready_ = jobs_.size();
+        }
+        more_.notify_one();
+        if (threads_.size() >= std::clamp<size_t>(std::thread::hardware_concurrency() / 4, 1, 3) + 1) return;
+        try {
+            threads_.push_back(std::async(std::launch::async, [this] {
+                while (make_next(true)) {}
+            }));
+        } catch (const std::system_error&) { // (no thread to be had: take() makes the cars)
+        }
+    }
+    void close() {
+        {
+            std::lock_guard lock(mutex_);
+            closed_ = true;
+        }
+        more_.notify_all();
+    }
+
+    // Car `at`, on the GPU. While it is not ready this thread makes cars too.
+    std::unique_ptr<race::CarVisual> take(size_t at) {
+        CarJob& j = *jobs_[at]; // (the job itself stays: its thread may still be on its way out of the promise)
+        std::future<std::unique_ptr<race::CarVisual>> made = j.made.get_future();
+        while (made.wait_for(std::chrono::seconds(0)) != std::future_status::ready && make_next(false)) {}
+        std::unique_ptr<race::CarVisual> car = made.get();
+        car->upload();
+        for (std::optional<Bytes>* file : {&j.file, &j.pat, &j.wing, &j.wheel, &j.showroom_car, &j.showroom_wheel}) file->reset();
+        return car;
+    }
+
+private:
+    // Makes the next car no thread has begun (`wait`: once there is one); false when there is none.
+    bool make_next(bool wait) {
+        CarJob* j;
+        {
+            std::unique_lock lock(mutex_);
+            if (wait) more_.wait(lock, [this] { return next_ < ready_ || closed_; });
+            if (next_ >= ready_) return false;
+            j = jobs_[next_++].get();
+        }
+        try {
+            j->made.set_value(race::CarVisual::make_unuploaded(gpu_, *j->file, j->pat ? ByteSpan(*j->pat) : ByteSpan{}, j->spec, j->options, j->label));
+        } catch (...) {
+            j->made.set_exception(std::current_exception());
+        }
+        return true;
+    }
+
+    render::GpuContext& gpu_;
+    std::vector<std::unique_ptr<CarJob>> jobs_;
+    std::mutex mutex_; // jobs_ and the counts
+    std::condition_variable more_;
+    size_t next_ = 0, ready_ = 0;
+    bool closed_ = false;
+    std::vector<std::future<void>> threads_;
+};
 
 } // namespace
 
@@ -194,8 +263,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
     const std::vector<db::CarEntry>& cars = app.db()->cars();
     std::map<std::string, std::optional<Bytes>> character_files;
     std::optional<Bytes> brake_parts; // race/brake.bin, for Gran Turismo 3 car files (Prologue's)
-    // The cars' shapes: decoded on threads, a few cars ahead of the one the main thread hands to the GPU.
-    std::vector<std::unique_ptr<CarJob>> jobs;
+    CarJobs jobs(gpu); // (after what the cars are made from)
     std::map<std::string, size_t> job_of;
     std::vector<std::pair<const db::CarEntry*, std::string>> entries; // each entry's car and its visual's key
     // The open bodies (car/open/<model>): by the race's cars, its course's surface and the split screen (race::open_body).
@@ -239,8 +307,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         const std::string folder = showroom ? "car/menu/" : open ? "car/open/" : "car/lod/";
         const std::string key = folder + entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
         if (const auto [at, fresh] = job_of.try_emplace(key, jobs.size()); fresh) {
-            jobs.push_back(std::make_unique<CarJob>());
-            CarJob& job = *jobs.back();
+            CarJob& job = jobs.add();
             job.key = key, job.label = entry->label, job.spec = spec;
             job.file = app.vfs()->read(folder + entry->model);
             job.pat = app.vfs()->read(folder + entry->model + ".pat");
@@ -285,19 +352,20 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                     }
                 } catch (const std::exception&) {
                 }
+            jobs.ready();
         }
         // What the pit crew needs of it.
         race::PitScene::CarSizes sizes;
         for (int a = 0; a < 2; ++a) sizes.tire_width[a] = spec.tire_width[a], sizes.tire_radius[a] = spec.tire_radius[a];
         if (const auto box = race::car_box(*app.db(), entry->label)) sizes.width = (*box)[1], sizes.front = (*box)[2], sizes.rear = (*box)[3];
-        if (const std::optional<Bytes>& file = jobs[job_of[key]]->file; file && car::CarFile::is_car(*file)) try {
+        if (const std::optional<Bytes>& file = jobs[job_of[key]].file; file && car::CarFile::is_car(*file)) try {
                 race::PitScene::read_car_file(*file, sizes);
             } catch (const std::exception&) {
             }
         m.pit_sizes.push_back(sizes);
         entries.push_back({entry, key});
     }
-    start_cars(gpu, jobs, 0); // (the first cars while the course is read)
+    jobs.close();
     course_ = std::make_unique<race::CourseScene>(gpu, *course, setup.course, setup.section);
     // The course's glow filter (Env0 +0x1750); Prologue's program reads none of it.
     if (!(app.db() && app.db()->prologue())) glow_ = race::GlowFilter::from_env(course_->section(course::kSlotEnv));
@@ -311,7 +379,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
     for (const auto& [entry, key] : entries) {
         std::unique_ptr<race::CarVisual>& visual = m.visuals_by_model[key];
         if (!visual) {
-            visual = take_car(gpu, jobs, job_of[key]);
+            visual = jobs.take(job_of[key]);
             // The course's strengths of the three lamp lists (Env0 +0x1794: lights, brake, tail).
             if (const ByteSpan e0 = course_->section(course::kSlotEnv); e0.size() >= 0x17A4) {
                 float v[3];

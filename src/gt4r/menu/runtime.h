@@ -238,6 +238,10 @@ public:
     script::Vm& vm() { return *vm_; }
     GameState& game() { return *game_; }
     u64 frame() const { return frame_; }
+    // The pictures the car faces' model motions (their camera motion and model sets) are stepped by: frame() less those
+    // while a cross transition runs, so what a page plays starts once the page is in (as in a recording of the original's
+    // GT Auto: its camera's move and the mechanic's walk). ❓ The program's mechanism is not read.
+    u64 motion_frame() const { return motion_frame_; }
     // What happened, newest last: pages opened, sounds asked for, script errors.
     const std::deque<std::string>& log() const { return log_; }
     // Every sound call, in order (also noted in the log). `on_sound` is called with each.
@@ -378,13 +382,19 @@ private:
     u64 watchers_turn_ = ~u64(0); // the frame whose loop turn has stepped the watchers
     std::deque<std::string> log_;
     std::vector<SoundCall> sounds_;
-    u64 frame_ = 0, last_input_frame_ = 0;
+    u64 frame_ = 0, last_input_frame_ = 0, motion_frame_ = 0;
     bool key_repeated_ = false;
     std::weak_ptr<LiveWidget> entered_; // the widget the cursor last went into (its onEnter)
     bool finished_ = false;
     std::string sequence_ = "boot"; // the part of the game running: "boot", then "menu"
     int pumping_ = 0;
     std::vector<std::shared_ptr<void>> kept_;
+
+public:
+    // Whether a transition that has covered the page (panOutIn's wait) may start coming in; none: at once. The
+    // menus' screen holds it until the next page has been drawn once out of sight (its models, pictures and movies
+    // read), as the program comes in only once the page is built.
+    std::function<bool()> transition_ready;
 };
 
 } // namespace gt4r::menu

@@ -52,12 +52,20 @@ void watcher_called(Object& watcher);
 void scroll_into_view(LiveWidget& inside);
 // A transition's cover of the page: 0 none, 1 whole.
 float transition_cover(const script::Value& transition);
-void step_transition(const script::Value& transition);
+// may_come_in: whether one covered and waiting may start coming in (Runtime::transition_ready).
+void step_transition(const script::Value& transition, bool may_come_in);
 // A page has been opened (mRootWindow's start, Prologue 0x22FB04 -> 0x24AF40): a panOut that covered
 // the screen is over, the new page shows.
 void transition_page_opened(const script::Value& transition);
 // Where a transition is: -1 none or over, 0 covering the page, 1 covered, 2 uncovering.
 int transition_phase(const script::Value& transition);
+// Whether the pages' actors and widgets stand still this frame: covered and waiting for the next page (`ready` false).
+bool transition_holds_pages(const script::Value& transition, bool ready);
+// Whether the focus's events (onFocusEnter, onEnter and their leaves) wait: while a cross transition runs. A recording
+// of the original (GT mode's course pages): what the page starts itself (its course logos rising) moves while it comes
+// in; what its focused course starts (the course map flying in, its picture and words fading in) only once it is in
+// (❓ the program's mechanism is not read).
+bool transition_defers_focus(const script::Value& transition);
 // What a transition puts on the screen this picture: a colour's cover; the cross's pages'
 // opacity and size; the block's timers (32 x 24, row by row; a block shows the screen held at
 // the start at alpha min(timer, 1)), and `capture` once when that screen is to be held.
@@ -65,9 +73,11 @@ struct TransitionPicture {
     float cover = 0, page_opacity = 1, page_scale = 1;
     const std::vector<float>* blocks = nullptr;
     bool capture = false;
-    // A cross transition coming in (0x2182E0): the picture shown last drawn over the new one at
-    // `trail_ratio`, its source cut by `trail_diff` pixels a side, then black at 0.1.
-    bool trail = false, trail_black = false;
+    // A cross transition's trail (0x2182E0), drawn while it runs (mRootWindow 0x234D60 turns it on with every
+    // picture): the picture shown last drawn over the new one at `trail_ratio`, its source cut by `trail_diff` pixels
+    // a side, then black at 0.1. Going out and waiting for the page (`frozen`) the pages are not drawn: the picture
+    // shown last is all there is, darkening and softening picture by picture. A panIn waits covered (page_opacity 0).
+    bool trail = false, trail_black = false, frozen = false;
     float trail_ratio = 0, trail_diff = 0;
 };
 TransitionPicture transition_picture(const script::Value& transition);

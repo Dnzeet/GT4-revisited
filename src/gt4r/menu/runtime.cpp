@@ -1,4 +1,5 @@
 #include "gt4r/menu/runtime.h"
+#include "gt4r/menu/faces_car.h"
 #include "gt4r/menu/stand_ins.h"
 #include "gt4r/photo/film.h"
 
@@ -935,26 +936,32 @@ bool Runtime::idle() const {
 }
 
 void Runtime::step_frame_objects() {
+    // A transition held covered while the next page is made ready (transition_ready) holds the pages' movement too
+    // (transition_holds_pages): what the page starts moves as it comes in.
+    const script::Value transition = vm_->attribute(render_context_, "transition");
+    const bool ready = !transition_ready || transition_ready();
+    const bool held = transition_holds_pages(transition, ready);
     for (size_t i = 0; i < actors_.size();) {
-        const std::shared_ptr<script::Heap> held = actors_[i].lock();
-        if (!held) {
+        const std::shared_ptr<script::Heap> actor = actors_[i].lock();
+        if (!actor) {
             actors_.erase(actors_.begin() + std::ptrdiff_t(i));
             continue;
         }
-        step_actor(*held);
+        if (!held) step_actor(*actor);
         ++i;
     }
-    step_transition(vm_->attribute(render_context_, "transition"));
+    step_transition(transition, ready);
     for (const auto& page : pages_) {
-        step_widgets(*this, *page);
+        if (!held) step_widgets(*this, *page);
         pack_page(*page);
     }
 }
 
 void Runtime::update() {
     ++frame_;
+    if (!transition_defers_focus(vm_->attribute(render_context_, "transition"))) ++motion_frame_;
     step_frame_objects();
-    queue_focus_events();
+    if (!transition_defers_focus(vm_->attribute(render_context_, "transition"))) queue_focus_events();
     pump();
     if (autosave_due_ && running_.empty() && events_.empty()) {
         autosave_due_ = false;
@@ -1009,6 +1016,28 @@ void Runtime::open_page(const std::shared_ptr<LiveWidget>& page, bool replace, s
     pages_.push_back(page);
     autosave_due_ = true;
     note("page " + page->name);
+    // A page opened again has its focus entered again, though the focus is the widget it had when it closed: the license
+    // tests' page, opened for another license, fills in that license's title and car on its first test's focus enter
+    // (❓ the program's mechanism is not read).
+    page->focus_seen.reset();
+    // A page opened again starts its car faces afresh: the car stands and fades in again as it stood in its first picture,
+    // and what the page plays (its camera motion, its model sets' motions) plays from its start (a recording of the
+    // original's GT Auto entered twice; ❓ the program's mechanism is not read). A page that set its car turning and turned
+    // it to its first angle when it first showed it does not do so again: the license tests' car, entered again, turns
+    // from the same angle as before.
+    const std::function<void(LiveWidget&)> fresh_cars = [&](LiveWidget& w) {
+        if (w.is("CarFace"))
+            if (const auto it = w.extras.find("car_model"); it != w.extras.end())
+                if (const auto cell = std::dynamic_pointer_cast<script::Variable>(it->second))
+                    if (const auto model = cell->value.as<CarModelObject>()) {
+                        if (model->first_picture) model->m = *model->first_picture;
+                        else model->m.placed_car.clear();
+                        model->m.clock.running = false, model->m.clock.since = 0, model->m.clock.base = 0;
+                    }
+        for (const auto& c : w.children)
+            if (c) fresh_cars(*c);
+    };
+    fresh_cars(*page);
     // A page that names its music: the same as the scripts' keepMusic of it.
     if (page->data.has("bgm")) {
         const Value group = Value::string(page->data.text("bgm"));

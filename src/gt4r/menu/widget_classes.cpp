@@ -1314,7 +1314,7 @@ std::shared_ptr<CarModelObject> car_model_of(Runtime* r, const W& w) {
     if (it != w->extras.end())
         if (auto cell = std::dynamic_pointer_cast<script::Variable>(it->second))
             if (auto m = cell->value.as<CarModelObject>()) return m;
-    const std::shared_ptr<CarModelObject> model = make_car_model_object([r] { return r->frame(); });
+    const std::shared_ptr<CarModelObject> model = make_car_model_object([r] { return r->motion_frame(); });
     w->extras["car_model"] = std::make_shared<script::Variable>(object_value(model));
     return model;
 }

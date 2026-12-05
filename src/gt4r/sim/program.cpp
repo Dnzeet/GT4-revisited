@@ -37,6 +37,19 @@ std::shared_ptr<const TableCheck> checked(const std::shared_ptr<const gt3r::Core
     return c;
 }
 
+// Whether the image is a Prologue build whose tables are placed: looked for once per image (the search reads the whole
+// program several times over, and a race's load asks for the program at every step).
+bool prologue_placed(const std::shared_ptr<const gt3r::CoreImage>& core) {
+    static std::mutex m;
+    static std::map<const gt3r::CoreImage*, std::pair<std::weak_ptr<const gt3r::CoreImage>, bool>> done;
+    std::lock_guard<std::mutex> lock(m);
+    for (auto it = done.begin(); it != done.end();) it = it->second.first.expired() ? done.erase(it) : std::next(it);
+    if (const auto it = done.find(core.get()); it != done.end()) return it->second.second;
+    const bool placed = PrologueProgram::locate(core->program, core->load_address).recognized();
+    done[core.get()] = {core, placed};
+    return placed;
+}
+
 // A Prologue disc's program against Prologue's tables, once per image (logged).
 void prologue_checked(const std::shared_ptr<const gt3r::CoreImage>& core, bool recognized) {
     static std::mutex m;
@@ -79,7 +92,7 @@ Program Program::from_core(std::shared_ptr<const gt3r::CoreImage> core, bool pro
     Program p;
     p.core_ = std::move(core);
     p.base_ = p.core_->load_address;
-    if (PrologueProgram::locate(p).recognized()) {
+    if (prologue_placed(p.core_)) {
         p.issue_ = kPrologue;
         p.prologue_ = true;
         prologue_checked(p.core_, true);

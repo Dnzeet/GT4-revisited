@@ -566,6 +566,150 @@ TEST(disc_brake_lamps_by_script_keep_opaque) {
     if (!ran) SKIP("no Gran Turismo 4 US disc");
 }
 
+// Tail lamps lit by the brake ramp (docs/formats/model.md "Brake lamps", issue #285). Every body a race draws (car/lod,
+// car/open, car/menu), built as a race builds it (its first paint, model 0, the wheels' and parts' switches left out) with
+// the brake off and on, by day and at night: which light their lit lenses by lamp materials (flag bit 0, lit only by the
+// car's brake ramp: DrawItem::lamp x their lamp emission), which by lenses of their own emission, and where else lamp
+// materials are drawn. The Impreza Rally Car '99 (subr0006): its lit case adds lamp materials alone.
+TEST(disc_tail_lamps_by_lamp_materials) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        gt3r::Volume* vol = &disc->volume();
+        struct Count {
+            size_t triangles = 0, lamp = 0, lamp_self_lit = 0;
+        };
+        auto count = [&](ByteSpan body, int brake, int lamp_level) {
+            gt3r::gtm1::Options o;
+            o.node = 0;
+            mdls::Scene sc;
+            sc.resolve_callbacks = true, sc.callback_default = 0;
+            sc.callback_values[0] = brake, sc.callback_values[7] = lamp_level;
+            for (u16 id = 11; id <= 18; ++id) sc.callback_values[id] = 99;
+            for (u16 id = 20; id <= 39; ++id) sc.callback_values[id] = 99;
+            Count n;
+            for (const auto& m : mdls::build_model(body, o, sc, "body").meshes)
+                for (const auto& p : m.primitives) {
+                    n.triangles += p.index_count / 3;
+                    const float* le = p.material.lamp_emission;
+                    if (le[0] + le[1] + le[2] <= 0) continue;
+                    n.lamp += p.index_count / 3;
+                    const float* em = p.material.emission;
+                    if (em[0] + em[1] + em[2] > 0) n.lamp_self_lit += p.index_count / 3;
+                }
+            return n;
+        };
+        for (const char* folder : {"car/lod/", "car/open/", "car/menu/"}) {
+            size_t bodies = 0, by_lamp = 0, by_own = 0, both = 0, none = 0, by_script = 0, lamp_off = 0, lamp_night = 0, failed = 0;
+            std::string off_list, night_list, none_list;
+            for (const gt3r::Volume::Entry& e : vol->entries()) {
+                if (e.path.rfind(folder, 0) != 0 || e.path.find('.') != std::string::npos) continue;
+                const Bytes f = vol->read(e);
+                if (!car::CarFile::is_car(f)) continue;
+                try {
+                    const car::CarFile c = car::CarFile::parse(f);
+                    const gt3r::Volume::Entry* pe = vol->find(e.path + ".pat");
+                    const Bytes pat_file = pe ? vol->read(*pe) : Bytes{};
+                    const ByteSpan pat = c.body_paint && c.body_paint < f.size() ? ByteSpan(f).subspan(c.body_paint) : ByteSpan(pat_file);
+                    Bytes painted;
+                    ByteSpan body = ByteSpan(f).subspan(c.body);
+                    if (car::paint_count(pat)) painted = car::apply_paint(body, pat, 0), body = painted;
+                    const Count off = count(body, 0, 0), on = count(body, 1, 0), night = count(body, 0, 1);
+                    const std::string name = e.path.substr(std::strlen(folder));
+                    ++bodies;
+                    const size_t added = on.triangles > off.triangles ? on.triangles - off.triangles : 0;
+                    const bool lamp = on.lamp > off.lamp, own = added > on.lamp - off.lamp;
+                    by_lamp += lamp && !own, by_own += own && !lamp, both += lamp && own;
+                    // (a body whose script lights its lenses: disc_brake_lamps_by_script; one with lamp materials drawn
+                    // whatever the brake: those, lit by the ramp alone)
+                    bool script_lit = false;
+                    if (mdls::read_header(body).script) try {
+                            script_lit = mdls::Script::parse(body).host_cell("brake") >= 0;
+                        } catch (const std::exception&) {
+                        }
+                    if (!lamp && !own && script_lit) ++by_script;
+                    else if (!lamp && !own && !off.lamp) ++none, none_list += " " + name;
+                    if (off.lamp) ++lamp_off, off_list += " " + name;
+                    if (night.lamp > off.lamp) ++lamp_night, night_list += " " + name;
+                    CHECK(on.lamp_self_lit == 0);
+                    if (e.path == "car/lod/subr0006") CHECK(off.lamp == 0 && on.lamp > 0 && added == on.lamp);
+                } catch (const std::exception&) {
+                    ++failed;
+                }
+            }
+            std::printf("  %s %zu bodies: lit lenses of lamp materials %zu, of their own emission %zu, both %zu, by script %zu; lamp"
+                        " materials with the brake off %zu, more at night %zu; no brake lamps at all %zu; %zu not built\n",
+                        folder, bodies, by_lamp, by_own, both, by_script, lamp_off, lamp_night, none, failed);
+            if (!off_list.empty()) std::printf("    with the brake off:%s\n", off_list.c_str());
+            if (!night_list.empty()) std::printf("    more at night:%s\n", night_list.c_str());
+            if (!none_list.empty()) std::printf("    no brake lamps at all:%s\n", none_list.c_str());
+        }
+        ran = true;
+    }
+    if (!ran) SKIP("no Gran Turismo 4 US disc");
+}
+
+// Lamp materials are the car bodies' alone (docs/formats/model.md "Lamp materials"): no wheel (wheel/lod, wheel/menu, the car
+// files' own sets), wing (wing/lod, wing/menu) or character model draws one, so the brake ramp on a car's other items changes
+// nothing.
+TEST(disc_lamp_materials_only_on_bodies) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        gt3r::Volume* vol = &disc->volume();
+        // Every model of a model set, every switch at its first case: its lamp materials' triangles.
+        auto lamps = [](ByteSpan set) {
+            size_t n = 0;
+            const mdls::Header h = mdls::read_header(set);
+            for (u32 model = 0; model < h.models; ++model) {
+                gt3r::gtm1::Options o;
+                o.node = int(model);
+                mdls::Scene sc;
+                sc.resolve_callbacks = true, sc.callback_default = 0;
+                for (const auto& m : mdls::build_model(set, o, sc, "part").meshes)
+                    for (const auto& p : m.primitives) {
+                        const float* le = p.material.lamp_emission;
+                        if (le[0] + le[1] + le[2] > 0) n += p.index_count / 3;
+                    }
+            }
+            return n;
+        };
+        for (const char* folder : {"wheel/lod/", "wheel/menu/", "wing/lod/", "wing/menu/", "character/", "car/lod/"}) {
+            size_t files = 0, sets = 0, with = 0, failed = 0;
+            std::string list;
+            const bool cars = std::strcmp(folder, "car/lod/") == 0;
+            for (const gt3r::Volume::Entry& e : vol->entries()) {
+                const bool mdl = e.path.size() > 4 && e.path.compare(e.path.size() - 4, 4, ".mdl") == 0; // (the characters)
+                if (e.path.rfind(folder, 0) != 0 || (e.path.find('.') != std::string::npos && !mdl)) continue;
+                const Bytes f = vol->read(e);
+                std::vector<ByteSpan> parts;
+                if (cars) { // (the car files' own wheel sets)
+                    if (!car::CarFile::is_car(f)) continue;
+                    const car::CarFile c = car::CarFile::parse(f);
+                    if (c.wheel && c.wheel < f.size()) parts.push_back(ByteSpan(f).subspan(c.wheel));
+                } else {
+                    for (size_t at : mdls::find_model_sets(f)) parts.push_back(ByteSpan(f).subspan(at));
+                }
+                ++files;
+                size_t n = 0;
+                for (ByteSpan set : parts) try {
+                        n += lamps(set), ++sets;
+                    } catch (const std::exception&) {
+                        ++failed;
+                    }
+                if (n) ++with, list += " " + e.path.substr(std::strlen(folder));
+            }
+            std::printf("  %s%s: %zu files, %zu model sets, %zu with lamp materials, %zu sets not built%s%s\n", folder,
+                        cars ? " (their wheel sets)" : "", files, sets, with, failed, list.empty() ? "" : ":", list.c_str());
+            CHECK(with == 0);
+        }
+        ran = true;
+    }
+    if (!ran) SKIP("no Gran Turismo 4 US disc");
+}
+
 // The cars' moving parts (docs/formats/model.md "What a car's script reads"): the 1886 Benz's three turns by register (0x48)
 // with the program's matrix there, their shapes split off by Scene::turned; the pace car's blend weight (0x4C) by register.
 TEST(disc_car_moving_parts) {

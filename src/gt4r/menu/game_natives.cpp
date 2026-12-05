@@ -1433,6 +1433,27 @@ int laps_without_request(const GameState& g, const std::string& sequence, bool p
     return sequence == "license" || sequence == "license_race" || sequence == "mission" ? 1 : 0;
 }
 
+std::string chosen_course(Runtime& rt) {
+    const std::shared_ptr<GameNatives> n = g_natives_of(rt).lock();
+    const LiveWidget* page = rt.current_page();
+    if (!n || !page || !rt.project()) return {};
+    // Arcade's course page moves current_crs with its cursor; the pages after it keep it, the course page's Cancel clears it.
+    if (rt.project()->name() == "arcade") return page->name == "CourseRoot" ? std::string() : rt.vm().lookup("ArcadeProject::CourseRoot::current_crs").as_string();
+    if (rt.project()->name() != "gtmode") return {};
+    if (page->name == "CourseEntryRoot") return rt.game().race.course; // (set as a course is opened)
+    if (page->name != "EventCourseRoot") return {};
+    // An event's race as its Entry and Preview buttons open: the course of its row.
+    const std::string race = rt.vm().lookup("GTmodeProject::EventCourseRoot::last_select_race").as_string();
+    if (race.empty()) return {};
+    Database& d = n->db();
+    for (const std::string& tried : db::race_labels(race, rt.region()))
+        if (d.code(kRaceTable, tried) != kNoCode) {
+            const ByteSpan row = d.row("RACE", tried);
+            return row.size() >= 8 ? d.label(u64(r32(row, 0)) | u64(r32(row, 4)) << 32) : std::string();
+        }
+    return {};
+}
+
 void complete_race_request(Runtime& rt, RaceRequest& r) {
     const std::shared_ptr<GameNatives> n = g_natives_of(rt).lock();
     if (!n) return;

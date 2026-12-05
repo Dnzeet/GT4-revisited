@@ -438,6 +438,7 @@ private:
     }
     void stop() {
         typing_stop();
+        if (app_) app_->course_ahead().drop();
         release_pictures();
         gate_on_ = false;
         menu::text_measure().measure = nullptr;
@@ -473,6 +474,8 @@ private:
                 advertise_->step(float(n) / 60.0f);
                 return;
             }
+            // The chosen race's course is begun a frame after the page it was chosen on is left: that frame reads the next page's pictures.
+            if (!race_) app.course_ahead().want(app.vfs(), app.gpu(), menu::chosen_course(*runtime_));
             // (The loading page takes no keys.)
             const bool keys_on = !loading_ || !loading_->active();
             // Select does the same as the button (where the page's scripts do nothing with it).
@@ -537,7 +540,13 @@ private:
             }
             // A script that ended its project names the next one, or asks for a race.
             if (runtime_->finished() && (!race_ || (loading_ && loading_->active()))) {
-                if (!race_) race_ = runtime_->race_request();
+                if (!race_) {
+                    race_ = runtime_->race_request();
+                    // (A license test's and a mission's course has its road section's own cones, a replay's is the recording's;
+                    // the title's demonstrations have none of their own.)
+                    static const std::set<std::string> own = {"license", "license_race", "mission", "replay", "photo_develop", "autodemo"};
+                    if (race_ && !own.count(race_->sequence)) app.course_ahead().want(app.vfs(), app.gpu(), race_->course);
+                }
                 // The title left alone (its `timeout_count_to_autodemo`, 20 s) asks for the
                 // "autodemo" sequence (0x10BE20): its demonstrations one after another
                 // (menu::autodemo_step: the opening movie, demo_movie after the Polyphony logo,

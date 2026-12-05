@@ -802,6 +802,7 @@ private:
         if (!m) return;
         question_.ask("Remove " + m->name + "?", {"Its folder and everything in it is deleted:", Ui::elide(m->root, 340)}, "Remove", "Keep", [this, a, id] {
             std::string error;
+            a->course_ahead().forget(); // (it may be reading the mod's files)
             if (gt3r::remove_mod_folder(a->mods_dir(), id, &error)) say("Removed.");
             else say(error, true);
             mod_.clear();

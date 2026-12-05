@@ -23,6 +23,7 @@
 #include "gt4r/sim/ai/pit_tire_change.h"
 #include "gt4r/formats/model/car_model.h"
 #include "gt4r/race/car_spec.h"
+#include "gt4r/race/course_ahead.h"
 #include "gt4r/race/exhaust_flames.h"
 #include "gt4r/sim/race_rules.h"
 #include "gt4r/sim/record_image.h"
@@ -138,6 +139,9 @@ public:
         return car;
     }
 
+    // Makes a car on this thread while it waits for something else; false when none is left to begin.
+    bool help() { return make_next(false); }
+
 private:
     // Makes the next car no thread has begun (`wait`: once there is one); false when there is none.
     bool make_next(bool wait) {
@@ -244,7 +248,11 @@ struct RaceWorld::Impl {
 RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setup), computer_player_(setup.computer_player), impl_(std::make_unique<Impl>()) {
     Impl& m = *impl_;
     render::GpuContext& gpu = *app.gpu();
-    const std::optional<Bytes> course = app.vfs()->read("crs/" + setup.course);
+    // The course the menus had read and built ahead, or still are; else read and built here.
+    const std::unique_ptr<race::CourseJob> ahead = app.course_ahead().take(app.vfs(), setup.course, setup.section);
+    std::shared_ptr<const Bytes> course = ahead ? ahead->file() : nullptr;
+    if (!course)
+        if (std::optional<Bytes> file = app.vfs()->read("crs/" + setup.course)) course = std::make_shared<const Bytes>(std::move(*file));
     if (!course || !course::CourseFile::looks_like_course(*course)) throw FormatError("There is no course file crs/" + setup.course + ".");
     if (setup.entries.empty()) throw FormatError("A race needs a car.");
     float reflection_c0 = -1, reflection_c1 = 0;
@@ -366,7 +374,11 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         entries.push_back({entry, key});
     }
     jobs.close();
-    course_ = std::make_unique<race::CourseScene>(gpu, *course, setup.course, setup.section);
+    if (ahead) {
+        while (!ahead->ready() && jobs.help()) {}
+        course_ = ahead->scene();
+    }
+    if (!course_) course_ = std::make_unique<race::CourseScene>(gpu, *course, setup.course, setup.section);
     // The course's glow filter (Env0 +0x1750); Prologue's program reads none of it.
     if (!(app.db() && app.db()->prologue())) glow_ = race::GlowFilter::from_env(course_->section(course::kSlotEnv));
     if (glow_) LOG_INFO("Course: glow filter a %.2f, radius %.4f of the diagonal, %d x %d points, sum %.3f, gain %.3f", glow_->threshold, glow_->radius, glow_->samples, glow_->samples, glow_->sum, glow_->gain);

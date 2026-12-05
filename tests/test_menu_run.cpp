@@ -898,6 +898,10 @@ TEST(disc_menu_gt_mode_places) {
         l.map_focus("License");
         l.press({menu::Key::Accept});
         CHECK(l.page() == "LicenseRoot" && l.focus() == "l0b");
+        // The page comes in through GT mode's cross transition; the focus's events (the cone's hop starts on its
+        // onFocusEnter) wait until it is in.
+        for (int i = 0; i < 120 && menu::transition_phase(l.rt->vm().attribute(l.rt->context(), "transition")) >= 0; ++i) l.rt->update();
+        CHECK(menu::transition_phase(l.rt->vm().attribute(l.rt->context(), "transition")) < 0);
         // The focused license's cone hops (its chase actor, 8 degrees a picture: up 16 x |sin| from its place),
         // the others stand.
         {

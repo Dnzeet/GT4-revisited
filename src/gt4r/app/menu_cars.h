@@ -45,10 +45,11 @@ public:
     // While still, the cars' motions (their turning, their fading in) do not step: while a transition brings their page
     // in, so a car fades in once its page is in, as in a recording of the original's course pages.
     void set_still(bool still) { still_ = still; }
-    // Whether a car asked for is still being built (it goes on only while its face is drawn).
+    // Whether a car of a face drawn in the last picture is still being built (it goes on only while its face is
+    // drawn; a car whose face is no longer drawn is not waited for).
     bool loading() const {
-        for (const auto& [key, c] : cars_)
-            if (c && !c->failed && !c->visual) return true;
+        for (const auto& [w, f] : faces_)
+            if (const auto it = cars_.find(f.car); it != cars_.end() && it->second && !it->second->failed && !it->second->visual) return true;
         return false;
     }
     // For a face with a model stream (Prologue's new-car page): the film it stands in, and the

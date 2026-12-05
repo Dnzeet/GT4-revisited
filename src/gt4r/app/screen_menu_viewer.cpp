@@ -336,16 +336,18 @@ private:
                     sound->menu().set_music_option(prologue_disc ? 1.0f : s.menu.music), sound->menu().set_effect_option(s.menu.effects);
             };
             // A transition that covered the page comes in once the next page has been drawn out of sight (see
-            // build_next_page); at once when it brought no page, or when the menus are not being drawn (more steps
-            // without a picture than a slow picture's catching up makes). A cross transition's frozen picture is held
-            // until it has darkened to black first (kFrozenFrames). Times are the menus' steps, not pictures: the display's
-            // rate and a slow picture's catching up change neither.
+            // build_next_page) and its cars are built; at once when it brings no page (no page drawn and the scripts
+            // with nothing left to do but wait for events), or when the menus are not being drawn (more steps without a
+            // picture than a slow picture's catching up makes). A cross transition's frozen picture is held until it has
+            // darkened to black first (kFrozenFrames). Times are the menus' steps, not pictures: the display's rate and a
+            // slow picture's catching up change neither.
             runtime_->transition_ready = [this] {
                 if (runtime_->frame() > drawn_frame_ + kUndrawnFrames) return true;
                 if (!gate_on_) return false; // not drawn waiting yet: the next picture starts the hold
                 const u64 held = runtime_->frame() - gate_start_;
                 if (gate_frozen_ && held < kFrozenFrames) return false;
-                return (gate_built_ && !cars_loading()) || held > u64((gate_frozen_ ? kFrozenFrames : 0) + kGateFrames);
+                if (gate_built_ ? !cars_loading() : runtime_->idle()) return true;
+                return held > u64((gate_frozen_ ? kFrozenFrames : 0) + kGateFrames);
             };
             live_drawer_ = std::make_unique<PageDrawer>(app);
             PageDrawer* drawer = live_drawer_.get();
@@ -1036,7 +1038,7 @@ private:
     SDL_Texture* built_ = nullptr; // the next page drawn out of sight (build_next_page)
     // The transition being held: the pages when it started, whether the next page has been drawn, the menus' step it
     // started at, the step when the pages were last drawn, the step the frozen picture was last darkened at.
-    static constexpr int kGateFrames = 30; // a transition that brings no page waits half a second at most
+    static constexpr int kGateFrames = 30; // the longest a transition waits for its page and cars (past the frozen hold)
     static constexpr u64 kUndrawnFrames = 8; // (a slow picture is caught up with 4 steps at most: sixtieths.h)
     // A cross transition's frozen picture is held one second at least: at 0.9 a thirtieth of a second it has darkened to
     // 0.04 of itself, black, as in a recording of the original, where it always reaches black before the page comes in

@@ -726,6 +726,39 @@ doubles and saturates), 🔎 by the GS's rule, not compared with the original ru
   `RaceLicenseDisplay`), the hybrid panel, the replay displays, the pause menu.
 
 
+## The race's opening (`RaceDisplay::vf29`, 0x39BE08)
+
+On its first frame the display sets up its opening by its kind (+0x20, `fn_0039BD50`): a race's display (kind 0) calls vf29,
+kind 1 vf31 (0x39C318), kind 4 vf32, the others vf30 (the replay's, below).
+
+**The timings.** Each part has a fader (`fn_003A98E8`: a delay, a length, the seconds up and down; stepped by `fn_003A9780`):
+nothing until the delay, then up at 1 / in a second for the length, then down at 1 / out; a length below 0 keeps it up. A
+message's schedule (`fn_003A4E00`, and `fn_003A4CF0` that sets its words with it) takes a length and a delay and gives the fader
+the length less the message's fade out, so **a message's length ends with its fade out** (the A-spec points' 2 s are gone at
+2 s). The display's own fader is +0xBC (`fn_003A99A8` sets it to 0); its value is copied to the panels each frame (vf3).
+
+**vf29** asks the conductor's vf10 (`DynamicsConductor` 0x34C1B0: K +0xF866 is 0; `DynamicsConductorSinglePlayer` 0x3475B8: and
+not a rolling start with a speed, K +0xF884 < 0 with K +0xF886 not 0). It answers 1 for a standing start, 0 for a rolling one
+(0x39C188 for 1, 0x39C318 for 2 and 3, which it does not answer; nothing for 0). With H the hold's seconds (the organization's
++0xB8: race_flow.md "The start"), **a standing start** (0x39C188):
+
+| Part | From | Length | In, out |
+|---|---|---|---|
+| The course's logo (0x11B0, a `RaceMessageDisplay` with the course's picture, its right bottom at 604, 441, color 0x80FFFFFF: vf9 0x39B9C8); only when its length is over 0 | 0.5 s | clamp(H − 5, 0, 5) | 0.5, 1 |
+| The A-spec points (vf43) | 0.5 s | clamp(H − 3.5, 2, 5) | 0.5, 1 |
+| The rest of the display (+0xBC, from 0) | H − 4.5 s | for good | 0.5 |
+| The middle message (0x252C) | 1 s | 4 | 0.3, 1 (❓ its words: the count's own times are 0x39D390's) |
+| The timed lines (0x17BC): an empty line | | 5 | (❓) |
+
+So a 10 s hold shows the logo and the points alone, the display coming in from 5.5 s, and only the count's 3, 2, 1 (4 and more
+need the display full: race_flow.md). ✔ The original's Grand Canyon start (`reference/23-sim-pairs`): the logo bottom right and
+"24 pt. Race" over the start gate and the camera's swing, the display in after them. **A rolling start** sets none: the display is
+full from the first frame, its A-spec points over the course's shots (✔ the original's Tsukuba start in PCSX2, the same with the
+EE's float clamping Normal, Full and None: the rule takes no float). 0x39C318 (display kind 1; vf29's 2 and 3): with
+S = clamp(H, 0, 2), the middle message from 0.25 s for max(S, 3) (in 0.1, out 0.3), the A-spec points from 0.2 s for
+clamp(H − 0.5, 2, 3.5) (0.1, 0.3), the logo from 0.2 s for S (0.1, 0.3; none when S is 0), the display in over 0.5 s from S. ❓ The license tests' display (`RaceLicenseDisplay`, which keeps vf29) and B-spec's are
+not checked against the original.
+
 ## A replay's opening card (`RaceDisplay::vf45`, 0x39C838)
 
 Two lines in the middle of the picture, color 0x80C8C8C8: the car's name (the entry's +0x348C) in

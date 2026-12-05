@@ -2393,7 +2393,7 @@ public:
         }
         // The course's logo with the card; the music's caption after it (❓ from 4.5 s to 14 s, judged
         // from the original's replay; the program's times are not read).
-        h.logo_opacity = replaying_ || demo ? h.card_opacity : 0;
+        h.logo_opacity = replaying_ || demo ? h.card_opacity : opening_logo();
         h.caption_opacity = 0;
         if (replaying_) {
             // (✔ the original's replay: from 7.2 s to 17.6, the small logo after it.)
@@ -2409,9 +2409,9 @@ public:
         } else if (const int left = flow_.hold_left(); flow_.holding() && left > 1) {
             // The count (0x39D390): each whole second n left of the hold is written when n x 60 + 1
             // steps are left, "%d" in the middle, shown 0.8 s with a fade of 0.15 s; 4 and more only
-            // while the display shows in full (not under the opening shots).
+            // while the display's fader is full (not in a standing start's opening).
             const int n = (left + 58) / 60, at = n * 60 + 1;
-            if (n > 0 && at <= flow_.hold_total() && (n < 4 || !start_camera_.active())) {
+            if (n > 0 && at <= flow_.hold_total() && (n < 4 || (opening_display() >= 1 && !start_camera_.active()))) {
                 h.message = std::to_string(n);
                 h.message_opacity = window(at - left, 0.8f, n < 4 ? 0.15f : 0.0f);
             }
@@ -2421,16 +2421,16 @@ public:
             h.message_opacity = window(s, 1.0f, 0.15f);
         }
         // The A-spec points: offered as the race begins (RaceDisplay::vf43: a moving start's 0.2 s in for 2 s; a standing one's
-        // 0.5 s in for the hold less 3.5 s, 2 .. 5 s), taken at the finish (vf44: 1 s in for 2.7 s).
+        // 0.5 s in for the hold less 3.5 s, 2 .. 5 s), taken at the finish (vf44: 1 s in for 2.7 s); each length ends with its
+        // fade out (0x3A4CF0 → 0x3A4E00).
         h.points_opacity = 0;
         if (aspec_race() && !replaying_ && !demo && !menu_scene_ && !watched_) {
             const bool finished = flow_.player_finished(), moving = flow_.hold_total() <= 0;
             const float since = finished ? float(flow_.steps_since_player_finish()) / 60 - 1 : float(shown_steps_) / 60 - (moving ? 0.2f : 0.5f);
             const float length = finished ? 2.7f : moving ? 2.0f : std::clamp(float(flow_.hold_total()) / 60 - 3.5f, 2.0f, 5.0f);
             const float in = finished || moving ? 0.1f : 0.5f, out = finished || moving ? 0.3f : 1.0f;
-            if (since > 0 && since < length + out) {
-                h.points_opacity = std::min(since / in, since < length ? 1.0f : 1 - (since - length) / out);
-                h.points_opacity = std::clamp(h.points_opacity, 0.0f, 1.0f);
+            if (since > 0 && since < length) {
+                h.points_opacity = display_window(since, 0, length, in, out);
                 h.points_title = hud.word(finished ? "AspecPointGet" : "AspecRaceFormat1");
                 h.points_line = hud.word(finished ? "AspecPointFormat" : "AspecRaceFormat2");
                 if (const size_t at = h.points_line.find("%d"); at != std::string::npos)
@@ -3256,6 +3256,33 @@ public:
         return mount_;
     }
     bool opening() const { return start_camera_.active(); }
+    // A part of the display on its fader (0x3A98E8, stepped by 0x3A9780): nothing until `delay`, then up over `in` seconds and
+    // down over `out` from `delay + length - out` (a message's length counts its fade out: 0x3A4E00); a length shorter than its
+    // fade out keeps it up.
+    static float display_window(float t, float delay, float length, float in, float out) {
+        const float u = t - delay, hold = length - out;
+        if (u < 0) return 0;
+        const float up = std::min(in > 0 ? u / in : 1.0f, 1.0f);
+        if (hold < 0 || u < hold) return up;
+        const float top = std::min(in > 0 ? hold / in : 1.0f, 1.0f);
+        return std::max(0.0f, top - (out > 0 ? (u - hold) / out : 1.0f));
+    }
+    // A standing start's opening (RaceDisplay::vf29 0x39BE08: 0x39C188 when the conductor's vf10 answers 1, no start speed; a
+    // rolling start has none, its display full from the first frame), H the hold's seconds (the organization's +0xB8): the
+    // course's logo (member 0x11B0) from 0.5 s for clamp(H - 5, 0, 5) s, in over 0.5 s and out over 1; the rest of the display
+    // (its fader +0xBC, set to 0) in over 0.5 s from H - 4.5 s; the A-spec points (vf43) in `fill`. (❓ The license tests'
+    // display and B-spec's are not read for it.)
+    bool standing_opening() const {
+        return flow_.hold_total() > 0 && !replaying_ && !demo_run_ && !menu_scene_ && !watched_ && !is_license(setup_.sequence);
+    }
+    float opening_display() const {
+        if (!standing_opening()) return 1;
+        return std::clamp((float(shown_steps_) / 60 - (float(flow_.hold_total()) / 60 - 4.5f)) / 0.5f, 0.0f, 1.0f);
+    }
+    float opening_logo() const {
+        const float length = std::clamp(float(flow_.hold_total()) / 60 - 5, 0.0f, 5.0f);
+        return standing_opening() && length > 0 ? display_window(float(shown_steps_) / 60, 0.5f, length, 0.5f, 1.0f) : 0;
+    }
     bool menu_scene() const { return menu_scene_; }
 
 
@@ -4144,8 +4171,9 @@ public:
             if (hud_ && hud_->ready()) {
                 race_->fill(hud_state_, *hud_);
                 // At the player's finish the display stays full 1 s, then fades out over 0.25 s (RaceDisplay::vf41 0x3A1568,
-                // its fader +0xBC); its words stay on their own times (RaceHud: draw_words).
-                hud_state_.opacity = 1;
+                // its fader +0xBC); its words stay on their own times (RaceHud: draw_words). A standing start's opening holds it
+                // back at first (Race::opening_display).
+                hud_state_.opacity = race_->opening_display();
                 if (const race::RaceFlow& f = race_->flow(); !race_->viewing() && f.player_finished()) {
                     const float t = float(f.steps_since_player_finish()) / 60;
                     hud_state_.opacity = license_fading ? std::max(0.0f, 1 - t / 0.25f) : t < 1 ? 1.0f : std::max(0.0f, 1 - (t - 1) / 0.25f);

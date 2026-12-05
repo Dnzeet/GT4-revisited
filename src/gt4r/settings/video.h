@@ -6,6 +6,7 @@
 //   [video]
 //   fullscreen = off         ; on | off (F11 changes it too)
 //   aspect = fill            ; fill | 16:9 | 4:3 (a config without it, or with another word: fill)
+//   split_screen = stacked   ; stacked | side_by_side: a two-player race's halves (side by side needs a picture of 16:9 or wider)
 //   vsync = on               ; on | off
 //   limit_60fps = off        ; on: displays faster than 60 Hz get about 60 frames a second
 //   show_fps = off           ; on: the frames drawn a second in the top left corner
@@ -46,6 +47,8 @@ struct Video {
     std::optional<float> render_scale; // none: automatic
     float gamma = 1.0f;
     gt3r::platform::Aspect aspect = gt3r::platform::Aspect::Fill; // (16:9 and 4:3 are the player's choices)
+    // A two-player race's halves: one above the other, or side by side (a picture narrower than 16:9: above each other all the same).
+    bool split_side_by_side = false;
     Gpu gpu = Gpu::Automatic;
 
     bool operator==(const Video&) const = default;

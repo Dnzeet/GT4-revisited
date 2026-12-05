@@ -223,6 +223,10 @@ private:
             static constexpr Aspect kShapes[] = {Aspect::Fill, Aspect::Wide, Aspect::Classic};
             const size_t at = v.aspect == Aspect::Wide ? 1 : v.aspect == Aspect::Classic ? 2 : 0;
             rows_.choice("Aspect ratio", {"Fill the screen", "16:9", "4:3"}, at, [set](size_t i) { set([&](auto& n) { n.aspect = kShapes[std::min<size_t>(i, 2)]; }); });
+            // (Side by side needs a picture of 16:9 or wider: at 4:3 the halves are one above the other.)
+            PageRow& r = rows_.choice("Two-player split", {"Top and bottom", "Side by side"}, v.split_side_by_side,
+                                      [set](size_t i) { set([&](auto& n) { n.split_side_by_side = i == 1; }); });
+            if (v.split_side_by_side && v.aspect == Aspect::Classic) r.tag = "top and bottom at 4:3";
         }
         rows_.choice("VSync", {"Lowest input delay", "No tearing"}, v.vsync, [set](size_t i) { set([&](auto& n) { n.vsync = i == 1; }); });
         {

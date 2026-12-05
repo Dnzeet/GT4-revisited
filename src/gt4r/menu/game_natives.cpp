@@ -1598,6 +1598,8 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
     if (const Database& d = n->db(); d.program.known() && d.program.release() == sim::Release::Japan) {
         // (the console's language: the menus')
         s->unit_language = language_number(rt.language()) >= 0 ? rt.language() : std::string("JP");
+        // A new game's language (Option +0x0C) is the program's language as well (0x42EEC0); a game loaded brings its own.
+        s->options["language"] = s->unit_language;
         if (language_number(s->option_text("language_for_unit")) < 0) s->options["language_for_unit"] = s->unit_language;
         s->units_by_language(s->option_text("language_for_unit"));
     }

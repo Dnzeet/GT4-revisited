@@ -767,10 +767,11 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     // The 2D renderer reads a view's picture when the frame is submitted, and a supersampled one
     // (render scale above 100%) is not kept once for each draw: the face's own view, drawn once
     // in the shown picture, takes the render scale. Drawn again in the same picture (the page
-    // drawn twice), the shared view at 100% (DrawOptions::repeated).
+    // drawn twice), the shared view at 100% (DrawOptions::repeated). While a transition grows the page
+    // (set_page_scale), the shared view too, so the face's own view keeps the targets it has once the page is in.
     render::View3D* v3 = view_.get();
     render::DrawOptions o;
-    if (f.drawn != shown_) {
+    if (f.drawn != shown_ && page_scale_ == 1) {
         if (!f.view) f.view = std::make_unique<render::View3D>(*app_.gpu());
         v3 = f.view.get(), f.drawn = shown_;
     } else
@@ -885,7 +886,8 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         // drawn twice a frame would show its last picture twice.
         if (!mirror_view_) mirror_view_ = std::make_unique<render::View3D>(*app_.gpu());
         SDL_Renderer* r = app_.renderer();
-        const int tw = std::max(1, int(page_rect.w + 0.5f)), th = std::max(1, int(page_rect.h + 0.5f));
+        // (At the size the face has once a growing page is in: set_page_scale.)
+        const int tw = std::max(1, int(page_rect.w / page_scale_ + 0.5f)), th = std::max(1, int(page_rect.h / page_scale_ + 0.5f));
         SDL_Texture*& target = mirror_target_;
         if (target && (target->w != tw || target->h != th)) SDL_DestroyTexture(target), target = nullptr;
         if (!target) target = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, tw, th);
@@ -975,6 +977,20 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     }
     c->visual->add_items(items_, state, eye);
     if (const SDL_Point px = app_.menu_model_size(page_rect); px.x > 0) o.fixed_width = px.x, o.fixed_height = px.y;
+    else if (page_scale_ != 1) {
+        // A growing page (set_page_scale): the picture made at the size View3D::draw makes it for the face once the page
+        // is in (the screen's pixels at the scale its targets are made for), and stretched over the grown face.
+        float sx = 1, sy = 1;
+        int lw = 0, lh = 0;
+        SDL_RendererLogicalPresentation mode;
+        SDL_FRect lr;
+        if (SDL_GetRenderLogicalPresentation(r2d, &lw, &lh, &mode) && lw > 0 && lh > 0 && SDL_GetRenderLogicalPresentationRect(r2d, &lr))
+            sx = lr.w / float(lw), sy = lr.h / float(lh);
+        const render::GpuContext& gpu = *app_.gpu();
+        const float alloc = std::clamp(std::max(gpu.render_scale(), gpu.render_ceiling()), 0.5f, 1.0f); // (o.repeated: at most 1)
+        o.fixed_width = std::max(1, int(std::lround(page_rect.w / page_scale_ * sx * alloc)));
+        o.fixed_height = std::max(1, int(std::lround(page_rect.h / page_scale_ * sy * alloc)));
+    }
     v3->draw(app_.renderer(), page_rect, view, proj, eye, items_, o);
     if (lay_behind) {
         constexpr float kBehindX = 2.5f, kBehindY = 5.0f * 480 / 448; // (page units)

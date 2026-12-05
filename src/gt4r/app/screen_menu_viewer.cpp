@@ -510,7 +510,15 @@ private:
             const int steps = take_sixtieths(step_time_);
             const Uint64 u0 = SDL_GetTicksNS();
             const menu::Runtime::Pad pad = menu_runtime_pad(app.menu_pad());
-            for (int i = 0; i < steps; ++i) runtime_->set_pad(pad), runtime_->update(), cursor_.step(*runtime_);
+            for (int i = 0; i < steps; ++i) {
+                runtime_->set_pad(pad), runtime_->update();
+                // A cross transition covering the page and waiting covered: the pointer stays where it was, and goes to the
+                // next page's focus once that page comes in (a recording of the original's GT mode pages; ❓ the program's
+                // mechanism is not read).
+                const script::Value transition = runtime_->vm().attribute(runtime_->context(), "transition");
+                const int phase = menu::transition_phase(transition);
+                if (!(menu::transition_defers_focus(transition) && (phase == 0 || phase == 1))) cursor_.step(*runtime_);
+            }
             if (timing_) uneven_ += steps != 1;
             if (loading_) loading_->step(float(steps) / 60.0f);
             if (timing_ && double(SDL_GetTicksNS() - u0) / 1e6 > 20) LOG_INFO("Menu timing: the scripts took %.1f ms", double(SDL_GetTicksNS() - u0) / 1e6);
@@ -664,7 +672,7 @@ private:
                 slides_->begin_frame(runtime_->frame());
             }
             const menu::TransitionPicture tp = menu::transition_picture(runtime_->vm().attribute(runtime_->context(), "transition"));
-            if (cars_) cars_->set_still(tp.trail); // (a cross transition running: the cars fade in once their page is in)
+            if (cars_) cars_->set_still(tp.trail), cars_->set_page_scale(tp.page_scale); // (a cross transition running: the cars fade in once their page is in)
             // A cross transition coming in: the pages grown about the screen's middle.
             Affine grown;
             grown.a = grown.d = tp.page_scale, grown.e = 320 * (1 - tp.page_scale), grown.f = 240 * (1 - tp.page_scale);

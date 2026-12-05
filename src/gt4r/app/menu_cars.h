@@ -45,6 +45,9 @@ public:
     // While still, the cars' motions (their turning, their fading in) do not step: while a transition brings their page
     // in, so a car fades in once its page is in, as in a recording of the original's course pages.
     void set_still(bool still) { still_ = still; }
+    // How much a transition grows the pages this picture (1 none): the faces' 3D pictures are made at the size they have
+    // once the page is in and stretched, so their targets are not made anew picture by picture while the page grows.
+    void set_page_scale(float k) { page_scale_ = k > 0 ? k : 1; }
     // Whether a car was fading in in the last picture: the pages are then drawn into a picture of their own, so the car's
     // face can read what is behind it (draw).
     bool fading() const { return fading_; }
@@ -104,6 +107,7 @@ private:
 
     App& app_;
     bool still_ = false;
+    float page_scale_ = 1;
     bool fading_ = false, fading_now_ = false; // a car fading in: in the last picture, in this one
     // A car fading in (a normal face): what the page shows behind its face, read before the car is drawn, laid back over it.
     SDL_Texture* behind_ = nullptr;

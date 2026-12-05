@@ -51,7 +51,7 @@ public:
         // (render::DrawItem::spin_turn). Empty `showroom_car`: the race's wheels at every level.
         ByteSpan showroom_car;
         ByteSpan showroom_wheel;
-        // The showroom rim keeps its own picture's colors (settings::Video::showroom_own_rims); else it takes the race wheel's
+        // The showroom rim keeps its own picture's colors (Developer tools' Car wheel texture choice, settings/wheel_choice.h); else it takes the race wheel's
         // (race/rim_texture_transfer.h).
         bool showroom_rim_own_colors = false;
         // The driver: a character file's set for a car without its own (driver_figure.h

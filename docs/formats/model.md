@@ -417,12 +417,18 @@ engine's `formats/model/rim_light.h`); an evenly lit image is left as it is. ❓
 painted light as Gran Turismo 3's do (about 0.04 there) is not measured: their spokes are modelled and lit by the
 showroom's lights. Prologue's cars (Gran Turismo 3's layout) take the engine's own rule: a menus' rim stood in for the
 race's always evened out (`CarModelOptions::even_menu_rim_light`). Then the showroom rim takes the race wheel's colors
-(`race/rim_texture_transfer.h`), on the surfaces facing within 60 degrees of the axle: the race wheel's model of the same wheel
-is built at level 0 with its still face, both in units of the rim's radius with the outer face at x = 0, and each texel such a
-showroom triangle draws takes the race picture's color at its point (the race triangle under it across the axle, the nearest
-along it), its own alpha kept; texels without the race wheel behind them, and those between the picture's drawn parts, take the
-nearest such color. The spoke sides, the barrel and the lip's inner wall keep the showroom picture's. The cars named in the save
-folder's `car wheel texture choice.txt` (Developer tools' Car wheel texture choice) keep the showroom picture whole.
+(`race/rim_texture_transfer.h`). The race wheel's model of the same wheel is built at level 0 with its still face, both in units
+of the rim's radius with the outer face at x = 0, facing −x. First the two are lined up about the axle: each face, seen along the
+axle from outside, is sampled on 20 rings from 5% to 95% of the radius, and the race wheel is turned to the angle where its
+pattern best matches the showroom one; among angles within 0.05 of the best, the one whose hub (inside a quarter of the radius)
+matches best is taken. The match first uses every surface as modelled, and again with the surfaces the renderer shows from
+outside when that is under 0.1; under 0.3 the wheels are left as loaded. Then each texel a showroom color layer draws reads the
+race color layer seen first from outside at its point across the axle, within half the tire's width of it along the axle, and
+nothing behind that layer, even through its transparent spots. That color is laid over the showroom color by the race alpha
+times a slope weight (full for surfaces up to 85° from facing along the axle, none from 89°); the showroom alpha is kept. Layers
+drawn over others (added, multiplied, laid on a surface already drawn) and reflection passes are neither read nor written. The
+cars named in the save folder's `car wheel texture choice.txt` (Developer tools' Car wheel texture choice) keep the showroom
+picture whole.
 
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake

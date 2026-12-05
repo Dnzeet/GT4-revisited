@@ -2,7 +2,7 @@
 
 // Developer tools' Car wheel texture choice, kept in the save folder so it can be shared: the cars whose showroom wheels keep
 // their own texture in races (race::CarVisual::Options::showroom_rim_own_colors); every other car's showroom wheel takes its race
-// wheel's colors on the surfaces facing within 60 degrees of its axle (race/rim_texture_transfer.h).
+// wheel's colors (race/rim_texture_transfer.h).
 //
 //   <save folder>/car wheel texture choice.txt
 //   # comment lines and anything after a '#'

@@ -644,10 +644,16 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                         o.run.lod = 0;
                         scene::Model race = mdls::build_model(wheel_set, o, rs, "wheel");
                         if (is_mirror_model(wheel_set, w)) mirror_z(race);
-                        // (on the surfaces facing within 60 degrees of the axle: the spoke sides and the barrel keep their own)
-                        const RimTransfer t = take_race_rim_colors(wheel, race, 60.0f);
-                        LOG_INFO("Car %s: showroom wheel %u: %zu texels from the race wheel's picture, %zu from their nearest, %zu kept", name.c_str(), w,
-                                 t.texels, t.filled, t.kept);
+                        // (the tire's width in units of the rim's radius)
+                        const float width = spec.rim_radius[axle] > 0 ? spec.tire_width[axle] / spec.rim_radius[axle] : 1.0f;
+                        const RimTransfer t = take_race_rim_colors(wheel, race, width);
+                        if (t.culled)
+                            LOG_INFO("Car %s: showroom wheel %u: lined up %.0f degrees as the renderer culls (match %.2f; as modelled %.2f), %zu texels "
+                                     "with the race wheel's color",
+                                     name.c_str(), w, t.turn, t.culled_match, t.match, t.texels);
+                        else
+                            LOG_INFO("Car %s: showroom wheel %u: lined up %.0f degrees as modelled (match %.2f), %zu texels with the race wheel's color",
+                                     name.c_str(), w, t.turn, t.match, t.texels);
                     } catch (const std::exception& e) {
                         LOG_WARN("Car %s: the race wheel's colors for showroom wheel %u: %s", name.c_str(), w, e.what());
                     }

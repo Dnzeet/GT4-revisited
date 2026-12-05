@@ -1,6 +1,6 @@
 // Developer tools' Car wheel texture choice: the cars whose showroom wheels keep their own texture in races, kept in the save
-// folder so it can be shared (settings/wheel_choice.h); every other car's showroom wheel takes its race wheel's colors on the
-// surfaces facing within 60 degrees of its axle (race/rim_texture_transfer.h). Add a car opens the car list; a car on the list, chosen, comes off it. Read as a race loads.
+// folder so it can be shared (settings/wheel_choice.h); every other car's showroom wheel takes its race wheel's colors
+// (race/rim_texture_transfer.h). Add a car opens the car list; a car on the list, chosen, comes off it. Read as a race loads.
 
 #include "gt4r/app/app.h"
 #include "gt4r/app/car_picker.h"

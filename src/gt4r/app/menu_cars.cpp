@@ -98,7 +98,7 @@ MenuCars::~MenuCars() {
 }
 
 void MenuCars::begin_frame(u64 frame) {
-    frame_ = frame;
+    frame_ = frame, ++shown_;
     for (auto& [w, f] : faces_) f.seen = false;
 }
 
@@ -750,10 +750,19 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     }
     const race::CarState state = rest_state(placed * render::translate({0, ride + lift, 0}), c->spec, hang);
 
+    // The 2D renderer reads a view's picture when the frame is submitted, and a supersampled one
+    // (render scale above 100%) is not kept once for each draw: the face's own view, drawn once
+    // in the shown picture, takes the render scale. Drawn again in the same picture (the page
+    // drawn twice), the shared view at 100% (DrawOptions::repeated).
+    render::View3D* v3 = view_.get();
     render::DrawOptions o;
+    if (f.drawn != shown_) {
+        if (!f.view) f.view = std::make_unique<render::View3D>(*app_.gpu());
+        v3 = f.view.get(), f.drawn = shown_;
+    } else
+        o.repeated = true;
     for (float& k : o.clear) k = 0;
     o.composite_alpha = std::clamp(m.cur_alpha * opacity, 0.0f, 1.0f);
-    o.repeated = true;
     o.sort_blended = true;
     o.gt3_lighting = true;
     if (app_.db() && !app_.db()->prologue()) race::use_gt4_light_model(o); // (the cars' glints seen from the camera)
@@ -831,6 +840,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         render::DrawOptions mo = o;
         mo.mirrored = true;
         mo.composite_alpha = 1;
+        mo.repeated = true; // (one view for every face's mirror)
         const Mat4 flip = render::scale({1, -1, 1});
         const Vec3 under{eye.x, -eye.y, eye.z};
         // Its own view: a view's picture is read when the frame is submitted, so one view
@@ -927,7 +937,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     }
     c->visual->add_items(items_, state, eye);
     if (const SDL_Point px = app_.menu_model_size(page_rect); px.x > 0) o.fixed_width = px.x, o.fixed_height = px.y;
-    view_->draw(app_.renderer(), page_rect, view, proj, eye, items_, o);
+    v3->draw(app_.renderer(), page_rect, view, proj, eye, items_, o);
 }
 
 } // namespace gt4r

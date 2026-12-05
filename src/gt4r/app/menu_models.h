@@ -32,6 +32,7 @@ private:
     struct Face {
         std::weak_ptr<script::Heap> widget;
         bool seen = false;
+        u64 drawn = 0; // the shown picture (shown_) it was last drawn in
     };
     const gt3r::render::GpuModel* model(menu::Project* project, const std::string& page, const menu::ModelFaceSettings& s);
     SDL_GPUTexture* env_texture(menu::Project* project, const std::string& page, const std::string& path);
@@ -46,6 +47,7 @@ private:
     std::map<const menu::LiveWidget*, Face> faces_;
     std::map<u64, SDL_GPUTexture*> env_; // by image_key
     std::vector<gt3r::render::DrawItem> items_;
+    u64 shown_ = 0; // the pictures shown (begin_frame calls)
 };
 
 } // namespace gt4r

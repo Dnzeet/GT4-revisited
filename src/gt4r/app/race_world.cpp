@@ -67,6 +67,12 @@ namespace {
 // The pace car's label, which the race's set-up lights whatever the course (RaceBase::vf38, the program's string 0x68D018).
 const std::string kPaceCar = "r34_gtr_v_gtcolor_pc_01";
 
+// A file of the pit folder: the European disc's names end in "_PAL" (pit/pit_001_PAL, pit/license_001_PAL).
+std::optional<Bytes> read_pit_file(gt3r::Vfs& vfs, const std::string& name) {
+    if (std::optional<Bytes> file = vfs.read(name)) return file;
+    return vfs.read(name + "_PAL");
+}
+
 
 namespace render = gt3r::render;
 using RVec = render::Vec3;
@@ -1253,7 +1259,7 @@ bool RaceWorld::resume(const replay::RecorderState& state) {
 void RaceWorld::open_pit_scene() {
     Impl& m = *impl_;
     if (!m.pit_scene && app_.gpu() && field_ && field_->lines().has(sim::ai::CourseLines::kPitStop)) {
-        const std::optional<Bytes> file = app_.vfs()->read("pit/pit_001");
+        const std::optional<Bytes> file = read_pit_file(*app_.vfs(), "pit/pit_001");
         if (!file) return;
         try {
             m.pit_scene = std::make_unique<race::PitScene>(app_.gpu(), *file);
@@ -1315,7 +1321,7 @@ void RaceWorld::open_license_scene() {
         if (size_t(setup_.section) < sections.size()) places = sections[size_t(setup_.section)].staff;
     }
     if (!places.empty() && !m.license_scene) {
-        if (const std::optional<Bytes> file = app_.vfs()->read("pit/license_001")) try {
+        if (const std::optional<Bytes> file = read_pit_file(*app_.vfs(), "pit/license_001")) try {
                 m.license_scene = std::make_unique<race::LicenseScene>(app_.gpu(), *file);
                 if (const gt3r::race::SunParams& env = course_->env(); env.has_shadow) {
                     const float el = -env.shadow_elev * kPi / 180, az = -env.shadow_az * kPi / 180;

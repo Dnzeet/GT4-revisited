@@ -7,7 +7,9 @@ eight saved states of a stop (`26-endurance/fc_pitwindow_10` .. `_17`: Tsukuba, 
 
 ## The file
 
-`pit/pit_001` (`pit/pit_002` in a race of type 2 ❓, not used here; its pit is on the other side). u32 offsets from +0x04:
+`pit/pit_001` (`pit/pit_002` in a race of type 2 ❓, not used here; its pit is on the other side). The European disc
+(SCES-51719) names the pit folder's three files with `_PAL` after the name (`pit_001_PAL`, `pit_002_PAL`,
+`license_001_PAL`); they are read under either name. u32 offsets from +0x04:
 
 | section | what |
 |---|---|

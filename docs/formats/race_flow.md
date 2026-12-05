@@ -241,6 +241,16 @@ and the missions' the car's own, a speed of 0 being place 0's (0x3F7090 / 0x3F70
 On the US disc 40 section tests and 9 Super License laps start moving (8.3 to 55.6 m/s), IB-12 stands on the driving line
 (kind 1 without a speed), the rest stand on the grid. A race with a speed for car 0 has no start's hold (virtual 10, 0x3F6090).
 
+**A section test's demonstration** starts as the test does: the recording's race is set up as the test's (its row's distance and
+speed, the section's start), so car 0 starts on the move in the run-up, its driver drives it to the section's start and the
+recording's records drive it from there (✔ ours: B-8 at Motegi, 80 km/h at 3033 m before the section's start at 3133.7 m, timed
+15.163 s on the Japanese disc). A recording names each car's parts by the database's row numbers (the entry's equipment,
+formats/replay.md). B-8's file is the same on every region's disc and names the Japanese database's rows of its Roadster (car
+498, chassis 1858, engine 1828); the US database keeps that car as `miata_j_lim_91` under other rows (631, 1991, 1961) and has
+no rows of those numbers, so no car is built from them. Ours then runs the test's own car (the event's, the first of its pool)
+with the recording's place, gearbox and aids (`sim::ai::builds_on`): ✔ the app's US B-8 demonstration timed 15.253 s; the headless
+run (`gt4tool race <disc> demos us`) fails it on four wheels off at step 635. ❓ The original's US B-8 demonstration is not seen.
+
 **The photo drive's start** (RaceGTmode, 0x11ABE0, on the single player's conductor; its race label `photo_drive` names its
 `RACE` row): the row gives car 0 a distance of -30 m (+0x14) and a speed of 30 km/h (+0x42), the only row not a test's or a
 mission's that does (US disc). The single player's virtual 30 (0x347618) takes a car's own distance and speed when both are given
@@ -585,13 +595,18 @@ entries with a strictly better time, ties to the earlier entry, each taking the 
 series' slots +0x2FC + 0x188 k and the entries' +0x3444 by 0x3EE7C0); the race behind the menus (mode 4, 0x387EF0) and the
 page filled again (0x119918). The practice's conductor (DynamicsConductorFreePractice): no hold (vf10: start type 3), no laps
 (vf37), no finish at the line (vf21 0x3F5150: the lap's time events only), the starts (vf30 0x3F4F10) the player's car kind 6,
-every other car kind 5 at 120 km/h (300 + 24 x its number) m behind the line; the pause's Exit ends it. The same conductor runs
+every other car kind 5 at 120 km/h (300 + 200 x its number) m behind the line; the pause's Exit ends it. The same conductor runs
 Gran Turismo mode's practice (0x1181C8, also a `RaceFreePractice`).
-- **Kind 6, a pit start** (the set-up 0x363B10): the car stands on its grid place (vf28 0x34D490 places it there by 0x3952C0 before
-  the set-up; kinds 1 .. 5 alone are put on a driving line, 0x3640E0), not moving (vf30's speed 0), held 120 steps (F +0x4BA,
-  0x364620: the pit stop's counter, 0x35C0B8, counts it down; the car lifted and turned as in a stop, 0x36AE20); its crossings
-  F +0x4AC 0 wherever it stands and F +0x4B0 1 when it stands past half the lap (0x36437C): its first crossing of the line is taken
-  back, its laps counted from the second (an out lap).
+- **Kind 6, a pit start** (the set-up 0x363B10; kinds 6 and 7 alike): the car stands in its box: 0x46BEC0 gives the driving lines'
+  stop line (line 4) point 8 less the car's number (point 0 without lines), its place (+0x04, +0x08, +0x0C) and the heading
+  +0x24 (the box's, as a stop turns the car to it), in place of the grid place vf28 found (no nose-forward move, as kinds 0 and 8
+  have); not moving (vf30's speed 0), held 120 steps (F +0x4BA: the pit stop's counter, 0x35C0B8, counts it down), its driver put
+  onto the stop line (0x345400: driver kind 3), so that when the count ends the computer drives it out of the box and down the
+  pit lane, the pit pass's messages over it ("SPEED LIMIT", then message 4 `AutoDriveFullThrottle` near the lane's end), and lets go
+  where the lane rejoins the course. The set-up clears F +0x4B1, and a car held in its box keeps that byte's pit-lane bit as it
+  was (its wheels are off the ground), so the box's crew and cameras (pit_scene.md; stage 0 off the lane) stay away: the race's
+  view shows the car in its box with "In progress..". Its crossings F +0x4AC 0 wherever it stands and F +0x4B0 1 when it stands
+  past half the lap (0x36437C): its first crossing of the line is taken back, its laps counted from the second (an out lap).
 - **The places** (vf2 0x3F5270, vf3 0x3F5350): a list of the cars in grid order (F +0x5B3 = place + 1), sorted each step by the
   best lap (0x35E3F0, unsigned: no time is 0x157529FF, behind every time; a car moves up only past a strictly slower one).
 - **The times**: a car's counted start (vf20 0x3F50F0) puts F +0x614 at the crossing's moment (and event 3 for car 0); its laps
@@ -600,15 +615,20 @@ Gran Turismo mode's practice (0x1181C8, also a `RaceFreePractice`).
   are never read by the US program (no load of the table's +0x28, +0x2C, +0x30 or +0x4C, and no reckoned index reaches them, as
   with the endurance words): the practice shows the practice's own display.
 Here (`screen_race.cpp` `free_qualify`, `end_qualify`, `free_practice`; `race::RaceFlow` `practice_grid`, `back`;
-`race::planned_back`; `sim::Entry::grid_kind`; the hold in `sim::ai::PitStops` from the set-up's): all of the above; the grid by
+`race::plan_start` with `sim::ai::CourseLines::box_place`, `RaceWorld::first_lines` (the stop line), `race::planned_back`; the hold in
+`sim::ai::PitStops` from the set-up's): all of the above; a Free Qualify shows no A-spec points (RaceDisplay::vf42 0x39C4C8: the
+race's mode 1, 10, 13 or 14 only; the free practice's is 12); the grid by
 the bests after the pause's Exit, the race rebuilt and the menus again; no result is reported. `GT4R_RACE="...,qualify=1"` runs
 the practice for checks. ✔ Scripted through the menus (the Tuning Car Grand Prix's race 1, the pre-race page's third icon
 "Practice", the computer driving, the pause's Exit and its "Are you sure?"): the car held 2 s with "In progress..", its out lap,
 lap 2 timed 1'43.539, Position 6 by the bests, the page's grid after it Opera, RUF, Spoon, NISMO, Mine's, the player, as the
 log's bests give. "In progress.." under the pit start's hold is the program's: the pit pass (0x359008 → 0x35B060, every car each step once the race
 runs, on a course with pit lines, 0x34C750) gives any car with a hold count (F +0x4BA, 120 from the pit start's set-up) the pit
-message 11 (0x35ACD8), which the display shows as `PitWork` (RaceDisplay::vf28); ✔ ours by picture (`qualify=1`, 0.7 s in). (No
-capture of the original's Free Qualify in the reference.)
+message 11 (0x35ACD8), which the display shows as `PitWork` (RaceDisplay::vf28); ✔ ours by picture (`qualify=1`, 0.7 s in). ✔ The
+original's Free Qualify (reference `40-free-qualify`: the Tuning Car Grand Prix's race 1 at Apricot Hill Raceway Reverse): the
+player's car in its box with "In progress..", driven down the pit lane ("SPEED LIMIT", then "FULL THROTTLE" near the lane's end at
+about 55 .. 70 mph), let go where the lane joins the course; the other cars about 170 .. 190 m apart in a line from about 500 m
+behind the line, moving, 1 s in (their places read from the running program); ours the same by picture (`qualify=1` there).
 
 ## Power & Speed (the machine tests)
 
@@ -667,11 +687,11 @@ engine's Gran Turismo 3 code). The player notices them roughly in this order.
 | Laps, crossings, times, finish, the order | `race_flow.*` | GT4 (0x358608, vf21 0x357B98 with the time limit 0x34C158, the order 0x365BC0 / 0x3659E8; the results' rows by kind 0 and 1, 0x3E0030 / 0x3E00B0) | |
 | License tests' rules | `license_rules.*` (`stopped_in_box`, `license_step`), `judge_license` | GT4 (0x3F8D70, 0x369888 → vf49, 0x35FE80; the stop in the box at or under 1 km/h, the share of the step before it; cones judged a step after they moved); the hits' strengths from the simulation's contact (its sum per step, not the program's per hit), the mass P +0x48 | the hit records 0x350530 |
 | Cones and boards knocked about | `gadget_bodies.*` | GT4 (0x3E2B28 with 0x3E3748 / 0x3E3840, 0x3E44E8 / 0x3E4708, 0x3E3C48 / 0x3E3ED0 / 0x3E43B8, 0x3E5108, set-up 0x3E2710; course.md "Cones and boards: the bodies") in host floats; the road query and the car boxes' extents judged | the road query 0x3E5A30; the car record's box extents (+0x48C .. +0x494) |
-| The demonstrations | `screen_race.cpp` `begin_demo`, `sim/ai/demo_driver.*`; headless `race/demonstration_run.*` (`gt4tool race <disc> demos us`) | GT4 (the recordings on our own race: starts, hold, run-up by the driver, rules, cones). ✔ 69 of the 70 US tests with a recorded time end on it to the millisecond (B-6 is 34 ms early, as in the program's own run of the file). B-8's car is not in the US database; 14 files record no time | |
+| The demonstrations | `screen_race.cpp` `begin_demo`, `sim/ai/demo_driver.*`; headless `race/demonstration_run.*` (`gt4tool race <disc> demos us`) | GT4 (the recordings on our own race: starts, hold, run-up by the driver, rules, cones). ✔ 69 of the 70 US tests with a recorded time end on it to the millisecond (B-6 is 34 ms early, as in the program's own run of the file). B-8's recording names the Japanese database's car, run as the test's own on the US disc ("A section test's demonstration"); 14 files record no time | |
 | The disc's recorded races (the Replay Theater's Demo tab) | `screen_race.cpp` `load_recorded_race`, `play_demo`; headless `race/recorded_race.*` | GT4: the race set up from the file (replay.md): start, cars, drivers, pit stops; a pad run by its records, a B-spec run by its driver and the recorded commands, a free run from the recorder's moment. ✔ All thirteen of the US disc's end on their recorded times and best laps, in the app too | the replay's own play list (+0x148) |
 | A run of ours kept as the program's, a card's replay file played | `race/race_recording.*`, `formats/replay/demonstration.*` (`encode`), `screen_race.cpp` `recording`, `begin_behind`; `gt4tool race <disc> recording` | GT4: the recorder's stream, the race's header, the cipher and the card's scrambling (replay.md "A replay of ours"); arcade single races and license tests. Ours: the saved replay file round it (states, details) |
 | Free runs: time trial, free run, Gran Turismo mode's practice | `screen_race.cpp` `free_run`, `apply_course_start`, `Session::count_rolling` | GT4 (DynamicsConductorFreeRun: vf30 0x3F5670 the run-up, vf14 the hand-over, vf37 no laps) | |
-| The best lap's ghost (time trial, free run, license tests; option `automatic_ghost`) | `screen_race.cpp` `Race::step_ghost`, `keep_ghost`, `ghost_recording`, `load_ghost`; `RaceWorld::set_ghost`; `save/best_lap_card.*` | GT4: the lap's recorder (its moment at the crossing, 0x35AB08, and the controller's record each step) kept when faster (0x3BA0E8); from the next crossing (a license test's next run) the ghost's car is put at that moment and driven by the records (0x3C08C0, 0x35ABA8, 0x345D70), out of the collisions, silent, see-through; counted in Position and marked on the map while its lap runs (✔ 25-sound-cars); kept for the sequence's next runs (0x3C0B30); Up shows or hides it. Saved as the program's GhostData (the race's header with one entry, the recorder's header of 0x14F4 bytes and its stream) in a card folder `<product>B…`; loaded back the same. ✔ A B-1 run's ghost, from memory and from its saved file, stops on the run's place to the millimetre | the ghost's car runs on a session of its own (`Session::solo`), not as the race's entry 1; a lap the computer drove keeps no ghost; the loaded file's own car is not taken (the list offers the race's car's); see-through at a half ❓; Prologue's not done |
+| The best lap's ghost (time trial, free run, license tests; option `automatic_ghost`) | `screen_race.cpp` `Race::step_ghost`, `keep_ghost`, `ghost_recording`, `load_ghost`; `RaceWorld::set_ghost`; `save/best_lap_card.*` | GT4: the lap's recorder (its moment at the crossing, 0x35AB08, and the controller's record each step) kept when faster (0x3BA0E8); from the next crossing (a license test's next run) the ghost's car is put at that moment and driven by the records (0x3C08C0, 0x35ABA8, 0x345D70), out of the collisions, silent, see-through; counted in Position and marked on the map while its lap runs (✔ 25-sound-cars); kept for the sequence's next runs (0x3C0B30); Up shows or hides it. A training test (5, 10, 15: RaceTraining, a RaceSinglePlayer, not a RaceSolitaire) has no ghost: its virtuals 64 and 67 are RaceBase's empty ones, only RaceFreeRun's and RaceSolitaire's 67 set up the ghost's entry (0x3EA768), and its sequence (0x114E38) calls neither 0x3C0B30 nor 0x3C08C0 (✔ 41-training-ghost: a finished B-5 run and a retry, no ghost; the page after a run offers Save Replay, not Save or Load Best Lap Replay). A section test's lap (B-8) begins as the moving start hands the car to the player at the section's start. Saved as the program's GhostData (the race's header with one entry, the recorder's header of 0x14F4 bytes and its stream) in a card folder `<product>B…`; loaded back the same. ✔ A B-1 run's ghost, from memory and from its saved file, stops on the run's place to the millimetre | the ghost's car runs on a session of its own (`Session::solo`), not as the race's entry 1; a lap the computer drove keeps no ghost; the loaded file's own car is not taken (the list offers the race's car's); see-through at a half ❓; Prologue's not done |
 | The Analyzer (`COMMAND_LOGGER`: time trial, free run, license tests) | `screen_race.cpp` `open_logger`, `logger_back`, `Race::logger_run`, `load_logger_track`; `menu/logger.*`; `app/logger_face.h` | GT4 ([logger.md](logger.md)): the sequence's loop (0x10FEE8), MLoggerControl (0x11F1E0), the analysis (0x122FA8: each track's lap run again, sampled by 0x11E450's rule), the face's sticks and keys (0x1206A0, 0x1BC2C0) and picture (0x120CF0). ✔ by picture: a B-1 run; a saved best lap loaded into Track B gives the same samples | the laps run again on a car of their own each (`Session::solo`) rather than the race in its replay mode; the shorter lap's samples end with its records (the program's car goes on until the longer ends ❓); the face's buffer drawn once (not its three blended copies); the course map's span not shown (the map and its marks are: `RaceHud::draw_map_on_screen`) |
 | The pad's controls | `input/race_input.*`, `sim/rules_input.*` | GT4 (the port's report 0x43CF90, the frame's use; [input.md](../specs/input.md)) | |
 | Looking back | `gt3r::race::look_back_held` | **engine** | ❓ not read |

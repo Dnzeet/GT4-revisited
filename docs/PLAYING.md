@@ -49,7 +49,8 @@ language, and the options' Language changes it.
    wheelbase, gears, tires and more), *Power & torque* (the engine's curves as the settings pages chart them), *Tune shop
    parts* (what the tune shops sell for it, with prices) and *Events* (which of Gran Turismo mode's events the car as sold
    may enter, and the rules it breaks in the others). Up and down choose a car, left and right the tab, Cross moves into the
-   details to scroll them; a click or tap chooses, the wheel or a finger's drag scrolls. Prologue's has the first two tabs.
+   details to scroll them; a click or tap chooses, the wheel or a finger's drag scrolls. Above the tabs are the car's buttons,
+   each named with its pad button: *Export car* (Start; see Mods). Prologue's has the first two tabs.
 6. The *Save editor* changes a saved game: credits and the day, the garage (any car of the game, its paint, parts and
    settings), licenses, events, missions, prize cars, records, what Arcade mode has open. Nothing is written until you
    save, and the save as it was is kept in the save folder's `backups/` first. It also opens PlayStation 2 memory card
@@ -299,7 +300,7 @@ page, a download in a Multi-LAN Race) adds its cars to the dealers and pages at 
 the game runs takes its cars out of them at once, and the garage keeps a car of it as a game loaded without the mod does
 (its place kept, the car back with the mod). In a Multi-LAN Race a player who lacks
 another's mod car, and has its donor, gets its file and pictures from him: they are checked and installed as a mod of
-their own (`mods/dl-<number>/`). Gran Turismo 4 Prologue takes no mod cars. The Car database's *Export* (Start) writes the car shown whole as a mod, `mods/cars_<disc>/`, for your other discs (it is
+their own (`mods/dl-<number>/`). Gran Turismo 4 Prologue takes no mod cars. The Car database's *Export car* button (Start), above its tabs, writes the car shown whole as a mod, `mods/cars_<disc>/`, for your other discs (it is
 off on the disc it came from): its rows of the database in a records file, its models and pictures. A disc that has the
 car makes it from its own; one that lacks it (the European disc's Vauxhalls on the American disc) takes the rows from
 the file, the rows it has under the same names its own. The exported files are your disc's: keep them for your own use;

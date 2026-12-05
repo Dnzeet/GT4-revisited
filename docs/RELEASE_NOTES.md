@@ -2,7 +2,9 @@
 
 Replays rebuilt, a free photo mode, faster race loads and fixes from testers' reports, on GT3 Revisited 0.9.4's engine. How to start: [PLAYING.md](PLAYING.md).
 
-- Replays: every race's replay is the race run again from its inputs, whatever its length (an endurance race's whole), with its own collision, wheel and engine sounds and the pit crew (Grand Canyon's crowd too); saved replays are small. Replays saved by earlier versions can no longer be played
+**Replays saved by 0.1.4 and earlier can't be played in 0.1.5.** The Replay Theater lists them as files it cannot open; keep 0.1.4 to watch them.
+
+- Replays: every race's replay is the race run again from its inputs, whatever its length (an endurance race's whole), with its own collision, wheel and engine sounds and the pit crew (Grand Canyon's crowd too); saved replays are small
 - Photo mode: R3 over a replay held still, over the photo pause or over an offline race's pause opens the free camera photo mode (camera, shutter, aperture, aspect, grid); the game's own photo pause stays as it is
 - Photo pause runs the replay's next step, so photos taken in a replay have motion blur and L1 + Cross follows the car
 - Faster race loads: the course is read and built while the menus are still up, and the cars are made on other threads while it is built

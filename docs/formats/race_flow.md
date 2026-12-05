@@ -48,7 +48,8 @@ speed (K +0xF884 distance < 0 and K +0xF886 km/h != 0; `DynamicsConductorSingleP
   (`fn_0039D390`, display kinds 0 and 1): when the hold h has h % 60 == 1, the whole seconds
   n = h / 60 (n > 0) are written `"%d"` as the middle message (color 0x80C8C8C8), shown 0.8 s
   with a 0.15 s fade for n < 4; n of 4 and more only while the display's own opacity (D +0xBC)
-  is 1, with no fade. So under the opening shots only 3, 2, 1 show (the original's Grand Canyon
+  is 1, with no fade (in a standing start it comes in from 4.5 s before the signal: race_display.md "The race's opening"). So
+  under the opening shots only 3, 2, 1 show (the original's Grand Canyon
   start: the camera swinging round the player's car while 3, 2, 1 appear).
 - At the signal the middle message `RaceStart` (the race text table's word +0x12C) in font
   `FC_48`, shown 1.0 s with a 0.15 s fade (`RaceDisplay::vf40` 0x3A1488).
@@ -729,5 +730,6 @@ engine's Gran Turismo 3 code). The player notices them roughly in this order.
 | 2 Player Battle: the halves, their mirrors, the several-view draw | `screen_split.cpp`, `RaceWorld::render` (`half`), `course_scene.*` (`View::Half`, `View::HalfMirror`) | GT4's places, lenses, far planes, visibility lists and flags, on the engine's view; the texture list judged | the lower texture lists |
 | 2 Player Battle: two controllers, their rumble and wheel forces | `screen_split.cpp` (`read_player`, `RaceFeedback` per port) | [input.md](../specs/input.md) | |
 | 2 Player Battle: the sound | `audio/race_sound.*` `set_more_cameras` | GT4's rule (0x398B70, 0x3B5E80) in the engine's mixer | |
-| A-spec points | `race/aspec_points.*`, `RaceWorld::aspec_points`, `fill` | GT4 (0x3C0FF8, 0x3C1220, 0x39C570, 0x39C6D0) | in a standing start the original hides the rest of the display and shows the course's logo until about 5 s in: here it shows |
+| A-spec points | `race/aspec_points.*`, `RaceWorld::aspec_points`, `fill` | GT4 (0x3C0FF8, 0x3C1220, 0x39C570, 0x39C6D0) | |
+| A standing start's opening: the course's logo, the display held back | `screen_race.cpp` `opening_display`, `opening_logo`; `race_hud.cpp` | GT4 (RaceDisplay::vf29 0x39BE08 → 0x39C188, race_display.md "The race's opening") | the middle message's and the timed lines' parts of it; the license tests' and B-spec's displays |
 | Not built | | cone shadows | |

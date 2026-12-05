@@ -700,8 +700,13 @@ private:
             if (cars_) cars_->end_frame();
             if (models_) models_->end_frame();
             if (slides_) slides_->end_frame();
+            // A cross transition's trail reads back the whole last picture, the pointer in it: the pointer is drawn into the
+            // pages' picture, so it trails with them (a recording of the original's GT mode pages).
+            const bool cursor = !(player_ && way() == Way::Keys); // (the game's arrow points at the hidden table)
+            const bool cursor_trails = cursor && own && tp.trail;
             if (own) {
                 draw_trail(tp, ps, frozen);
+                if (cursor_trails) draw_cursor(0, ps);
                 SDL_SetRenderTarget(r, before);
                 const SDL_FRect dst{x, 0, 640 * scale, 480 * scale};
                 SDL_SetTextureBlendMode(page_picture_, SDL_BLENDMODE_NONE);
@@ -709,7 +714,7 @@ private:
                 SDL_RenderTexture(r, page_picture_, nullptr, &dst);
                 if (hold) loading_->keep(page_picture_);
             }
-            if (!(player_ && way() == Way::Keys)) draw_cursor(x, scale); // (the game's arrow points at the hidden table)
+            if (cursor && !cursor_trails) draw_cursor(x, scale);
             draw_blocks(tp, x, scale);
             if (tp.trail && own) std::swap(page_picture_, trail_);
             else if (trail_) SDL_DestroyTexture(trail_), trail_ = nullptr;

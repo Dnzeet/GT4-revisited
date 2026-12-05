@@ -1967,6 +1967,11 @@ public:
         else
             LOG_INFO("Drive: replay check: every car's place equal in every bit at every one of %zu steps", c.compared);
     }
+    // The photo pause over a replay: the step after the one shown run as well (a race run again from its record runs it only
+    // as the replay goes on), for the photo's cars between the two, L1 + Cross's camera carried with the car, a film's second frame.
+    void photo_next_step() {
+        if (replaying_) extend_replay();
+    }
     void start_replay(bool page = false) {
         if (replaying_ && !page_replay_) return;
         // The run's race built again from its record and run a step ahead of the step shown (extend_replay).
@@ -4648,6 +4653,7 @@ private:
             if (hud_ && hud_->ready()) race_->post_notice(hud_->word("CantCaptureWhenPitSequence"));
             return;
         }
+        race_->photo_next_step();
         RacePhotoPause::Race r;
         Race* race = race_.get();
         r.draw = [race](Ui& ui, const SDL_FRect& rect, const race::ViewPose& pose, const RaceWorld::Lens* lens, const render::DrawOptions::PostGrade& grade, float ahead) {

@@ -225,7 +225,10 @@ only top-level folder. A ZIP of PCSX2's own `textures` folder works too: each `t
 only top-level folder. Only `replacements/` is unpacked; PCSX2's `dumps/` is left out. A pack's `replacements/` folder placed in a
 mod's folder (`mods/<name>/replacements/`) works too. Both PCSX2's current picture names and its older ones are
 recognized. The game lists the pack's pictures when it reads the mods folder (at start, on adding a pack, and on coming
-back to the game with the Mods page open) and reads each picture the first time its texture loads. Where two mods replace the same texture the upper one
+back to the game with the Mods page open) and reads each picture the first time its texture loads. Besides the cars' and
+courses' textures, a pack's pictures replace the menus' pictures, the fonts' letters, the race display (its pictures,
+its text and the course map), the race's pause, pit, result and race monitor menus, and the pictures before the menus
+and on the loading page; these keep the disc picture's place and size on screen. Where two mods replace the same texture the upper one
 wins, whichever kind of picture each has; within one mod, a picture named the game's way wins over a PCSX2 one, and a
 PCSX2 picture that does not fit its texture gives way to the next one down. A menu picture larger than 4096 pixels a
 side is shown scaled down to that size.

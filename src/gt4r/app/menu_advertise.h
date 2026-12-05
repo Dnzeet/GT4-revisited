@@ -8,6 +8,7 @@
 
 #include "base/log.h"
 #include "formats/gs_memory.h"
+#include "formats/pcsx2_textures.h"
 #include "formats/tex1.h"
 #include "gt4r/app/app.h"
 
@@ -30,12 +31,13 @@ public:
                 // program's list (0x618700) holds "Presents" 3 s.
                 for (const auto& [index, hold] : {std::pair<size_t, float>{0, 1.0f}, {2, 3.0f}})
                     if (index < set.textures.size()) {
-                        const gt3r::Tex1::Image img = set.decode(gs, index);
+                        auto replacement = gt3r::texture_pack::pcsx2_ui_picture(set, gs, index);
+                        const gt3r::Tex1::Image img = replacement ? std::move(*replacement) : set.decode(gs, index);
                         SDL_Texture* t = SDL_CreateTexture(app.renderer(), SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(img.width), int(img.height));
                         if (!t) continue;
                         SDL_UpdateTexture(t, nullptr, img.rgba.data(), int(img.width * 4));
                         SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
-                        shows_.push_back({t, float(img.width), float(img.height), hold});
+                        shows_.push_back({t, float(img.layout_width()), float(img.layout_height()), hold});
                     }
             }
         } catch (const std::exception& e) {

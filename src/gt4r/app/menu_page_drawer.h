@@ -727,7 +727,7 @@ private:
     SDL_Texture* atlas_of(const gt3r::text::LatinFont& font, gt3r::text::FontVariant variant) {
         SDL_Texture*& atlas = atlases_[{&font, int(variant)}];
         if (!atlas) {
-            const gt3r::Tex1::Image& img = font.atlas[size_t(variant)];
+            const gt3r::Tex1::Image& img = menu::shown_atlas(font, int(variant));
             if (!img.width || !img.height) return nullptr;
             atlas = SDL_CreateTexture(r_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(img.width), int(img.height));
             if (!atlas) return nullptr;
@@ -836,8 +836,12 @@ private:
                 if (!g.sw || !g.sh) continue;
                 SDL_Texture* atlas = nullptr;
                 SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};
-                if (g.font) atlas = atlas_of(*g.font, g.font == st.font ? variant : gt3r::text::FontVariant::Plain);
-                else if (st.kanji) {
+                if (g.font) {
+                    const gt3r::text::FontVariant v = g.font == st.font ? variant : gt3r::text::FontVariant::Plain;
+                    atlas = atlas_of(*g.font, v);
+                    const auto k = menu::atlas_scale(*g.font, int(v));
+                    src = {src.x * k[0], src.y * k[1], src.w * k[0], src.h * k[1]};
+                } else if (st.kanji) {
                     // A double-byte cell: the face's pair of palettes, the font's variant of it.
                     const size_t face_index = size_t(st.kanji - kanji_->faces.data());
                     atlas = kanji_cell(*st.kanji, face_index * 2 + size_t(variant), g.code, src);

@@ -217,14 +217,15 @@ struct PrologueHud::Impl {
         const std::vector<gt3r::text::GlyphRef> refs = gt3r::text::map_unicode(codes, *f.font, nullptr, nullptr);
         const gt3r::text::TextLayout lay = gt3r::text::layout_text(refs, *f.font, nullptr, right ? x - carried_kerning(f, refs) : x, y, opt);
         SDL_Texture*& atlas = atlases[{f.font, f.variant}];
-        if (!atlas) atlas = make_texture(f.font->atlas[size_t(std::clamp(f.variant, 0, 1))]);
+        if (!atlas) atlas = make_texture(menu::shown_atlas(*f.font, f.variant));
+        const auto k = menu::atlas_scale(*f.font, f.variant); // (a texture pack's larger picture)
         if (!atlas) return;
         const Rgba8 c = gs(color, opacity);
         SDL_SetTextureColorMod(atlas, c.r, c.g, c.b);
         SDL_SetTextureAlphaMod(atlas, c.a);
         for (const gt3r::text::GlyphQuad& q : lay.quads) {
             if (q.kanji || !q.sw || !q.sh) continue;
-            SDL_FRect src{float(q.sx), float(q.sy), float(q.sw), float(q.sh)};
+            SDL_FRect src{q.sx * k[0], q.sy * k[1], q.sw * k[0], q.sh * k[1]};
             Box b{q.x, q.y, q.w, q.h};
             if (clip) {
                 const float top = std::max(b.y, clip[0]), bottom = std::min(b.y + b.h, clip[1]);
@@ -247,12 +248,13 @@ struct PrologueHud::Impl {
         const menu::TextLayout lay = menu::layout_menu_text(s, st, x, y);
         const Rgba8 c = gs(color, opacity);
         SDL_Texture*& atlas = atlases[{f.font, f.variant}];
-        if (!atlas) atlas = make_texture(f.font->atlas[size_t(std::clamp(f.variant, 0, 1))]);
+        if (!atlas) atlas = make_texture(menu::shown_atlas(*f.font, f.variant));
+        const auto k = menu::atlas_scale(*f.font, f.variant); // (a texture pack's larger picture)
         for (const menu::PlacedGlyph& g : lay.glyphs) {
             if (!g.sw || !g.sh) continue;
             SDL_Texture* t = nullptr;
             SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};
-            if (g.font) t = atlas;
+            if (g.font) t = atlas, src = {src.x * k[0], src.y * k[1], src.w * k[0], src.h * k[1]};
             else if (st.kanji) {
                 t = kanji_cell(*st.kanji, size_t(st.kanji - kanji->faces.data()) * 2 + size_t(std::clamp(f.variant, 0, 1)), g.code);
                 src = {0, 0, float(st.kanji->cell_width), float(st.kanji->cell_height)};
@@ -385,7 +387,7 @@ PrologueHud::PrologueHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>
             return;
         }
         m.map = race::CourseMap::parse(gtcm);
-        if (m.map.valid()) m.map_texture = m.make_texture(m.map.image);
+        if (m.map.valid()) m.map_texture = m.make_texture(m.map.shown.width ? m.map.shown : m.map.image);
         ready_ = true;
     } catch (const std::exception& e) {
         LOG_WARN("Prologue's race display: %s", e.what());

@@ -121,6 +121,12 @@ struct TextFrameScope {
 
 } // namespace
 
+// A glyph's place in a font's disc picture (`src`) moved to the picture drawn (menu::shown_atlas).
+static void scale_to_atlas(SDL_FRect& src, const gt3r::text::LatinFont& font, int variant) {
+    const auto k = menu::atlas_scale(font, variant);
+    src = {src.x * k[0], src.y * k[1], src.w * k[0], src.h * k[1]};
+}
+
 struct RaceHud::Impl {
     struct Picture {
         SDL_Texture* texture = nullptr;
@@ -294,8 +300,9 @@ struct RaceHud::Impl {
             if (!g.font) atlas = kanji_cell(kst, f.variant, g, src);
             else {
                 SDL_Texture*& a = atlases[{g.font, f.variant}];
-                if (!a) a = make_texture(g.font->atlas[size_t(std::clamp(f.variant, 0, 1))]);
+                if (!a) a = make_texture(menu::shown_atlas(*g.font, f.variant));
                 atlas = a;
+                scale_to_atlas(src, *g.font, f.variant);
             }
             if (!atlas) continue;
             SDL_SetTextureColorMod(atlas, c.r, c.g, c.b);
@@ -430,7 +437,7 @@ RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
         for (int k = 0; k < 2; ++k) m.speed_faces_by[k] = race::read_speed_faces(core.program, core.load_address, k == 1);
         m.speed_faces = m.speed_faces_by[m.mph ? 1 : 0];
         m.map = race::CourseMap::parse(gtcm);
-        if (m.map.valid()) m.map_texture = m.make_texture(m.map.image);
+        if (m.map.valid()) m.map_texture = m.make_texture(m.map.shown.width ? m.map.shown : m.map.image);
     } catch (const std::exception& e) {
         LOG_WARN("Race display: %s", e.what());
         m.layout = {};
@@ -570,12 +577,15 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
             if (tex.textures.empty()) return nullptr;
             gt3r::GsMemory gs;
             tex.upload(set, gs);
-            gt3r::Tex1::Image img = tex.decode(gs, 0);
+            auto replacement = gt3r::texture_pack::pcsx2_ui_picture(tex, gs, 0);
+            gt3r::Tex1::Image img = replacement ? std::move(*replacement) : tex.decode(gs, 0);
             // The fill matrices map the movie's size of the picture (a power of two: 128 x 64); the set's
-            // texture is the picture's own size (99 x 34) at its top left.
+            // texture is the picture's own size (99 x 34) at its top left. (A texture pack's picture: both
+            // at its scale.)
             if (i < movie.textures.size()) {
-                const u32 w = movie.textures[i].width, h = movie.textures[i].height;
-                if (w > 0 && h > 0 && w <= 4096 && h <= 4096 && (w != img.width || h != img.height)) {
+                const double kx = double(img.width) / img.layout_width(), ky = double(img.height) / img.layout_height();
+                const u32 w = u32(std::lround(movie.textures[i].width * kx)), h = u32(std::lround(movie.textures[i].height * ky));
+                if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && (w != img.width || h != img.height)) {
                     gt3r::Tex1::Image out;
                     out.width = w, out.height = h;
                     out.rgba.assign(size_t(w) * h, 0);
@@ -709,7 +719,7 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
                 words = cut + "...";
             }
             SDL_Texture*& atlas = m.atlases[{f.font, f.variant}];
-            if (!atlas) atlas = m.make_texture(f.font->atlas[size_t(std::clamp(f.variant, 0, 1))]);
+            if (!atlas) atlas = m.make_texture(menu::shown_atlas(*f.font, f.variant));
             if (!atlas) continue;
             // A text field's colour is the font's (texels of 0x80) modulated by it: its RGB as it is
             // (0xFF white; the pause title's 0x79 a mid gray, as the original shows it), its alpha
@@ -733,13 +743,15 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
                 }
                 if (g.font != f.font) { // a button of the Gaiji font: its own picture in its colour (as draw_menu_text)
                     SDL_Texture*& other = m.atlases[{g.font, 1}];
-                    if (!other) other = m.make_texture(g.font->atlas[1]);
+                    if (!other) other = m.make_texture(menu::shown_atlas(*g.font, 1));
                     if (!other) continue;
+                    scale_to_atlas(src, *g.font, 1);
                     SDL_SetTextureColorMod(other, g.color.r, g.color.g, g.color.b);
                     SDL_SetTextureAlphaMod(other, u8(float(g.color.a) * std::clamp(c.a, 0.0f, 1.0f)));
                     SDL_RenderTexture(m.r, other, &src, &dst);
                     continue;
                 }
+                scale_to_atlas(src, *f.font, f.variant);
                 SDL_RenderTexture(m.r, atlas, &src, &dst);
             }
         }
@@ -1461,8 +1473,9 @@ void RaceHud::Impl::draw_menu_text(const char* font_name, int variant, float x, 
         if (!g.font) atlas = kanji_cell(st, f.variant, g, src);
         else {
             SDL_Texture*& a = atlases[{g.font, g.font == f.font ? f.variant : 1}];
-            if (!a) a = make_texture(g.font->atlas[size_t(g.font == f.font ? std::clamp(f.variant, 0, 1) : 1)]);
+            if (!a) a = make_texture(menu::shown_atlas(*g.font, g.font == f.font ? f.variant : 1));
             atlas = a;
+            scale_to_atlas(src, *g.font, g.font == f.font ? f.variant : 1);
         }
         if (!atlas) continue;
         SDL_SetTextureColorMod(atlas, g.color.r, g.color.g, g.color.b);

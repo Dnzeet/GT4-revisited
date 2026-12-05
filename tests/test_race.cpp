@@ -341,6 +341,56 @@ TEST(race_display_disc) {
     if (!ran) SKIP("no Gran Turismo 4 US disc");
 }
 
+#include "base/file.h"
+#include "formats/pcsx2_textures.h"
+#include "formats/png_writer.h"
+#include "formats/texture_pack.h"
+
+#include <cstring>
+#include <filesystem>
+
+// A PCSX2 texture pack's picture of a course's map, named as PCSX2 names it: the map keeps the
+// disc picture (its size places the cars) and shows the pack's.
+TEST(course_map_texture_pack_picture) {
+    Disc* disc = nullptr;
+    for (Disc* d : test::reference_discs())
+        if (!disc && d->info().game == Game::GT4) disc = d;
+    if (!disc) SKIP("set GT4R_DISC to Gran Turismo 4's disc");
+    const gt3r::Volume::Entry* e = disc->volume().find("crs/tsukuba");
+    CHECK(e != nullptr);
+    if (!e) return;
+    const Bytes data = disc->volume().read(*e);
+    const course::CourseFile file = course::CourseFile::parse(data);
+    const ByteSpan gtcm = file.section(data, course::kSlotMiniMap);
+    const race::CourseMap plain = race::CourseMap::parse(gtcm);
+    CHECK(plain.valid() && !plain.shown.width);
+    if (!plain.valid()) return;
+
+    u32 at = 0;
+    std::memcpy(&at, gtcm.data() + 0x28, 4);
+    const ByteSpan sub = gtcm.subspan(at);
+    const gt3r::Tex1 set = gt3r::Tex1::parse(sub);
+    gt3r::GsMemory gs;
+    set.upload(sub, gs);
+    const gt3r::texture_pack::Pcsx2Name n = gt3r::texture_pack::pcsx2_name(set, gs, 0);
+    CHECK(!n.name.empty());
+    if (n.name.empty()) return;
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "gt4r-test-map-pcsx2-pack";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::string png = (dir / (n.name + ".png")).string();
+    const u32 w = n.part.width * 3, h = n.part.height * 3;
+    CHECK(gt3r::write_host_file(png, gt3r::encode_png(w, h, std::vector<u32>(size_t(w) * h, 0x80FFFFFFu))));
+    auto pack = std::make_shared<gt3r::texture_pack::Pack>();
+    CHECK(pack->add_pcsx2_file(n.name, png, "test"));
+    gt3r::texture_pack::set_pack(pack);
+    const race::CourseMap packed = race::CourseMap::parse(gtcm);
+    gt3r::texture_pack::set_pack(nullptr);
+    CHECK(packed.image.width == plain.image.width && packed.image.rgba == plain.image.rgba);
+    CHECK(packed.shown.width == plain.image.width * 3 && packed.shown.height == plain.image.height * 3);
+    CHECK(packed.shown.layout_width() == plain.image.width && packed.shown.layout_height() == plain.image.height);
+}
+
 // --- A car's draw program settled for the race view, its sizes, its parts' places, the views ---
 
 #include "formats/model/gtm1.h"

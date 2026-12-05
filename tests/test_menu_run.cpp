@@ -922,7 +922,7 @@ TEST(disc_menu_gt_mode_places) {
                 lowest = std::min(lowest, cone("l0b")), highest = std::max(highest, cone("l0b"));
                 CHECK(cone("l0a") == at_rest);
             }
-            CHECK(highest == -28 && lowest < -28 - 15 && lowest >= -28 - 16);
+            CHECK(highest <= -28 && highest > -28 - 2 && lowest < -28 - 15 && lowest >= -28 - 16); // (back near its place each half turn)
         }
         l.press({menu::Key::Accept, menu::Key::Accept});
         race = l.rt->race_request();

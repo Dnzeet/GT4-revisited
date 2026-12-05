@@ -143,7 +143,11 @@ rotation = 900           ; how far your wheel turns, lock to lock, as its own dr
 Every change is applied at once and kept in `config.ini`; the 3D renderer is taken at the next start (the row says so).
 
 - *Display*: window or full screen; the aspect ratio (Fill the screen, the default on every platform: races and
-  replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
+  replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); *Stretch images to 16:9*
+  (Automatic, the default: on while an enabled mod has pictures drawn narrow for a TV that stretches the console's picture;
+  or On, or Off. The game's pages, the race display and the race's pause, pit, result and Race Monitor menus are laid out as on
+  a 4:3 picture and stretched across to 16:9, or to the picture's width when it is narrower. Text keeps its shape, as do the
+  race display's pictures the mod did not draw narrow; the menus' other pictures stretch); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
   rate counter; gamma over the whole picture; anti-aliasing; anisotropic filtering; the 3D views' resolution, and
   whether it is lowered while the GPU is too slow; the menus' cars and prizes at the 3D resolution or the
   console's 640x448; showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
@@ -173,6 +177,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
 [video]
 fullscreen = off         ; on | off
 aspect = fill            ; fill | 16:9 | 4:3
+stretch_images_to_16_9 = auto ; auto (on with a mod drawn for a 16:9 TV) | on | off
 vsync = on               ; on | off
 limit_60fps = off        ; on: about 60 frames a second on a faster display
 show_fps = off           ; on | off
@@ -231,7 +236,10 @@ only top-level folder. A ZIP of PCSX2's own `textures` folder works too: each `t
 only top-level folder. Only `replacements/` is unpacked; PCSX2's `dumps/` is left out. A pack's `replacements/` folder placed in a
 mod's folder (`mods/<name>/replacements/`) works too. Both PCSX2's current picture names and its older ones are
 recognized. The game lists the pack's pictures when it reads the mods folder (at start, on adding a pack, and on coming
-back to the game with the Mods page open) and reads each picture the first time its texture loads. Where two mods replace the same texture the upper one
+back to the game with the Mods page open) and reads each picture the first time its texture loads. Besides the cars' and
+courses' textures, a pack's pictures replace the menus' pictures, the fonts' letters, the race display (its pictures,
+its text and the course map), the race's pause, pit, result and race monitor menus, and the pictures before the menus
+and on the loading page; these keep the disc picture's place and size on screen. Where two mods replace the same texture the upper one
 wins, whichever kind of picture each has; within one mod, a picture named the game's way wins over a PCSX2 one, and a
 PCSX2 picture that does not fit its texture gives way to the next one down. A menu picture larger than 4096 pixels a
 side is shown scaled down to that size.

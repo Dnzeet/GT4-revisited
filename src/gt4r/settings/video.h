@@ -6,6 +6,9 @@
 //   [video]
 //   fullscreen = off         ; on | off (F11 changes it too)
 //   aspect = fill            ; fill | 16:9 | 4:3 (a config without it, or with another word: fill)
+//   stretch_images_to_16_9 = auto ; auto (on while an enabled mod has pictures squeezed for it) | on | off: the game's 4:3 pages,
+//                            ; the race display and its menus stretched to 16:9 (or the picture's width,
+//                            ; when narrower), for mods drawn for a TV that stretches the console's picture
 //   split_screen = stacked   ; stacked | side_by_side: a two-player race's halves (side by side needs a picture of 16:9 or wider)
 //   vsync = on               ; on | off
 //   limit_60fps = off        ; on: displays faster than 60 Hz get about 60 frames a second
@@ -35,10 +38,16 @@ class IniDocument;
 namespace gt4r::settings {
 
 enum class Gpu { Automatic, Gles, GlesDriver, Off };
+// Stretch images to 16:9: Automatic while an enabled mod has pictures squeezed for a 16:9 TV (squeezed_for_16_9).
+enum class Stretch { Automatic, On, Off };
 
 struct Video {
     bool fullscreen = false, vsync = true, limit_60fps = false, show_fps = false;
     bool dynamic_resolution = gt3r::platform::is_mobile(), sharp_menu_models = true, texture_packs = true;
+    // Stretch images to 16:9: the game's pages (game_area::MenuStretch) and the race display with its menus, laid out as on a 4:3 picture
+    // (game_area::RaceDisplayStretch), stretched across to 16:9: mods whose pictures are drawn narrow for a TV that stretches the
+    // console's picture come out in their shape.
+    Stretch stretch_16_9 = Stretch::Automatic;
     bool quick_loading = true; // the loading pages: quick (a short dip to black) or the original's
     // Race cars' nearest wheels and tires are their showroom models' (race::CarVisual::Options::showroom_car), read as a race
     // loads; off: the race models' (a picture on a disc for the rim).

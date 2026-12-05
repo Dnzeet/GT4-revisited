@@ -2,6 +2,12 @@
 
 #include "test_framework.h"
 
+#include "base/file.h"
+#include "formats/gs_memory.h"
+#include "formats/pcsx2_textures.h"
+#include "formats/png_writer.h"
+#include "formats/texture_pack.h"
+
 #include "gt4r/menu/font.h"
 #include "gt4r/menu/image_pack.h"
 #include "gt4r/menu/layout.h"
@@ -10,8 +16,15 @@
 #include "gt4r/menu/text_table.h"
 
 #include <cstring>
+#include <filesystem>
 
 using namespace gt4r;
+
+#define REQUIRE(cond) \
+    do { \
+        CHECK(cond); \
+        if (!(cond)) return; \
+    } while (0)
 
 namespace {
 
@@ -285,4 +298,49 @@ TEST(live_widget_properties) {
     CHECK(!vm.binary("[]", item, V::string("label")).as<script::Reference>()->get(vm).is_nil());
     vm.binary("[]", item, V::string("notice")).as<script::Reference>()->set(vm, V::string("kept"));
     CHECK(vm.attribute(item, "notice").as_string() == "kept");
+}
+
+// A PCSX2 texture pack's picture of a font's glyph picture, named as PCSX2 names it: the font reads
+// it (pack_atlas), and glyphs are cut from it at its scale.
+TEST(font_texture_pack_picture) {
+    Disc* disc = nullptr;
+    for (Disc* d : test::reference_discs())
+        if (!disc && d->info().game == Game::GT4) disc = d;
+    if (!disc) SKIP("set GT4R_DISC to Gran Turismo 4's disc");
+    const gt3r::Volume::Entry* e = disc->volume().find("font/race.fnt");
+    REQUIRE(e != nullptr);
+    const Bytes file = disc->volume().read(*e);
+    const gt3r::text::FontFile plain = menu::read_fonts(file);
+    REQUIRE(!plain.fonts.empty());
+    const gt3r::text::LatinFont& font = plain.fonts.front();
+    CHECK(!font.pack_atlas[0].width && menu::atlas_scale(font, 0)[0] == 1.0f);
+    CHECK(&menu::shown_atlas(font, 0) == &font.atlas[0]);
+
+    // The first font's set (FT01 layout 1: 0x18 the sets' table) as PCSX2 names its first texture.
+    u32 at = 0, table = 0;
+    std::memcpy(&table, file.data() + 0x18, 4);
+    std::memcpy(&at, file.data() + table, 4);
+    const ByteSpan sub = ByteSpan(file).subspan(at);
+    const gt3r::Tex1 set = gt3r::Tex1::parse(sub);
+    gt3r::GsMemory gs;
+    set.upload(sub, gs);
+    const gt3r::texture_pack::Pcsx2Name n = gt3r::texture_pack::pcsx2_name(set, gs, 0);
+    REQUIRE(!n.name.empty());
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "gt4r-test-font-pcsx2-pack";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::string png = (dir / (n.name + ".png")).string();
+    const u32 w = n.part.width * 2, h = n.part.height * 2;
+    REQUIRE(gt3r::write_host_file(png, gt3r::encode_png(w, h, std::vector<u32>(size_t(w) * h, 0x80FFFFFFu))));
+    auto pack = std::make_shared<gt3r::texture_pack::Pack>();
+    REQUIRE(pack->add_pcsx2_file(n.name, png, "test"));
+    gt3r::texture_pack::set_pack(pack);
+    const gt3r::text::FontFile packed = menu::read_fonts(file);
+    gt3r::texture_pack::set_pack(nullptr);
+    const gt3r::text::LatinFont& f = packed.fonts.front();
+    CHECK(f.atlas[0].width == font.atlas[0].width && f.atlas[0].rgba == font.atlas[0].rgba);
+    CHECK(f.pack_atlas[0].width == font.atlas[0].width * 2 && f.pack_atlas[0].height == font.atlas[0].height * 2);
+    CHECK(&menu::shown_atlas(f, 0) == &f.pack_atlas[0]);
+    const auto k = menu::atlas_scale(f, 0);
+    CHECK(k[0] == 2.0f && k[1] == 2.0f);
 }

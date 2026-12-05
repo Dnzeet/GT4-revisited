@@ -3,6 +3,7 @@
 // the taken photo), and the photo taken. docs/formats/photo.md.
 
 #include "gt4r/app/app.h"
+#include "gt4r/app/game_area.h"
 #include "gt4r/app/menu_cursor.h"
 #include "gt4r/app/menu_page_drawer.h"
 #include "gt4r/app/menu_painter.h"
@@ -95,7 +96,8 @@ public:
             return;
         }
         if (rt_.photo && rt_.photo->rendering) expose(ui);
-        const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
+        const game_area::MenuStretch stretch(ui.renderer()); // ([video] stretch_images_to_16_9)
+        const float scale = float(Ui::kHeight) / 480.0f, x = stretch.page_x();
         ui_ = &ui;
         const menu::TransitionPicture tp = menu::transition_picture(rt_.vm().attribute(rt_.context(), "transition"));
         drawer_.menu_frame = rt_.frame();

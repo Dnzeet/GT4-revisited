@@ -1,3 +1,4 @@
+#include "gt4r/app/picture_shape.h"
 #include "gt4r/app/race_hud.h"
 #include "formats/pcsx2_textures.h"
 #include "gt4r/app/kanji_cells.h"
@@ -121,6 +122,12 @@ struct TextFrameScope {
 
 } // namespace
 
+// A glyph's place in a font's disc picture (`src`) moved to the picture drawn (menu::shown_atlas).
+static void scale_to_atlas(SDL_FRect& src, const gt3r::text::LatinFont& font, int variant) {
+    const auto k = menu::atlas_scale(font, variant);
+    src = {src.x * k[0], src.y * k[1], src.w * k[0], src.h * k[1]};
+}
+
 struct RaceHud::Impl {
     struct Picture {
         SDL_Texture* texture = nullptr;
@@ -182,6 +189,7 @@ struct RaceHud::Impl {
         SDL_Texture* t = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(img.width), int(img.height));
         if (!t) return nullptr;
         SDL_UpdateTexture(t, nullptr, img.rgba.data(), int(img.width * 4));
+        shape::mark(t, img);
         SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
         return t;
@@ -225,7 +233,8 @@ struct RaceHud::Impl {
         SDL_GetTextureSize(p.texture, &w, &h);
         const SDL_FRect src{0, 0, w * part, h};
         const SDL_FRect dst = to_ui({at.x, at.y, at.w * part, at.h});
-        SDL_RenderTexture(r, p.texture, &src, &dst);
+        const shape::Anchor from_left(part < 1 ? to_ui(at.x, 0).x : std::numeric_limits<float>::quiet_NaN()); // (a part grows from the left)
+        shape::render_texture(r, p.texture, &src, &dst);
     }
     // A picture at a place of the layout, at the place's size or its own.
     DisplayRect draw_at(const std::string& name, const DisplayPlace& place, u32 tint, float opacity, float part = 1) {
@@ -285,6 +294,9 @@ struct RaceHud::Impl {
         const race::TextStart at = race::text_start(fr, px, y + fr.shift_y, pen, lay.width * across, f.font->ascent, f.font->line_height, f.sy);
         const float left = race::frame_to_canvas_x(fr, at.x);
         const Rgba8 c = text_color(color, opacity);
+        // (under a stretch the line keeps its shape about where it is aligned: picture_shape.h)
+        const int how = flags & 3;
+        const shape::Anchor anchor(to_ui(left + (how == kEndsAtPen ? lay.width : how == kCentered ? lay.width * 0.5f : 0.0f), 0).x);
         menu::TextStyle kst; // (the layout's double-byte face)
         kst.kanji = kanji_face(f.font);
         for (const menu::PlacedGlyph& g : lay.glyphs) {
@@ -294,14 +306,15 @@ struct RaceHud::Impl {
             if (!g.font) atlas = kanji_cell(kst, f.variant, g, src);
             else {
                 SDL_Texture*& a = atlases[{g.font, f.variant}];
-                if (!a) a = make_texture(g.font->atlas[size_t(std::clamp(f.variant, 0, 1))]);
+                if (!a) a = make_texture(menu::shown_atlas(*g.font, f.variant));
                 atlas = a;
+                scale_to_atlas(src, *g.font, f.variant);
             }
             if (!atlas) continue;
             SDL_SetTextureColorMod(atlas, c.r, c.g, c.b);
             SDL_SetTextureAlphaMod(atlas, c.a);
             const SDL_FRect dst = to_ui({left + g.x, race::frame_to_canvas_y(fr, float(at.top) + g.y), g.w, g.h * down});
-            SDL_RenderTexture(r, atlas, &src, &dst);
+            shape::render_texture(r, atlas, &src, &dst);
         }
         return (flags & kPlain) ? px : left;
     }
@@ -430,7 +443,7 @@ RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
         for (int k = 0; k < 2; ++k) m.speed_faces_by[k] = race::read_speed_faces(core.program, core.load_address, k == 1);
         m.speed_faces = m.speed_faces_by[m.mph ? 1 : 0];
         m.map = race::CourseMap::parse(gtcm);
-        if (m.map.valid()) m.map_texture = m.make_texture(m.map.image);
+        if (m.map.valid()) m.map_texture = m.make_texture(m.map.shown.width ? m.map.shown : m.map.image);
     } catch (const std::exception& e) {
         LOG_WARN("Race display: %s", e.what());
         m.layout = {};
@@ -491,20 +504,22 @@ SDL_FRect RaceHud::canvas(float edge) {
 
 bool RaceHud::point_movie(const App& app, race::StrobePlayer& player) {
     using Kind = gt3r::PointerInput::Action::Kind;
+    const game_area::RaceDisplayStretch stretch(nullptr); // (the movie where it was drawn: x over the stretch)
     const SDL_FRect c = canvas();
     if (c.w <= 0 || c.h <= 0) return false;
     bool tapped = false;
     for (const gt3r::PointerInput::Action& a : app.pointer()) {
         if (a.kind != Kind::Hover && a.kind != Kind::Click) continue;
         const bool tap = a.kind == Kind::Click;
-        if (player.point((a.x - c.x) * 640.0f / c.w, (a.y - c.y) * 480.0f / c.h, tap) && tap) tapped = true;
+        if (player.point((a.x / stretch.k() - c.x) * 640.0f / c.w, (a.y - c.y) * 480.0f / c.h, tap) && tap) tapped = true;
     }
     return tapped;
 }
 
 bool RaceHud::movie_button_at(const race::StrobePlayer& player, float x, float y) {
+    const game_area::RaceDisplayStretch stretch(nullptr);
     const SDL_FRect c = canvas();
-    return c.w > 0 && c.h > 0 && player.button_under((x - c.x) * 640.0f / c.w, (y - c.y) * 480.0f / c.h);
+    return c.w > 0 && c.h > 0 && player.button_under((x / stretch.k() - c.x) * 640.0f / c.w, (y - c.y) * 480.0f / c.h);
 }
 
 bool RaceHud::event_line_at(const HudState& s, float& x, float& y) const {
@@ -570,12 +585,16 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
             if (tex.textures.empty()) return nullptr;
             gt3r::GsMemory gs;
             tex.upload(set, gs);
-            gt3r::Tex1::Image img = tex.decode(gs, 0);
+            auto replacement = gt3r::texture_pack::pcsx2_ui_picture(tex, gs, 0);
+            gt3r::Tex1::Image img = replacement ? std::move(*replacement) : tex.decode(gs, 0);
+            const float squeeze = shape::squeeze_of(img); // (before the padding below)
             // The fill matrices map the movie's size of the picture (a power of two: 128 x 64); the set's
-            // texture is the picture's own size (99 x 34) at its top left.
+            // texture is the picture's own size (99 x 34) at its top left. (A texture pack's picture: both
+            // at its scale.)
             if (i < movie.textures.size()) {
-                const u32 w = movie.textures[i].width, h = movie.textures[i].height;
-                if (w > 0 && h > 0 && w <= 4096 && h <= 4096 && (w != img.width || h != img.height)) {
+                const double kx = double(img.width) / img.layout_width(), ky = double(img.height) / img.layout_height();
+                const u32 w = u32(std::lround(movie.textures[i].width * kx)), h = u32(std::lround(movie.textures[i].height * ky));
+                if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && (w != img.width || h != img.height)) {
                     gt3r::Tex1::Image out;
                     out.width = w, out.height = h;
                     out.rgba.assign(size_t(w) * h, 0);
@@ -585,6 +604,7 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
                 }
             }
             t = m.make_texture(img);
+            shape::mark(t, squeeze);
         } catch (const std::exception& e) {
             LOG_WARN("Race movie: picture %zu: %s", i, e.what());
         }
@@ -656,6 +676,7 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
                 v.push_back(x);
             }
             if (grad && tex) SDL_SetRenderTextureAddressMode(m.r, SDL_TEXTURE_ADDRESS_CLAMP, SDL_TEXTURE_ADDRESS_CLAMP);
+            if (tex) shape::fix(tex, v.data(), int(v.size()));
             SDL_RenderGeometry(m.r, tex, v.data(), int(v.size()), nullptr, 0);
             if (grad && tex) SDL_SetRenderTextureAddressMode(m.r, SDL_TEXTURE_ADDRESS_AUTO, SDL_TEXTURE_ADDRESS_AUTO);
         } else if (d.text && !d.words.empty()) {
@@ -709,7 +730,7 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
                 words = cut + "...";
             }
             SDL_Texture*& atlas = m.atlases[{f.font, f.variant}];
-            if (!atlas) atlas = m.make_texture(f.font->atlas[size_t(std::clamp(f.variant, 0, 1))]);
+            if (!atlas) atlas = m.make_texture(menu::shown_atlas(*f.font, f.variant));
             if (!atlas) continue;
             // A text field's colour is the font's (texels of 0x80) modulated by it: its RGB as it is
             // (0xFF white; the pause title's 0x79 a mid gray, as the original shows it), its alpha
@@ -719,6 +740,7 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
             for (int j = 0; j < 3; ++j) *rgb[j] = std::clamp(float((t.color >> (8 * j)) & 0xFF) / 255.0f * d.mul[j] + d.add[j], 0.0f, 1.0f);
             SDL_SetTextureColorMod(atlas, u8(c.r * 255), u8(c.g * 255), u8(c.b * 255));
             SDL_SetTextureAlphaMod(atlas, u8(std::clamp(c.a, 0.0f, 1.0f) * 255));
+            const shape::Anchor anchor(to_ui(bx + (align == 1 ? bw * 0.5f : align == 2 ? bw : 0.0f), 0).x); // (picture_shape.h)
             for (const menu::PlacedGlyph& g : lay.glyphs) {
                 if (!g.sw || !g.sh) continue;
                 SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};
@@ -728,19 +750,21 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
                     if (!cell) continue;
                     SDL_SetTextureColorMod(cell, u8(c.r * 255), u8(c.g * 255), u8(c.b * 255));
                     SDL_SetTextureAlphaMod(cell, u8(std::clamp(c.a, 0.0f, 1.0f) * 255));
-                    SDL_RenderTexture(m.r, cell, &src, &dst);
+                    shape::render_texture(m.r, cell, &src, &dst);
                     continue;
                 }
                 if (g.font != f.font) { // a button of the Gaiji font: its own picture in its colour (as draw_menu_text)
                     SDL_Texture*& other = m.atlases[{g.font, 1}];
-                    if (!other) other = m.make_texture(g.font->atlas[1]);
+                    if (!other) other = m.make_texture(menu::shown_atlas(*g.font, 1));
                     if (!other) continue;
+                    scale_to_atlas(src, *g.font, 1);
                     SDL_SetTextureColorMod(other, g.color.r, g.color.g, g.color.b);
                     SDL_SetTextureAlphaMod(other, u8(float(g.color.a) * std::clamp(c.a, 0.0f, 1.0f)));
-                    SDL_RenderTexture(m.r, other, &src, &dst);
+                    shape::render_texture(m.r, other, &src, &dst);
                     continue;
                 }
-                SDL_RenderTexture(m.r, atlas, &src, &dst);
+                scale_to_atlas(src, *f.font, f.variant);
+                shape::render_texture(m.r, atlas, &src, &dst);
             }
         }
     }
@@ -918,7 +942,7 @@ void RaceHud::Impl::draw_map(const HudState& s) {
     SDL_SetTextureColorMod(map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(map_texture, u8(255 * std::clamp(s.opacity, 0.0f, 1.0f)));
     const SDL_FRect dst = to_ui(at);
-    SDL_RenderTexture(r, map_texture, nullptr, &dst);
+    shape::render_texture(r, map_texture, nullptr, &dst);
     for (size_t i = 1; i < s.cars.size(); ++i) marker(lettered ? letter(i) : rival, s.cars[i], kNeutral, s.opacity);
     if (lettered) {
         marker(letter(0), s.cars[0], 0x805EA8F2u, s.opacity);
@@ -937,7 +961,7 @@ void RaceHud::draw_map_on_screen(float x, float y, float k, std::span<const Mark
     SDL_SetTextureColorMod(m.map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(m.map_texture, u8(255 * std::clamp(opacity, 0.0f, 1.0f)));
     const SDL_FRect dst{x, y, w * k, h * k};
-    SDL_RenderTexture(m.r, m.map_texture, nullptr, &dst);
+    shape::render_texture(m.r, m.map_texture, nullptr, &dst);
     for (const Mark& mk : marks) {
         const Impl::Picture& pic = m.picture(mk.rival ? "point_rival" : "point_target");
         if (!pic.texture) continue;
@@ -946,7 +970,7 @@ void RaceHud::draw_map_on_screen(float x, float y, float k, std::span<const Mark
         SDL_SetTextureColorMod(pic.texture, 255, 255, 255);
         SDL_SetTextureAlphaMod(pic.texture, u8(255 * std::clamp(opacity, 0.0f, 1.0f)));
         const SDL_FRect d{x + (mx - pic.w / 2) * k, y + (my - pic.h / 2) * k, pic.w * k, pic.h * k};
-        SDL_RenderTexture(m.r, pic.texture, nullptr, &d);
+        shape::render_texture(m.r, pic.texture, nullptr, &d);
     }
 }
 
@@ -971,7 +995,7 @@ void RaceHud::draw_map_box(float cx, float cy, float size, std::span<const Lette
     SDL_SetTextureColorMod(m.map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(m.map_texture, 255);
     const SDL_FRect dst = to_ui(at);
-    SDL_RenderTexture(m.r, m.map_texture, nullptr, &dst);
+    shape::render_texture(m.r, m.map_texture, nullptr, &dst);
     // The letters in the race's italic face (❓ the program places the movie's CARPOS_ letters).
     const auto f = m.font("hn_20R", 100, 1);
     for (size_t i = 0; i < cars.size(); ++i) {
@@ -1255,7 +1279,8 @@ void RaceHud::Impl::draw_bars(const HudState& s, float x, float y) {
         SDL_GetTextureSize(p.texture, &tw, &th);
         const float crop = p.h > 0 ? h * th / p.h : 0;
         const SDL_FRect src{0, th - crop, tw, crop};
-        const SDL_FRect dst = to_ui({x0, top, w, h});
+        SDL_FRect dst = to_ui({x0, top, w, h});
+        shape::fix(p.texture, dst);
         SDL_RenderTextureRotated(r, p.texture, &src, &dst, 0, nullptr, mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
     };
     const Picture& bar = picture("pedal_bar");
@@ -1454,6 +1479,7 @@ void RaceHud::Impl::draw_menu_text(const char* font_name, int variant, float x, 
     const Rgba8 c = text_color(color, opacity);
     st.color = {c.r, c.g, c.b, c.a};
     const menu::TextLayout lay = menu::layout_menu_text(text, st, x, y);
+    const shape::Anchor anchor(to_ui(x, 0).x); // (the line keeps its shape about its pen under a stretch: picture_shape.h)
     for (const menu::PlacedGlyph& g : lay.glyphs) {
         if (!g.sw || !g.sh) continue;
         SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};
@@ -1461,14 +1487,15 @@ void RaceHud::Impl::draw_menu_text(const char* font_name, int variant, float x, 
         if (!g.font) atlas = kanji_cell(st, f.variant, g, src);
         else {
             SDL_Texture*& a = atlases[{g.font, g.font == f.font ? f.variant : 1}];
-            if (!a) a = make_texture(g.font->atlas[size_t(g.font == f.font ? std::clamp(f.variant, 0, 1) : 1)]);
+            if (!a) a = make_texture(menu::shown_atlas(*g.font, g.font == f.font ? f.variant : 1));
             atlas = a;
+            scale_to_atlas(src, *g.font, g.font == f.font ? f.variant : 1);
         }
         if (!atlas) continue;
         SDL_SetTextureColorMod(atlas, g.color.r, g.color.g, g.color.b);
         SDL_SetTextureAlphaMod(atlas, u8(float(g.color.a) * std::clamp(opacity, 0.0f, 1.0f)));
         const SDL_FRect dst = to_ui({g.x, g.y, g.w, g.h});
-        SDL_RenderTexture(r, atlas, &src, &dst);
+        shape::render_texture(r, atlas, &src, &dst);
     }
 }
 

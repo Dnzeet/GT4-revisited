@@ -820,6 +820,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         stage_shadow.alpha = std::round(bottom * 64) / 64;
         stage_shadow.light_factor = 1 / stage_shadow.alpha; // (the thrown shape whole: its layers weigh it)
         stage_shadow.depth_pass = true, stage_shadow.height_drop = kStageShadowDrop;
+        stage_shadow.lift = 0; // (on the floor, at the wheels' contact points)
         stage_dark = dark, stage_blur = std::max(light_motion_->named_at("shadowBlur0", stage_time_, 0.0f), 0.0f);
     }
     menu_face3d::light(lit, o);
@@ -839,6 +840,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     for (int i = 0; i < 3; ++i) sh.rgb[i] = v.lights[0].sdw[i];
     sh.alpha = shadow_opacity >= 0 ? shadow_opacity : v.lights[0].sdw[3];
     sh.light_factor = 0; // (a car face asks for no thrown shadow, only the car's own under it: 0x451D18)
+    sh.lift = 0;         // at the wheels' contact points (❓ the showroom's draw lifts it 2 cm, which showed it hanging over the floor)
     if (stage_lights) sh = stage_shadow;
     // (set_shadow makes the shadows' models anew: only when the look changes; the light's
     // direction is set apart, every picture.)
@@ -921,7 +923,14 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     items_.insert(items_.end(), sets.begin(), sets.end());
     // (On a jack the shadow stays on the floor: it lies on the plane through the tires' lowest points, which the wheels
     // leave once the lift exceeds their travel, so it is placed by the car standing on its wheels.)
-    if (!stage_lights) c->visual->add_shadow_items(items_, lift > 0 ? rest_state(placed * render::translate({0, ride, 0}), c->spec) : state);
+    if (!stage_lights) {
+        const size_t first = items_.size();
+        c->visual->add_shadow_items(items_, lift > 0 ? rest_state(placed * render::translate({0, ride, 0}), c->spec) : state);
+        // Drawn before the car, as the showroom's draw does (0x451EE0): the shadow, lifted 2 cm and writing no depth, is then
+        // covered by the tires below its plane instead of laid over them after (the blended pass), which showed it hanging
+        // above the floor across their bottoms.
+        for (size_t i = first; i < items_.size(); ++i) items_[i].in_order = true;
+    }
     else {
         // The stage's shadow (0x1D6378, 0x1D6968): per sample, five throws of the shape along the
         // light tilted sideways by the blur, weighing 1/2, 1/4 .. 1/32 (the alpha bits they
@@ -972,7 +981,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
                             tire.alpha = one[0].alpha, tire.in_order = true;
                             tires.push_back(tire);
                         }
-                        one[0].transform = render::translate({0, height - 0.02f, 0}) * one[0].transform;
+                        one[0].transform = render::translate({0, height, 0}) * one[0].transform;
                     }
                     // The layer's depth: its shapes' top surfaces (the tires', a hair above the body's, where they cover).
                     if (const render::GpuModel* body_depth = c->visual->shadow_depth_model(); body_depth && stage_tire_depth_) {
@@ -989,7 +998,14 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
                     items_.push_back(one[0]);
                     before += w;
                 }
-            items_.insert(items_.end(), thrown.begin() + 1, thrown.end());
+            // The shape under the car, on the floor with the throws: drawn after them over a cleared depth (the throws' depth
+            // writes, a hair above the floor, would hide it), then the car over it.
+            if (layer > 0 && items_.back().in_order) items_.back().depth_reset = true;
+            for (auto it = thrown.begin() + 1; it != thrown.end(); ++it) {
+                render::DrawItem d = *it;
+                d.in_order = true;
+                items_.push_back(d);
+            }
         }
     }
     c->visual->add_items(items_, state, eye);

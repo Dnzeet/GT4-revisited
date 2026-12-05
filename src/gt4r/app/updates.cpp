@@ -64,9 +64,10 @@ void Updates::startup(App& app, bool network) {
     if (!web_url(url_)) url_.clear();
     checked_ = cfg.get("online", "update_checked").value_or("");
     update_due(); // the answer kept may already call for the prompt
-    // The online races' server is asked at startup (none when the player chose none).
+    // The online races' server is asked at startup (none when the player chose none). A launcher that installs the game's
+    // releases keeps it up to date: nothing is asked then.
     const std::string chosen = online_server(cfg);
-    if (network && enabled(app) && !chosen.empty()) start(app, chosen);
+    if (network && enabled(app) && !chosen.empty() && !started_by_launcher()) start(app, chosen);
 }
 
 void Updates::check_now(App& app) { start(app, server(app)); }
@@ -104,6 +105,7 @@ void Updates::set_answer(App& app, const net::VersionAnswer& a) {
 
 // The startup prompt: once per release (not after Later for it, not twice in one run).
 void Updates::update_due() {
+    if (started_by_launcher()) return void(startup_due_ = false); // (its launcher brings the update)
     const net::GameVersion v = rv::prompt_version(latest_, min_online_);
     startup_due_ = rv::show_startup_prompt(ours(), latest_, min_online_, dismissed_) && (!shown_.known() || rv::compare_core(v, shown_) > 0);
 }
@@ -275,6 +277,7 @@ void Updates::dialog_render(Ui& ui) {
 }
 
 std::string Updates::badge_text() const {
+    if (started_by_launcher()) return "";
     switch (prompt()) {
     case Prompt::Required: return "Update required for online";
     case Prompt::Available: return "Update available";

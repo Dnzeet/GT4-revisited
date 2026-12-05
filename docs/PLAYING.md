@@ -24,7 +24,8 @@ language, and the options' Language changes it.
    `~/Library/Application Support/GT4Revisited/GT4Revisited/`; on iOS the app's Documents, in the Files app On My
    iPhone › GT4 Revisited; a `portable.ini` beside the program
    keeps them beside it: on macOS in the folder that holds `gt4r.app`, not inside the app, which would break its
-   signature; `GT4R_DATA_DIR` names another folder). The game saves itself after every race and purchase (Options,
+   signature; `GT4R_DATA_DIR` names another folder, and a launcher that keeps a folder for the game names it in
+   `RECOMPLAUNCHER_DATA`, which comes before a `portable.ini`). The game saves itself after every race and purchase (Options,
    Miscellaneous, Autosave) and the next launch goes on with it.
    **Saved games** (the home screen, the title's *Save Game*, Prologue's *Save* and *Load*) lists them: play one, start a
    new one beside the others, delete one, *Export to PS2* (a memory card image the original loads) and *Import from a PS2
@@ -160,7 +161,9 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   (the default) or only when asked; at startup it asks the internet server (none when you chose none), and *Check now* asks that
   one or else `gt3r.gameversions.com`. When a newer release exists, or online races need a newer one, a window over the home
   screen or the title says so once per release, with *Download update*, *Later* and *Release notes*; playing on this
-  machine and over the local network is never blocked.
+  machine and over the local network is never blocked. When a launcher that installs and updates the game started it
+  (`RECOMPLAUNCHER=1`, as RecompLauncher sets), the launcher brings the updates: the game checks nothing, shows no window,
+  and *Updates* says so.
 - *Mods*: below.
 
 ```
@@ -606,7 +609,7 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
   setting page's default. Prologue's: its arcade's lists (the configuration script's `ArcadeCourseList`, `ArcadeCarList`) and
   its `setupRace` (the dirt race and the car's dirt version on a dirt course, else the car's own race; `_h` / `_p` after it at
   the second and third difficulty). Names the app's pages cannot show (Japanese) are the database's American names or labels.
-- The data folder's place (GT4R_DATA_DIR, a `portable.ini` beside the program or, on macOS, beside gt4r.app: the engine's
+- The data folder's place (GT4R_DATA_DIR, RECOMPLAUNCHER_DATA, a `portable.ini` beside the program or, on macOS, beside gt4r.app: the engine's
   `game::app_bundle_folder`, else SDL's preference folder) is ours (`app.cpp` `user_data_dir`). The update check and the
   online session's relay requests are the shared engine's (`net::VersionCheck`, `net::Session`) carrying our game tag
   (`gt4r` and this game's version: `net/version_check.*`), so a relay holds us to this game's versions.

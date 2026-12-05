@@ -148,6 +148,13 @@ struct RaceWorld::Impl {
     // Each car's body's moving parts (a few cars' scripts: null for the others).
     std::vector<std::unique_ptr<race::CarVisual::Motion>> motions;
     const race::CarVisual::Motion* motion(size_t i) const { return i < motions.size() ? motions[i].get() : nullptr; }
+    // Each car's brake ramp (the model's, docs/formats/model.md "Brake lamps"): up 0.25 a step while the brake lamps are
+    // on, down 0.25 while off, 0..1; the ghost's of its own. It lights the lamp materials and the brake lamps' glows.
+    std::vector<float> brake_ramps;
+    float ghost_ramp = 0;
+    static float ramp_step(float r, bool on) { return std::clamp(r + (on ? 0.25f : -0.25f), 0.0f, 1.0f); }
+    // The ramp of car i; before its first step, the brake lamps' state.
+    float brake_ramp(size_t i, const race::CarState& s) const { return i < brake_ramps.size() ? brake_ramps[i] : s.brake_lamps ? 1.0f : 0.0f; }
     void add_drivers(std::vector<render::DrawItem>& items, size_t car, const race::CarState& s, const RVec& eye, const race::CarVisual::LodView* view);
     // The pit crew, and what each car's is told; the sounds its steps asked for (the car last watched's).
     std::unique_ptr<race::PitScene> pit_scene;
@@ -697,6 +704,7 @@ void RaceWorld::restart_world() {
         if (visual) visual->restart_animation();
     for (size_t i = 0; i < impl_->motions.size() && i < car_visuals_.size(); ++i)
         if (impl_->motions[i]) car_visuals_[i]->restart_motion(*impl_->motions[i]);
+    impl_->brake_ramps.clear(), impl_->ghost_ramp = 0;
     clear_effects();
     for (Impl::MovingDriver& d : impl_->drivers) d.state.reset(d.cockpit), d.follow = d.follow_rate = race::posture::F(0.0f), d.gear_known = false;
 }
@@ -1421,6 +1429,9 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
             in.engine_rpm = std::trunc(cars[i].engine_rpm);
             car_visuals_[i]->step_motion(*m.motions[i], kStep, in);
         }
+    m.brake_ramps.resize(cars.size());
+    for (size_t i = 0; i < cars.size(); ++i) m.brake_ramps[i] = Impl::ramp_step(m.brake_ramps[i], cars[i].brake_lamps);
+    m.ghost_ramp = ghost_state_ ? Impl::ramp_step(m.ghost_ramp, ghost_state_->brake_lamps) : 0.0f;
     // The moving drivers' step: their cars' steering (the program's follower of 11.25 x the command).
     if (hand_speeds_)
         for (Impl::MovingDriver& d : m.drivers) {
@@ -1565,6 +1576,12 @@ void light_items(std::vector<render::DrawItem>& items, size_t first, const race:
         std::copy(light.scale, light.scale + 3, items[k].light_scale);
         if (light.own) items[k].lights = &light.lights;
     }
+}
+
+// The brake ramp on a car's items from `first`: the lamp materials' light (their emission x the ramp, the body draw's
+// tint D; docs/formats/model.md "Lamp materials"). Materials without the lamp flag take no part.
+void set_lamp(std::vector<render::DrawItem>& items, size_t first, float ramp) {
+    for (size_t k = first; k < items.size(); ++k) items[k].lamp = ramp;
 }
 
 } // namespace
@@ -1755,6 +1772,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         const size_t first = m.items.size();
         m.add_drivers(m.items, i, cars[i], pose.eye, &lod_view);
         car_visuals_[i]->add_items(m.items, cars[i], pose.eye, dt, &lod_view, !(m.pit_live && m.pit_scene && int(i) == m.pit_shown && m.pit_scene->wheels_off(i)), m.motion(i));
+        set_lamp(m.items, first, m.brake_ramp(i, cars[i]));
         if (const float a = car_alpha(i); a < 1)
             for (size_t k = first; k < m.items.size(); ++k) m.items[k].alpha = a;
         if (m.pit_live && int(i) == m.pit_shown) m.add_pit_crew(m.items, i, *car_visuals_[i]);
@@ -1766,6 +1784,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     if (ghost_state_ && !cars_hidden_ && !car_visuals_.empty()) { // (the ghost: the player's car's model again)
         const size_t first = m.items.size();
         car_visuals_[0]->add_items(m.items, *ghost_state_, pose.eye, 0.0f, &lod_view);
+        set_lamp(m.items, first, m.ghost_ramp);
         for (size_t k = first; k < m.items.size(); ++k) m.items[k].alpha = ghost_alpha_;
         if (!m.lights.empty()) light_items(m.items, first, m.lights[0]);
     }
@@ -1875,7 +1894,7 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
             gt3r::race::CarLampGlows::Car g;
             g.lamps = &car_visuals_[i]->lamps();
             g.model = car_visuals_[i]->body_matrix(cars[i]);
-            g.k = cars[i].brake_lamps ? 1.0f : 0.0f;
+            g.k = m.brake_ramp(i, cars[i]);
             g.brake_now = cars[i].brake_lamps;
             m.glow_cars.push_back(g);
         }
@@ -2086,6 +2105,7 @@ void RaceWorld::render_mirror(Ui& ui, const SDL_FRect& rect, std::span<const rac
         const size_t first = m.mirror_items.size();
         m.add_drivers(m.mirror_items, i, cars[i], pose.eye, &lod_view);
         car_visuals_[i]->add_items(m.mirror_items, cars[i], pose.eye, half <= 0 ? kStep : 0.0f, &lod_view, true, m.motion(i));
+        set_lamp(m.mirror_items, first, m.brake_ramp(i, cars[i]));
         if (light) light_items(m.mirror_items, first, *light);
         if (const float a = car_alpha(i); a < 1)
             for (size_t k = first; k < m.mirror_items.size(); ++k) m.mirror_items[k].alpha = a;
@@ -2093,6 +2113,7 @@ void RaceWorld::render_mirror(Ui& ui, const SDL_FRect& rect, std::span<const rac
     if (ghost_state_ && !car_visuals_.empty()) {
         const size_t first = m.mirror_items.size();
         car_visuals_[0]->add_items(m.mirror_items, *ghost_state_, pose.eye, 0.0f, &lod_view);
+        set_lamp(m.mirror_items, first, m.ghost_ramp);
         for (size_t k = first; k < m.mirror_items.size(); ++k) m.mirror_items[k].alpha = ghost_alpha_;
     }
     render::DrawOptions o = draw_options(*course_, kDepth, !app_.db()->prologue());

@@ -752,8 +752,8 @@ private:
         default: return Way::None;
         }
     }
-    // The game's `wide_mode` (the Screen page's 16:9) as Settings > Display makes the game's picture: the game's scripts, the
-    // split-screen race (side by side when wide) and a save taken to the console all see the shape the player does.
+    // The game's `wide_mode` (the Screen page's 16:9) as Settings > Display makes the game's picture: the game's scripts and a
+    // save taken to the console see the shape the player does.
     void sync_wide_mode(App& app) {
         if (!player_) return;
         int pw = 0, ph = 0;

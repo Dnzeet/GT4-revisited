@@ -516,10 +516,14 @@ private:
         const float ox = at.x + (at.w - f.movie.width * k) / 2, oy = at.y + (at.h - f.movie.height * k) / 2;
         for (const menu::FlashQuad& q : f.movie.at(time)) {
             if (q.image < 0 || size_t(q.image) >= f.textures.size() || !f.textures[size_t(q.image)]) continue;
-            const SDL_FPoint uv[4] = {{q.u0, q.v0}, {q.u1, q.v0}, {q.u1, q.v1}, {q.u0, q.v1}};
+            SDL_Texture* tex = f.textures[size_t(q.image)];
+            // The texture matrix gives the GS's coordinates, which run over the texture's power-of-two size (TW, TH): a 320 x 240
+            // picture (Photo Travel's previews) is 512 x 256 to them, its whole width u = 0.625.
+            auto pow2 = [](int n) { int p = 1; while (p < n) p <<= 1; return p; };
+            const float ku = float(pow2(tex->w)) / float(tex->w), kv = float(pow2(tex->h)) / float(tex->h);
+            const SDL_FPoint uv[4] = {{q.u0 * ku, q.v0 * kv}, {q.u1 * ku, q.v0 * kv}, {q.u1 * ku, q.v1 * kv}, {q.u0 * ku, q.v1 * kv}};
             const SDL_FColor col{std::min(q.r, 1.0f), std::min(q.g, 1.0f), std::min(q.b, 1.0f), std::clamp(q.a * opacity, 0.0f, 1.0f)};
             const SDL_FColor cols[4] = {col, col, col, col};
-            SDL_Texture* tex = f.textures[size_t(q.image)];
             SDL_SetTextureColorMod(tex, 255, 255, 255), SDL_SetTextureAlphaMod(tex, 255);
             quad(tex, {ox + q.x0 * k, oy + q.y0 * k, (q.x1 - q.x0) * k, (q.y1 - q.y0) * k}, uv, cols, SDL_BLENDMODE_BLEND);
         }

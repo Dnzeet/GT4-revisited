@@ -1265,7 +1265,9 @@ and centred (0x292D70, 0x292E70, 0x272C60), cut to the face's rectangle. The men
 stage width, height; 0x1C rate; 0x20 frames), sprite 0's placements (0x28 bytes: kind, first
 frame, end, shape, keys of 0x24 bytes: scale, place, a colour multiply with 0x80 = 1) and
 frame lists, the shapes' bounds and fill styles (kind 3 / 4 a picture through its texture
-matrix: u = m0 x + m4 y + m12, v = m1 x + m5 y + m13) and the pictures (Tex1). Keys k and
+matrix: u = m0 x + m4 y + m12, v = m1 x + m5 y + m13, the GS's coordinates, over the
+picture's power-of-two size: Photo Travel's 320 x 240 previews run to u 0.625, v 0.9375) and
+the pictures (Tex1). Keys k and
 k + 1 are blended by the frame's fraction. The dealers' banners (`piece/tuner_screen/*.strb`),
 the license center's and the event halls' backgrounds.
 

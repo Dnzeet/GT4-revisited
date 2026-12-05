@@ -78,6 +78,13 @@ the heights beside it (`course::Runway::Cells`). A course's animated models are 
 all of them at a time (`race/animated_models.cpp`). A `gtm1::Gtm1` points into the block it was
 parsed from: the block has to outlive it.
 
+The course itself is read and built while the menus are still up, from when the player has
+chosen it (`menu::chosen_course`: Arcade's pages after the course's, Gran Turismo mode's event
+and course pages; Quick race's setup page): `race::CourseAhead` builds the scene on a thread,
+its uploads kept for the main thread, and the race takes it when its disc, course and road
+section are the same (a license test and a mission build their own). It must be forgotten
+before the disc, its mods or the texture packs change.
+
 ## What comes from the shared engine
 
 On a Gran Turismo 4 or Prologue disc no value of Gran Turismo 3's serves as a fallback for one of

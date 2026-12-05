@@ -411,11 +411,15 @@ std::string App::set_save_dir(const std::string& path, bool* has_its_own) {
 // --- mods ---
 
 // The enabled mods' pictures stand in for the game's textures from what loads next on.
-void App::use_texture_packs() { gt3r::texture_pack::set_pack(vfs_ && video_.texture_packs ? vfs_->textures() : nullptr); }
+void App::use_texture_packs() {
+    course_ahead_.forget(); // (built with the pictures before)
+    gt3r::texture_pack::set_pack(vfs_ && video_.texture_packs ? vfs_->textures() : nullptr);
+}
 
 void App::rescan_mods() {
     if (!vfs_) return;
     forget_disc_music(); // (mods may replace the pieces)
+    course_ahead_.forget();
     vfs_->scan_mods(mods_dir(), &config_);
     use_texture_packs();
     sound_.reset(); // (its banks are read again, as the database is)
@@ -426,6 +430,7 @@ void App::rescan_mods() {
 void App::set_mod_enabled(const std::string& id, bool on) {
     if (!vfs_) return;
     forget_disc_music();
+    course_ahead_.forget();
     config_.set(vfs_->mods_section(), id, on ? "on" : "off");
     save_config();
     vfs_->set_mod_enabled(id, on);

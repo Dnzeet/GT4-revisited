@@ -37,6 +37,7 @@ public:
     };
     // `set`: the model set (a course's slot 1); `decode`: the options its still models are decoded
     // with; `color_scale`: the factor on its stored colors.
+    // On a thread with a DeferredUploads installed the set-up scripts are not run: restart() is the caller's to defer.
     AnimatedModels(ByteSpan set, float color_scale, const gt3r::gtm1::Options& decode);
     AnimatedModels() = default;
 

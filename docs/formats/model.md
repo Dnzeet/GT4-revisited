@@ -551,7 +551,10 @@ Where the values come from:
   value at rest (the shared engine's suspension block,
   [physics.md](../../engine/gt3r/docs/specs/physics.md)): **y = R - q at rest**, q the ride
   height, so the tire stands q below the body's underside, on the road. y is then limited to
-  (info +0x58 / +0x5C) - R: the tire does not go through the arch. From the database (as the
+  (info +0x58 / +0x5C) - R: the tire does not go through the arch. The model applies the limit
+  to every hub it is given (0x4514A0, the race's and replays' wheel places each frame; none
+  where the value is 0), so a car whose suspension travels past it, as the AC Cobra's does
+  driven hard (6.6 cm at Tsukuba), keeps its tires under the arch (`race::drawn_hub`). From the database (as the
   simulation reads it 🔎 not run against the original): wheelbase `CHASSIS` +0x04; half
   track = (tread - 2 x offset) / 2, tread `RACINGMODIFY` +0x02 / +0x04 (u16 mm; 0 the
   three-wheelers' front: one wheel in the middle), offset +0x13 / +0x14 (s8 mm); ride height

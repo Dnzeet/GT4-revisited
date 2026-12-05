@@ -5,6 +5,7 @@
 #include "formats/course/course_model.h"
 #include "formats/model/brake_model.h"
 #include "formats/model/gltf.h"
+#include "formats/model/wheel_model.h"
 #include "race/wheel_fx.h"
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
@@ -15,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <cstring>
 #include <map>
 #include <set>
@@ -377,8 +379,22 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     Bytes far_body;
     int far_set = -1;
     // The wheel set: a fitted wheel's, else the car file's own.
-    const ByteSpan wheel_set = opt.wheel.empty() && c.wheel ? file.subspan(c.wheel) : opt.wheel;
-    if (!wheel_set.empty()) {
+    const auto glb_rim = [&](ByteSpan bytes) -> std::optional<scene::Model> {
+        if (bytes.empty() || mdls::is_mdls(bytes)) return std::nullopt;
+        try {
+            if (!gt3r::is_glb_rim(gt3r::unwrap_rim(bytes))) return std::nullopt;
+            auto rim = gt3r::load_wheel_model(bytes, car_options(), "wheel");
+            if (rim.meshes.empty()) throw FormatError("GLB rim has no drawable meshes");
+            return rim;
+        } catch (const std::exception& error) {
+            LOG_WARN("Car %s: fitted GLB wheel: %s", name.c_str(), error.what());
+            return std::nullopt;
+        }
+    };
+    const auto fitted_rim = glb_rim(opt.wheel);
+    const ByteSpan stock_wheel = c.wheel ? file.subspan(c.wheel) : ByteSpan{};
+    const ByteSpan wheel_set = mdls::is_mdls(opt.wheel) ? opt.wheel : stock_wheel;
+    if (!fitted_rim && !wheel_set.empty()) {
         const mdls::Header wh = mdls::read_header(wheel_set);
         const u32 list = wh.texture_lists ? rd32(wheel_set, wh.texture_table) : 0;
         const u32 last = wh.texture_sets && list + 4 * wh.texture_sets <= wheel_set.size() ? rd32(wheel_set, list + 4 * (wh.texture_sets - 1)) : 0;
@@ -546,8 +562,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     }
     // Wheels and tires, still and turning. Both sets are in units of the rim's radius, modelled
     // as a left wheel with the outer face at x = 0.
-    if (!wheel_set.empty()) {
-        const u32 wheel_models = mdls::read_header(wheel_set).models;
+    if (fitted_rim || !wheel_set.empty()) {
+        const u32 wheel_models = fitted_rim ? 4 : mdls::read_header(wheel_set).models;
         for (u32 w = 0; w < 4 && w < wheel_models; ++w) {
             const int axle = int(w / 2), side = int(w & 1);
             const u32 tire_at = c.tire[axle] ? c.tire[axle] : c.tire[0];
@@ -575,9 +591,9 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     gt3r::gtm1::Options o = car_options();
                     o.node = int(w);
                     o.run.lod = lod;
-                    scene::Model wheel = mdls::build_model(wheel_set, o, ws, "wheel");
+                    scene::Model wheel = fitted_rim ? *fitted_rim : mdls::build_model(wheel_set, o, ws, "wheel");
                     for (scene::Mesh& mesh : wheel.meshes) mesh.lod = lod;
-                    if (is_mirror_model(wheel_set, w)) mirror_z(wheel);
+                    if (fitted_rim ? (w & 1) != 0 : is_mirror_model(wheel_set, w)) mirror_z(wheel);
                     gt3r::course::append_model(both, std::move(wheel));
                 }
                 bool any = false;
@@ -588,14 +604,15 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         }
     }
     // Showroom wheels (ours): the nearest level's tire and wheel from the showroom model, in the same units and place.
-    if (!wheel_set.empty() && car::CarFile::is_car(opt.showroom_car)) try {
+    if ((fitted_rim || !wheel_set.empty()) && car::CarFile::is_car(opt.showroom_car)) try {
             const ByteSpan menu = opt.showroom_car;
             const car::CarFile mc = car::CarFile::parse(menu);
             // A fitted wheel: its showroom file, else the race's; the car's own: the showroom model's wheel set.
-            const ByteSpan near_set = !opt.showroom_wheel.empty() ? opt.showroom_wheel : !opt.wheel.empty() ? opt.wheel
-                                                                                  : mc.wheel                ? menu.subspan(mc.wheel)
-                                                                                                            : wheel_set;
-            const u32 wheel_models = mdls::read_header(near_set).models;
+            const auto menu_rim = glb_rim(opt.showroom_wheel);
+            const scene::Model* near_rim = menu_rim ? &*menu_rim : fitted_rim ? &*fitted_rim : nullptr;
+            const ByteSpan near_set = mdls::is_mdls(opt.showroom_wheel) ? opt.showroom_wheel
+                                    : opt.wheel.empty() && mc.wheel ? menu.subspan(mc.wheel) : wheel_set;
+            const u32 wheel_models = near_rim ? 4 : near_set.empty() ? 0 : mdls::read_header(near_set).models;
             for (u32 w = 0; w < 4 && w < wheel_models; ++w) {
                 const int axle = int(w / 2), side = int(w & 1);
                 const u32 tire_at = mc.tire[axle] ? mc.tire[axle] : mc.tire[0];
@@ -615,9 +632,9 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                     ws.outside_sets[mdls::kWheelFaceSlot] = mdls::kWheelFaceSet;
                     gt3r::gtm1::Options o = car_options();
                     o.node = int(w);
-                    wheel = mdls::build_model(near_set, o, ws, "wheel");
+                    wheel = near_rim ? *near_rim : mdls::build_model(near_set, o, ws, "wheel");
                     for (scene::Mesh& mesh : wheel.meshes) mesh.lod = 0;
-                    if (is_mirror_model(near_set, w)) mirror_z(wheel);
+                    if (near_rim ? (w & 1) != 0 : is_mirror_model(near_set, w)) mirror_z(wheel);
                 }
                 // The spin blur's filter masks: the rim's disc a little beyond its farthest vertex (half a centimetre, in
                 // units of the rim's radius), with a sidewall to the tire's inner ring.
@@ -630,6 +647,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
                 for (const scene::Mesh& mesh : both.meshes) any |= !mesh.indices.empty();
                 if (!any) continue;
                 to_gpu(showroom_wheels_[w], std::move(both));
+                rim_discs_[w] = disc;
                 if (disc.radius > 0)
                     for (int face = 0; face < 2; ++face) to_gpu(spin_masks_[w][size_t(face)], gt3r::race::spin_mask_shape(disc, ring, face == 0, out));
             }
@@ -1038,6 +1056,7 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
                           const Motion* motion) const {
     const Mat4 body = body_matrix(s);
     const int lod = level(s, eye, view);
+    std::optional<Mat4> to_body; // (for rim_hidden, made when a rim asks)
     if (wing_) {
         render::DrawItem it{wing_.get(), body * render::translate(wing_place_) * render::scale({wing_scale_, wing_scale_, wing_scale_}), std::min(lod, wing_lods_ - 1)};
         it.far_whole = true;
@@ -1107,7 +1126,9 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
             // The showroom wheel, its turning shown by copies of it turned back over the last step's turn about its axle
             // (+x; the right wheels' frame turned half a turn about y, so their turn the other way).
             render::DrawItem it{near, m, 0};
-            if (turning) it.spin_turn = std::clamp(s.wheels[w].spin_rate * step * ((w & 1) ? -1.0f : 1.0f), -6.2831853f, 6.2831853f);
+            if (turning && !to_body) to_body = render::inverse(body);
+            if (turning && !rim_hidden(occluder_, rim_discs_[size_t(w)], *to_body * m, to_body->transform_point(eye)))
+                it.spin_turn = std::clamp(s.wheels[w].spin_rate * step * ((w & 1) ? -1.0f : 1.0f), -6.2831853f, 6.2831853f);
             items.push_back(it);
             // Its filter's mask, for the face towards the eye.
             const float eye_x = render::inverse(m).transform_point(eye).x;
@@ -1120,6 +1141,21 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
         }
         if (wheel) items.push_back({wheel, m, std::min(lod, kWheelLevels - 1)});
     }
+}
+
+bool rim_hidden(const gt3r::race::Occluder& body, const gt3r::race::RimDisc& disc, const Mat4& rim_to_body, const render::Vec3& eye) {
+    if (body.empty() || !(disc.radius > 0)) return false;
+    const auto seen = [&](float x, float r, float a) {
+        return !body.segment_blocked(eye, rim_to_body.transform_point({x, r * std::cos(a), r * std::sin(a)}));
+    };
+    for (const float x : {disc.min_x, disc.max_x}) {
+        if (seen(x, 0, 0)) return false;
+        for (int k = 0; k < 12; ++k) {
+            const float a = float(k) * (6.2831853f / 12);
+            if (seen(x, 0.95f * disc.radius, a) || ((k & 1) == 0 && seen(x, 0.5f * disc.radius, a))) return false;
+        }
+    }
+    return true;
 }
 
 void CarVisual::add_loose_wheel(std::vector<render::DrawItem>& items, int wheel, const Mat4& hub) const {

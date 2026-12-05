@@ -49,7 +49,9 @@ language, and the options' Language changes it.
    wheelbase, gears, tires and more), *Power & torque* (the engine's curves as the settings pages chart them), *Tune shop
    parts* (what the tune shops sell for it, with prices) and *Events* (which of Gran Turismo mode's events the car as sold
    may enter, and the rules it breaks in the others). Up and down choose a car, left and right the tab, Cross moves into the
-   details to scroll them; a click or tap chooses, the wheel or a finger's drag scrolls. Prologue's has the first two tabs.
+   details to scroll them; a click or tap chooses, the wheel or a finger's drag scrolls. Above the tabs are the car's buttons,
+   each named with its pad button: *Export car* (Start) and *Export wheels to shop* (Select; see Mod wheels). Prologue's has
+   the first two tabs.
 6. The *Save editor* changes a saved game: credits and the day, the garage (any car of the game, its paint, parts and
    settings), licenses, events, missions, prize cars, records, what Arcade mode has open. Nothing is written until you
    save, and the save as it was is kept in the save folder's `backups/` first. It also opens PlayStation 2 memory card
@@ -139,7 +141,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
 - *Display*: window or full screen; the aspect ratio (Fill the screen, the default on every platform: races and
   replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
   rate counter; gamma over the whole picture; anti-aliasing; anisotropic filtering; the 3D views' resolution, and
-  whether it is lowered while the GPU is too slow; the menus' cars and prizes at the screen's resolution or the
+  whether it is lowered while the GPU is too slow; the menus' cars and prizes at the 3D resolution or the
   console's 640x448; showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
   wheels, flat rims with painted spokes; on except on phones and tablets); the 3D renderer.
 - *Audio*: the output device; the music's and the effects' volume, on top of the game's own options (both at 100% to start, so the
@@ -173,7 +175,7 @@ msaa = 4                 ; 1 | 2 | 4 | 8
 anisotropy = 4           ; 1 | 2 | 4 | 8 | 16
 render_scale = auto      ; auto | 0.5 .. 4.0
 dynamic_resolution = off ; on | off
-menu_models = screen     ; screen | console
+menu_models = screen     ; screen (at the 3D resolution) | console (640x448)
 gpu = auto               ; auto | gles | gles_driver | off
 texture_packs = on       ; on | off
 showroom_wheels = on     ; on | off (phones and tablets: off)
@@ -301,7 +303,7 @@ page, a download in a Multi-LAN Race) adds its cars to the dealers and pages at 
 the game runs takes its cars out of them at once, and the garage keeps a car of it as a game loaded without the mod does
 (its place kept, the car back with the mod). In a Multi-LAN Race a player who lacks
 another's mod car, and has its donor, gets its file and pictures from him: they are checked and installed as a mod of
-their own (`mods/dl-<number>/`). Gran Turismo 4 Prologue takes no mod cars. The Car database's *Export* (Start) writes the car shown whole as a mod, `mods/cars_<disc>/`, for your other discs (it is
+their own (`mods/dl-<number>/`). Gran Turismo 4 Prologue takes no mod cars. The Car database's *Export car* button (Start), above its tabs, writes the car shown whole as a mod, `mods/cars_<disc>/`, for your other discs (it is
 off on the disc it came from): its rows of the database in a records file, its models and pictures. A disc that has the
 car makes it from its own; one that lacks it (the European disc's Vauxhalls on the American disc) takes the rows from
 the file, the rows it has under the same names its own. The exported files are your disc's: keep them for your own use;
@@ -327,6 +329,21 @@ is left empty. Not yet: another rim for a body of its own
 (`[model] wheel`). A file with `type = electric` is not loaded: the game has no drive without an engine (its motors,
 the Priuses', the Insight's and the DN-X's, each work beside one; a car made from one of them keeps it), and a drive of
 ours would behave as no car of the game does; one gear and a curve of your own come closest.
+
+**Mod wheels** are text files in GT3 Revisited's format, `mods/<name>/wheels/<label>.ini` (its MODDING.md, "Adding
+wheels"), sold at GT Auto's wheel shop for Cr. 500 like the disc's. A wheel whose `brand` is one of the shop's wheel makers
+(Bridgestone, BBS, Dunlop, Enkei, Falken, OZ, RAYS, Speedline, Yokohama; "OZ" is enough) is on that maker's list. Any other
+brand is a maker of its own, as in GT3 Revisited: a button after the disc's makers on the makers' page (the mod's `[brand]
+logo`, shown 178 x 58, else the brand's name in the menu font), *Used Wheels* under them, and the page scrolls to follow the
+cursor or a finger's drag. Its rim is a rim of the disc (`model = disc:<rim>`,
+the files `wheel/lod/<rim>` and `wheel/menu/<rim>`), a file of the mod's in that format (MDLS), or a binary glTF rim made as
+GT3 Revisited's MODDING.md says ("The rim model"), which a `[shape]` may reshape; the car wears it in the showroom and in
+races. The shop shows the mod's `picture`, else the disc rim's own tile, else one drawn from the rim's face. A save keeps a fitted wheel by a code its label gives; with its mod off the car shows its own wheels.
+
+The Car database's *Export wheels to shop* button (Select), beside *Export car*, puts the shown car's stock wheels (its rim,
+`wheel/lod/<the car's model>`) into this disc's wheel shop, under the car's maker (Acura's button, after the disc's makers),
+named as the car: the mod `mods/wheels_<disc>/`, one file per car, `<rim>_stock`.
+The button then reads *Remove wheels from shop* and takes them out again (a car wearing them keeps them in the save).
 
 **Your music.** MP3, FLAC, WAV and Ogg Vorbis files in the music folder (by default `music/` in the data folder, any
 depth; on Android the Files app shows it as *GT4 Revisited > music*) play as race songs. Settings > Audio > *Race songs*:

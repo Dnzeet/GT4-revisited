@@ -310,5 +310,8 @@ std::vector<std::string> refresh_mod_cars(Runtime& rt);
 void use_mod_makers(Database& d);
 // The mods' makers on their countries' pages (GTmodeProject's NationData, DealerData) once the scripts made them.
 void add_mod_makers_to_menus(GameNatives& n);
+// The mods' wheels for sale (formats/db/mod_wheels.h) onto the wheel shop's lists (GTmodeProject's WheelData) once a script
+// file run made them, and their names into the runtime's text "WheelName" (mod_wheel_lists.cpp).
+void add_mod_wheels_to_lists(GameNatives& n, const std::shared_ptr<script::Module>& into);
 
 } // namespace gt4r::menu

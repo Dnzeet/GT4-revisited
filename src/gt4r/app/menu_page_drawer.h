@@ -9,6 +9,7 @@
 #include "gt4r/app/kanji_cells.h"
 #include "gt4r/app/menu_image_key.h"
 #include "gt4r/app/mod_car_pictures.h"
+#include "gt4r/app/wheel_icon.h"
 
 #include "base/log.h"
 #include "formats/text/charset.h"
@@ -316,7 +317,9 @@ private:
     // A picture of the page's packs; a mod car's stands in by its body car's, a mod maker's is its own (mod_car_pictures.h).
     const gt3r::Tex1::Image* pack_image(const std::string& path) {
         const gt3r::Tex1::Image* img = project_->image(page_, path);
-        if (img || (path.find("piece/car_") == std::string::npos && path.find("piece/tune") == std::string::npos)) return img;
+        if (img || (path.find("piece/car_") == std::string::npos && path.find("piece/tune") == std::string::npos &&
+                    path.find("piece/wheel_mini/") == std::string::npos && path.find("gtauto/logo/") == std::string::npos))
+            return img;
         const std::string key = page_ + "|" + path;
         if (const auto it = mod_pack_images_.find(key); it != mod_pack_images_.end()) return it->second.get();
         std::unique_ptr<gt3r::Tex1::Image>& slot = mod_pack_images_[key];
@@ -331,7 +334,32 @@ private:
                 return i ? std::optional<gt3r::Tex1::Image>(*i) : std::nullopt;
             }))
             slot = std::make_unique<gt3r::Tex1::Image>(std::move(*own));
+        else if (path.find("piece/wheel_mini/") != std::string::npos) slot = drawn_wheel_tile(path);
         return slot.get();
+    }
+    // A wheel's tile the disc and its mod lack (a car model's stock rim: formats/db/mod_wheels.h): drawn from the face texture of
+    // its showroom rim (wheel/menu/<label>, an MDLS set's first texture; app/wheel_icon.h). None for a glTF rim.
+    std::unique_ptr<gt3r::Tex1::Image> drawn_wheel_tile(const std::string& path) {
+        const size_t at = path.rfind('/');
+        if (!vfs_ || at == std::string::npos || path.size() < at + 6) return nullptr;
+        const std::string label = path.substr(at + 1, path.size() - at - 5);
+        try {
+            const std::optional<Bytes> file = vfs_->read("wheel/menu/" + label);
+            if (!file) return nullptr;
+            const std::vector<size_t> sets = gt3r::find_tex1_sets(*file);
+            if (sets.empty()) return nullptr;
+            const ByteSpan data = ByteSpan(*file).subspan(sets.front());
+            const gt3r::Tex1 set = gt3r::Tex1::parse(data);
+            if (set.textures.empty()) return nullptr;
+            gt3r::GsMemory gs;
+            set.upload(data, gs);
+            const gt3r::Tex1::Image face = set.decode(gs, 0);
+            if (face.width == 0 || face.width != face.height) return nullptr;
+            return std::make_unique<gt3r::Tex1::Image>(angled_wheel_icon(face));
+        } catch (const std::exception& e) {
+            LOG_WARN("Wheel tile %s: %s", label.c_str(), e.what());
+            return nullptr;
+        }
     }
     // A picture face's `from_disk` picture: a Tex1 file of the disc (`piece/nation_bg/japan.img`).
     const gt3r::Tex1::Image* disk_image(const std::string& path) {

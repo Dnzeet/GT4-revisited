@@ -409,7 +409,10 @@ none), on the race body and in the same places; level 1 and the far level keep t
 (`CarVisual::Options::showroom_car`, `showroom_wheel`). The showroom rim has no turning picture: while the race would show
 the turning one, it is drawn as copies of itself turned back about its axle over the last step's turn
 (`render::DrawItem::spin_turn`, with its filter's mask from the rim's disc and the tire's inner ring), plain where the
-renderer has no such copies (OpenGL ES).
+renderer has no such copies (OpenGL ES). A rim the car's own body hides from the eye is drawn once, without copies
+(`race::rim_hidden`: no sight line from the eye reaches either face's centre or 18 points on two rings of it past the body's
+nearest level): the chase and roof views' own rims, whose copies cost the most and would not show (Paris, the chase view
+at speed: 215,000 triangles a picture with them, 33,000 without).
 
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake
@@ -557,8 +560,14 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   ❓ The light vector and shadow colour are globals of the race (0x8465A0, 0x8465B0); their
   source in the course has not been read. The race view here takes the shared engine's fields
   of `Env0` for them (+0xA60 colour, +0xA6C alpha, +0xA70 / +0xA74 / +0xA78 direction and
-  length) and for model 1's second factor the lit shade factor +0xAB0 over the picture's scale
-  +0x38 (2.0 / 2.0 on Tsukuba: taken at face value the shadow comes out solid black) 🔎 by eye.
+  length) and for model 1's second factor the lit shade factor +0xAB0 at face value (2.0 on Tsukuba), each car's
+  share of it where the road is shaded (`CarLight::shadow`), the alpha held at 1 past it. ✔ In a PCSX2 GS dump of
+  the original (Tsukuba by day, a chase view): the two shapes go to the GS in one draw state, model 1's vertices then
+  model 2's, with alpha 107 / 128 inside model 1 and 53 / 128 inside model 2 (both falling to 0 at their outer edges):
+  2.0 to 1, the lit factor at face value (over +0x38 it came out half as dark). The state: untextured, Gouraud, fogged
+  (FGE), color (0, 0, 2), ALPHA (Cs - Cd) x As + Cd, no destination alpha test (DATE 0) and the frame's alpha not
+  written (FBMSK 0xFF000000), depth tested GEQUAL and not written (ZMSK). No pixel is covered twice by one shape's own
+  triangles; where model 2 lies over model 1 both blend, darker there.
   Here the plane is the one through the ground under the four wheels (`race::wheel_ground`): under each tire's lowest
   point, at the simulation's ground height for the wheel (`WheelState::ground`, its ground record's height, kept from
   the last find while the record misses), as the game's frame takes them. A state without them (a replay file, the

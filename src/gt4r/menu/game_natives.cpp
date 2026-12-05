@@ -1588,9 +1588,11 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         if (const std::optional<db::ModPicture> p = g->database->db->mod_picture(path); p && !p->disc.empty()) return read(p->disc);
         return file;
     };
-    // The dealers' lists with the mods' cars as the file is read (mod_car_lists.cpp).
+    // The dealers' lists with the mods' cars, the wheel shop's with the mods' wheels, as the file is read (mod_car_lists.cpp,
+    // mod_wheel_lists.cpp).
     rt.vm().after_load = [g = n.get(), r](Vm& vm, const std::string& name, const std::shared_ptr<script::Module>& into) {
         if (name.size() >= 8 && name.compare(name.size() - 8, 8, "_carlist") == 0) add_mod_cars_to_lists(*g, into);
+        add_mod_wheels_to_lists(*g, into);
         add_mod_makers_to_menus(*g); // (once Gran Turismo mode's script made its NationData)
         shorten_tune_shop_wait(*r, vm);
     };
@@ -1598,6 +1600,8 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
     if (const Database& d = n->db(); d.program.known() && d.program.release() == sim::Release::Japan) {
         // (the console's language: the menus')
         s->unit_language = language_number(rt.language()) >= 0 ? rt.language() : std::string("JP");
+        // A new game's language (Option +0x0C) is the program's language as well (0x42EEC0); a game loaded brings its own.
+        s->options["language"] = s->unit_language;
         if (language_number(s->option_text("language_for_unit")) < 0) s->options["language_for_unit"] = s->unit_language;
         s->units_by_language(s->option_text("language_for_unit"));
     }

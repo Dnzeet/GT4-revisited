@@ -2,6 +2,7 @@
 
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/formats/db/mod_makers.h"
+#include "gt4r/formats/db/mod_wheels.h"
 #include "gt4r/formats/db/specdb_prologue.h"
 
 #include "base/log.h"
@@ -245,7 +246,7 @@ const ModMakers& SpecDb::mod_makers() {
 std::optional<ModPicture> SpecDb::mod_picture(std::string_view path) {
     if (const std::optional<ModCars::Picture> p = mod_cars().picture(path)) return ModPicture{p->disc, p->png};
     if (const std::optional<ModCars::Picture> p = mod_makers().picture(path)) return ModPicture{p->disc, p->png};
-    return std::nullopt;
+    return mod_wheels().picture(path);
 }
 
 // The mods' cars are worked out from the tables as the disc has them; then what they add goes into every table, label list
@@ -265,13 +266,34 @@ void SpecDb::prepare_mods() {
                 m = ModCars();
             }
     mods_ = std::make_unique<ModCars>(std::move(m));
+    // The mods' wheels: against the disc's WHEEL labels and row size.
+    ModWheels w;
+    if (!prologue_) try {
+            std::optional<Labels> disc_labels;
+            if (const std::optional<Bytes> file = read_(folder_ + "WHEEL.idi")) disc_labels = Labels::parse(*file);
+            size_t row_size = 0;
+            if (const auto it = tables_.find("WHEEL"); it != tables_.end() && it->second) row_size = it->second->row_size();
+            else if (const std::optional<Bytes> file = read_(folder_ + "WHEEL.dbt")) row_size = Table::parse(*file).row_size();
+            w = ModWheels::build(read_, disc_labels ? &*disc_labels : nullptr, row_size);
+            for (const ModWheelStatus& s : w.statuses())
+                if (!s.loaded()) LOG_WARN("Mod wheel %s (%s): %s", s.label.c_str(), s.mod.c_str(), s.error.c_str());
+        } catch (const std::exception& e) {
+            LOG_WARN("Mod wheels: %s", e.what());
+            w = ModWheels();
+        }
+    wheels_ = std::make_unique<ModWheels>(std::move(w));
     for (auto& [name, t] : tables_)
-        if (t) mods_->extend(name, *t);
+        if (t) mods_->extend(name, *t), wheels_->extend(name, *t);
     for (auto& [name, l] : labels_)
-        if (l) mods_->extend(name, *l);
+        if (l) mods_->extend(name, *l), wheels_->extend(name, *l);
     for (auto& [name, s] : strings_)
         if (s) mods_->extend(name, *s);
     mods_state_ = 2;
+}
+
+const ModWheels& SpecDb::mod_wheels() {
+    prepare_mods();
+    return *wheels_;
 }
 
 const ModCars& SpecDb::mod_cars() {
@@ -368,6 +390,7 @@ const Table* SpecDb::table(const std::string& name) {
         if (const std::optional<Bytes> file = read_(folder_ + file_name + ".dbt")) t = Table::parse(*file);
         if (t && prologue_) t = prologue::to_gt4(name, *t, *this);
         if (t && mods_) mods_->extend(name, *t);
+        if (t && wheels_) wheels_->extend(name, *t);
         it = tables_.emplace(name, std::move(t)).first;
     }
     return it->second ? &*it->second : nullptr;
@@ -381,6 +404,7 @@ const Labels* SpecDb::labels(const std::string& name) {
         if (const std::optional<Bytes> file = read_(folder_ + (prologue_ ? prologue::file_name(name) : name) + ".idi")) l = Labels::parse(*file);
         if (l && prologue_) l = prologue::to_gt4(std::move(*l));
         if (l && mods_) mods_->extend(name, *l);
+        if (l && wheels_) wheels_->extend(name, *l);
         it = labels_.emplace(name, std::move(l)).first;
     }
     return it->second ? &*it->second : nullptr;

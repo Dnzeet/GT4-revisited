@@ -16,6 +16,7 @@
 #include "gt4r/race/simulation.h"
 #include "race/lamp_glows.h"
 #include "race/occluder.h"
+#include "race/wheel_fx.h"
 #include "gt4r/formats/model/model_script.h"
 #include "render/gpu_model.h"
 #include "render/view3d.h"
@@ -34,6 +35,13 @@ namespace render = gt3r::render;
 int lamp_power(float power, float factor);
 // A wheel's level of detail in Prologue (0x412918): by its size on screen, 0 .. 3.
 int prologue_wheel_detail(float proj_x, float bound_radius, float depth);
+
+// Whether a car's own body (`body`, in the body's frame) hides both faces of a rim (`disc`, in the wheel's frame; `rim_to_body`
+// takes that frame to the body's) from the eye (`eye`, in the body's frame): no sight line from the eye reaches the face's centre
+// or the points on two rings of it (a twelfth of a turn apart at 0.95 of the radius, a sixth at a half). A spinning showroom
+// rim hidden so is drawn once, without its spin blur's copies, which would not show (the chase and roof views' own car).
+// The body alone stands in the way: a point the tire covers counts as seen. No body or no disc: not hidden.
+bool rim_hidden(const gt3r::race::Occluder& body, const gt3r::race::RimDisc& disc, const render::Mat4& rim_to_body, const render::Vec3& eye);
 
 class CarVisual {
 public:
@@ -229,6 +237,8 @@ private:
     // blur's filter (render::DrawItem::spin_mask_shape) for the face on the -x side [0] and the +x side [1].
     std::array<std::unique_ptr<render::GpuModel>, 4> showroom_wheels_;
     std::array<std::array<std::unique_ptr<render::GpuModel>, 2>, 4> spin_masks_;
+    // Their rims' discs (in the wheel's frame): where rim_hidden looks for a sight line.
+    std::array<gt3r::race::RimDisc, 4> rim_discs_;
     // The body's shape thrown flat along the light (model 1) and the shadow under the car (model 2):
     // as read, to recolor, and as drawn.
     // ... and the headlamps' light on the road (model 3), drawn when the course asks for it.

@@ -6,6 +6,8 @@
 #include "gt4r/formats/db/race_events.h"
 #include "gt4r/formats/db/race_labels.h"
 #include "gt4r/menu/font.h"
+#include "gt4r/menu/game.h"
+#include "gt4r/menu/image_pack.h"
 #include "gt4r/menu/kanji_font.h"
 #include "gt4r/menu/runtime.h"
 #include "gt4r/menu/text_table.h"
@@ -254,4 +256,45 @@ TEST(disc_regions_europe_options_language) {
     CHECK(rt->wanted_project().empty() && rt->advance());
     rt->settle();
     CHECK(rt->project() && rt->project()->name() == "option" && rt->project()->language() == "FR" && page_of(*rt) == "OptionRoot");
+}
+
+// Japan's new game: its language (Option +0x0C) is the console's, as language_for_unit is (Japan's reset 0x42EEC0 copies the
+// program's language into both); the other releases' defaults keep "US". The game's language picks the race display's pack.
+TEST(regions_japan_new_game_language) {
+    menu::GameState us;
+    us.option_defaults("us");
+    CHECK(us.option_text("language") == "US" && !us.options.count("language_for_unit"));
+    menu::GameState jp;
+    jp.unit_language = "JP";
+    jp.option_defaults("jp");
+    CHECK(jp.option_text("language") == "JP" && jp.option_text("language_for_unit") == "JP" && jp.option_text("unit_velocity") == "KMPH");
+}
+
+// On Japan's disc a new game's language is JP, and that language's race display pack (race_display/gt4/JP/display.gpb) has
+// every dial face the program's tables name (the disc's US pack lacks speed_240km, rev_7000 and six others: docs/formats/
+// race_display.md "In other builds").
+TEST(disc_regions_japan_race_display_language) {
+    Disc* d = release_disc("SCPS_170.01");
+    if (!d) SKIP("needs Gran Turismo 4 (Japan), SCPS-17001 (GT4R_DISC)");
+    std::unique_ptr<menu::Runtime> rt = runtime_of(*d);
+    rt->boot();
+    rt->start_project(rt->first_project());
+    rt->settle();
+    const std::string language = rt->game().option_text("language");
+    std::printf("  a new game's language %s, language_for_unit %s\n", language.c_str(), rt->game().option_text("language_for_unit").c_str());
+    CHECK(language == "JP" && rt->game().option_text("language_for_unit") == "JP");
+    const gt3r::Volume::Entry* e = d->volume().find("race_display/gt4/" + language + "/display.gpb");
+    CHECK(e != nullptr);
+    if (!e) return;
+    const Bytes file = d->volume().read(*e);
+    const menu::ImagePack pack = menu::ImagePack::parse(file);
+    const std::shared_ptr<const gt3r::CoreImage> image = d->program_image();
+    std::vector<race::DialFace> faces = race::read_rev_faces(image->program, image->load_address);
+    for (const race::DialFace& f : race::read_speed_faces(image->program, image->load_address, false)) faces.push_back(f);
+    CHECK(faces.size() > 8);
+    for (const race::DialFace& f : faces) {
+        const bool there = pack.find("image/" + f.picture + ".png") != nullptr;
+        if (!there) std::printf("  %s missing\n", f.picture.c_str());
+        CHECK(there);
+    }
 }

@@ -414,6 +414,7 @@ std::string App::open_disc(const std::string& path) {
     disc_ = std::move(disc);
     disc_->prepare_program(); // (on a thread: the menus and the races read its tables)
     vfs_ = std::make_unique<gt3r::Vfs>(&disc_->volume());
+    vfs_->set_wheel_dirs({"wheel/lod/", "wheel/menu/"}); // (mod wheels' rims served where the disc keeps its: formats/db/mod_wheels.h)
     vfs_->scan_mods(mods_dir(), &config_);
     use_texture_packs();
     // Remembered as an absolute path, so a launch from another folder finds it.
@@ -714,7 +715,11 @@ SDL_AppResult App::iterate() {
                 if (drive.held & (1u << b)) ov.buttons |= u16(1u << b), ov.pressure[b] = 255;
             ov.connected = ov.buttons != 0 || drive.steer != 0 || drive.sticks[0] != 0 || drive.sticks[1] != 0 || drive.sticks[2] != 0 || drive.sticks[3] != 0;
             if (player == 0) menu_pad_ = ov;
-            if (player == 0 && !ov.connected && touch_ui_) ov = touch_.controls().pad(); // (the on-screen controls when no script plays)
+            if (player == 0) touch_camera_ = false;
+            if (player == 0 && !ov.connected && touch_ui_) { // (the on-screen controls when no script plays)
+                ov = touch_.controls().pad();
+                touch_camera_ = input::take_touch_camera(touch_.controls(), ov);
+            }
             input_->set_overlay(player, ov);
         }
         for (unsigned b = 0; b < 16; ++b)

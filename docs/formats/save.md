@@ -48,8 +48,9 @@ same folder written here goes back onto a card the same way.
 
 ## A card image
 
-An 8 MB card image (`.ps2`, `.mcd`; with or without the 16 spare bytes a page) is read and made
-by the shared engine's card layout (`formats/ps2/memcard.h`); `src/gt4r/save/card_image.*`:
+A card image (`.ps2`, `.mcd`; with or without the 16 spare bytes a page) is read at any size,
+8 MB or the 16, 32 and 64 MB cards emulators make (the superblock's cluster count gives it), and
+made as an 8 MB card, by the shared engine's card layout (`formats/ps2/memcard.h`); `src/gt4r/save/card_image.*`:
 
 - **Into the game**: `gt4tool save <disc> import <image> <data>/memorycard` copies the image's
   `BASCUS-97328GAMEDATA` folder in; or put the image itself in `<data>/memorycard/`: when that

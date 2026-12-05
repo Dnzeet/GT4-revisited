@@ -1351,7 +1351,16 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         if (s.show_meter) impl_->draw_chase_panel(s);
         return;
     }
-    if (faded) return impl_->draw_words(s);
+    const auto draw_logo = [&] {
+        if (s.logo_opacity <= 0 || !impl_->course_logo.texture) return;
+        const EdgeScope bottom(1);
+        // The course's logo (member 0x11B0, its right bottom at (604, 441), color 0x80FFFFFF: RaceDisplay::vf9 0x39B9C8) under a
+        // replay's opening card, and in a standing start's opening on its own fader, not the display's (❓ its size: the
+        // picture's own, judged from the original's replay).
+        const Impl::Picture& logo = impl_->course_logo;
+        impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 1, 1}, logo.w, logo.h, true), kNeutral, (s.replay ? s.opacity : 1.0f) * std::clamp(s.logo_opacity, 0.0f, 1.0f));
+    };
+    if (faded) return draw_logo(), impl_->draw_words(s);
     if (s.replay && s.replay_cover > 0) ui.fill(0, 0, ui.width(), ui.height(), Color{0, 0, 0, u8(std::lround(255 * std::clamp(s.replay_cover, 0.0f, 1.0f)))});
     if (s.replay && s.card_opacity > 0) {
         // A replay's opening card (RaceDisplay::vf45, 0x39C838): the car's name in hb_24 at (320, 220),
@@ -1362,12 +1371,7 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
     }
     std::optional<EdgeScope> edge; // (the parts below at the top or the bottom of the picture)
     edge.emplace(1);
-    if (s.replay && s.logo_opacity > 0 && impl_->course_logo.texture) {
-        // The course's logo under the opening card, its right bottom at (604, 441) (❓ the place and
-        // size judged from the original's replay: the logo at its own size there).
-        const Impl::Picture& logo = impl_->course_logo;
-        impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 1, 1}, logo.w, logo.h, true), kNeutral, s.opacity * std::clamp(s.logo_opacity, 0.0f, 1.0f));
-    }
+    draw_logo();
     if (s.replay && s.caption_opacity > 0 && !s.caption_title.empty()) {
         // The music's caption at the bottom left: the piece's title, its artist smaller under
         // it (❓ the fonts, places and colour judged from the original's replay).

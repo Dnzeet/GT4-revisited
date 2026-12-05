@@ -29,6 +29,7 @@ MenuModels::~MenuModels() {
 }
 
 void MenuModels::begin_frame() {
+    ++shown_;
     for (auto& [w, f] : faces_) f.seen = false;
 }
 
@@ -105,7 +106,6 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
     render::DrawOptions o;
     for (float& k : o.clear) k = 0;
     o.composite_alpha = std::clamp(opacity, 0.0f, 1.0f);
-    o.repeated = true;
     o.sort_blended = true;
     o.lod = 0;
     menu_face3d::light(v, o);
@@ -114,8 +114,14 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
     items_.push_back({m, placed, 0});
     items_.back().sphere_map = true;
     const SDL_FRect shown = menu_face3d::on_screen(part, at, dst);
-    std::unique_ptr<render::View3D>& v3 = views_[&face];
-    if (!v3) v3 = std::make_unique<render::View3D>(*app_.gpu());
+    // A supersampled picture (render scale above 100%) is not kept once for each draw: the face's
+    // view, drawn once in the shown picture, takes the render scale; drawn again in it (the page
+    // drawn twice), the shared view at 100% (DrawOptions::repeated).
+    std::unique_ptr<render::View3D>& own = views_[&face];
+    if (!own) own = std::make_unique<render::View3D>(*app_.gpu());
+    render::View3D* v3 = own.get();
+    if (f.drawn == shown_) v3 = view_.get(), o.repeated = true;
+    f.drawn = shown_;
     if (const SDL_Point px = app_.menu_model_size(shown); px.x > 0) o.fixed_width = px.x, o.fixed_height = px.y;
     v3->draw(app_.renderer(), shown, view, proj, eye, items_, o);
 }

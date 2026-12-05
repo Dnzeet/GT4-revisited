@@ -438,8 +438,21 @@ public:
         // finders keep the race's.
         bool photo_map = true;
         const gt3r::render::ScreenBatch* vignette = nullptr;
+        // The free photo mode's (app/race_free_photo.h): the projection times `after` (its lens point's shear, race::photo_lens),
+        // moved by (`jitter_x`, `jitter_y`) of a pixel, the picture added to or shown from the view's running mean
+        // (DrawOptions::accumulate), and every car at its nearest detail.
+        gt3r::render::Mat4 after = gt3r::render::Mat4::identity();
+        float jitter_x = 0, jitter_y = 0;
+        gt3r::render::DrawOptions::Accumulate accumulate = gt3r::render::DrawOptions::Accumulate::Off;
+        bool full_detail = false;
     };
     void set_lens(std::optional<Lens> lens) { lens_ = std::move(lens); }
+    // The main view's running mean of pictures (the free photo mode's): how many it holds, a new one, its target freed, and the
+    // last picture read back (View3D::read_picture).
+    int accumulated() const;
+    void reset_accumulation();
+    void release_accumulation();
+    bool read_picture(std::vector<u32>& rgba, int& w, int& h);
     // A car stood still on the road at (x, z) of the course, `heading` in radians (Session::place_standing: the photo mode's 0x3C75F0).
     void stand_car(size_t car, float x, float z, float heading);
 

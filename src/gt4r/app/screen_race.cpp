@@ -67,6 +67,7 @@
 #include "gt4r/sim/race_tires.h"
 #include "gt4r/race/start_camera.h"
 #include "gt4r/race/start_rule.h"
+#include "gt4r/app/race_free_photo.h"
 #include "gt4r/app/race_photo.h"
 #include "gt4r/photo/film.h"
 #include "gt4r/photo/picture.h"
@@ -1279,6 +1280,7 @@ public:
                 return;
             }
             ++replay_at_;
+            note_shown_step();
             if (!rerun_) world_->animate_colors(kStep); // (a race run again animates them in its steps)
             step_replay_lines(replay_flow_.step(history_[replay_at_]));
             step_behind();
@@ -1477,6 +1479,7 @@ public:
         if (name_steps_ >= 0) ++name_steps_;
         step_ghost(ev, hold);
         ++ran_steps_;
+        note_shown_step();
         // A race that is not recorded (another player's cars from his machine) keeps its states for its replay, its first
         // ten minutes.
         if (!world_->recordable() && history_.size() < kStatesKept) {
@@ -1884,6 +1887,7 @@ public:
                     if (const auto sk = photo::film::figure_of(*b, c.params.ground_at, st.right, st.up, st.forward, *base)) world_->set_driver_skeleton(i, seat, *sk);
                 }
             }
+        shown_past_.clear();
         replaying_ = !history_.empty(), replay_done_ = false, replay_at_ = 0, rerun_ = false; // (a film: its frames' states alone)
         prev_cars_.clear();
     }
@@ -1987,7 +1991,7 @@ public:
             world_->play_record(*record_);
             world_->begin_colors(float(flow_.hold_total()) / 60);
             history_.clear(), pit_history_.clear();
-            rerun_ = rerun_more_ = true, replay_at_ = 0;
+            rerun_ = rerun_more_ = true, replay_at_ = 0, shown_past_.clear();
             extend_replay();
             if (history_.empty()) {
                 rerun_ = false;
@@ -2008,7 +2012,7 @@ public:
             if (page) world_->quiet();
             else sound->replay();
         }
-        replay_at_ = 0; // (the replay's first picture: the run's first step)
+        replay_at_ = 0, shown_past_.clear(); // (the replay's first picture: the run's first step)
         // The race's count again over the recorded states (the display's place, laps and times), from its start.
         // Its lap and section lines from that count (the gaps to the first car through each line counted anew).
         split_prev_.clear(), split_first_.clear(), split_through_.clear(), lap_first_.clear(), laps_seen_.clear(), lap_through_.clear();
@@ -2956,6 +2960,111 @@ public:
         return pose;
     }
 
+    // ---- The free photo mode (app/race_free_photo.h): what it asks of the race. Its past: the cars of the last steps shown
+    // (shown_past_, a second's, the newest the step shown now), live or in a replay.
+    void note_shown_step() {
+        const std::span<const race::CarState> now = shown();
+        std::vector<race::CarState> cars;
+        if (shown_past_.size() > 60) cars = std::move(shown_past_.front()), shown_past_.pop_front(); // (no allocation once full)
+        cars.assign(now.begin(), now.end());
+        shown_past_.push_back(std::move(cars));
+    }
+    // The past's last step when it is the step shown (none: no past, or another step shown since).
+    std::optional<size_t> free_photo_step() const {
+        const std::span<const race::CarState> now = shown();
+        if (shown_past_.empty() || shown_past_.back().size() != now.size() || now.empty()) return std::nullopt;
+        const race::CarState& a = shown_past_.back()[0];
+        if (a.position.x != now[0].position.x || a.position.y != now[0].position.y || a.position.z != now[0].position.z) return std::nullopt;
+        return shown_past_.size() - 1;
+    }
+    // How far back the past reaches, steps.
+    float free_photo_earliest() const {
+        const std::optional<size_t> s = free_photo_step();
+        return s ? -float(*s) : 0.0f;
+    }
+    // Car `car` `t` steps from the step shown (the steps' states between them).
+    race::CarState free_photo_car(size_t car, float t) const {
+        const std::span<const race::CarState> now = shown();
+        const std::optional<size_t> s = free_photo_step();
+        if (!s || t >= 0) return now[car];
+        const float at = float(*s) + std::max(t, -float(*s));
+        const size_t i0 = size_t(std::floor(at)), i1 = std::min(i0 + 1, *s);
+        if (car >= shown_past_[i0].size() || car >= shown_past_[i1].size()) return now[car];
+        return race::blend_states(shown_past_[i0][car], shown_past_[i1][car], at - float(i0));
+    }
+    std::span<const race::CarState> free_photo_cars(float t) {
+        const std::span<const race::CarState> now = shown();
+        if (t >= 0 || !free_photo_step()) return now;
+        free_blend_.resize(now.size());
+        for (size_t i = 0; i < now.size(); ++i) free_blend_[i] = free_photo_car(i, t);
+        return free_blend_;
+    }
+    // Where the ray from `o` along unit `d` enters car `f`'s box (its bounds in its body's frame), within `max`.
+    std::optional<float> car_box_hit(size_t f, const race::CarState& st, const RVec& o, const RVec& d, float max) const {
+        const race::CarVisual& v = world_->visual(f);
+        const render::Mat4 body = v.body_matrix(st);
+        const RVec at = body.transform_point({0, 0, 0});
+        const RVec ax[3] = {body.transform_point({1, 0, 0}) - at, body.transform_point({0, 1, 0}) - at, body.transform_point({0, 0, 1}) - at};
+        const float lo[3] = {v.bounds_min().x, std::min(0.0f, v.bounds_min().y), v.bounds_min().z}, hi[3] = {v.bounds_max().x, v.bounds_max().y, v.bounds_max().z};
+        float t0 = 0, t1 = max;
+        const RVec rel = o - at;
+        for (int k = 0; k < 3; ++k) {
+            const float len2 = render::dot(ax[k], ax[k]);
+            if (len2 < 1e-8f) return std::nullopt;
+            const float p = render::dot(rel, ax[k]) / len2, q = render::dot(d, ax[k]) / len2;
+            if (std::fabs(q) < 1e-7f) {
+                if (p < lo[k] || p > hi[k]) return std::nullopt;
+                continue;
+            }
+            float a = (lo[k] - p) / q, e = (hi[k] - p) / q;
+            if (a > e) std::swap(a, e);
+            t0 = std::max(t0, a), t1 = std::min(t1, e);
+        }
+        if (t0 > t1 || t0 <= 0) return std::nullopt; // (from inside a car: not that car)
+        return t0;
+    }
+    RaceFreePhoto::Race free_photo_race() {
+        RaceFreePhoto::Race r;
+        r.world = world_.get();
+        r.followed = int(focus() < shown().size() ? focus() : 0);
+        r.earliest = free_photo_earliest();
+        r.draw = [this](Ui& ui, const SDL_FRect& rect, const race::ViewPose& pose, const RaceWorld::Lens& lens, float t) {
+            auto grade = picture_settings(true).grade();
+            if (const gt3r::race::SunParams& env = world_->course().env(); env.has_env && env.grade)
+                grade = race::correction_grade(env.grade_g.data(), env.grade_black, env.grade_white, env.saturation, 235), grade.on = true;
+            world_->set_grade(grade);
+            world_->set_trail(0);
+            world_->set_dissolve(false, 0, false);
+            race::EffectView fx;
+            fx.replay = true;
+            world_->set_effects(fx, effect_settings_);
+            world_->set_lens(lens);
+            world_->render(ui, rect, free_photo_cars(t), pose, focus(), -1);
+            world_->set_lens(std::nullopt);
+        };
+        r.car_matrix = [this](int car, float t) {
+            const size_t c = size_t(std::max(car, 0)) < shown().size() ? size_t(std::max(car, 0)) : 0;
+            return world_->visual(c).body_matrix(free_photo_car(c, t));
+        };
+        r.hit = [this](const RVec& o, const RVec& d, float max) -> std::optional<std::pair<float, int>> {
+            const gt3r::race::Occluder& occ = world_->course().occluder();
+            float best = occ.empty() ? max : occ.nearest(o, d, max);
+            int car = -1;
+            const std::span<const race::CarState> cars = shown();
+            for (size_t i = 0; i < cars.size() && i < world_->car_count(); ++i)
+                if (const std::optional<float> t = car_box_hit(i, cars[i], o, d, best); t && *t < best) best = *t, car = int(i);
+            if (best >= max) return std::nullopt;
+            return std::pair<float, int>{best, car};
+        };
+        const course::Runway* road = &world_->course().road();
+        r.ground = [road](float x, float z, float from) -> std::optional<float> {
+            float y = 0;
+            return road->height_at(x, z, from, y) ? std::optional<float>(y) : std::nullopt;
+        };
+        return r;
+    }
+    race::ViewPose free_photo_from() { return current_pose(shown(), false); }
+
     // ---- The photo pause (app/race_photo.h): what it asks of the race.
 
     // The followed car's box corner `i` (0 .. 7) in course space, its height and length grown by `up`, `low` and `ahead`.
@@ -3337,7 +3446,8 @@ private:
     bool music_off_ = false;
     bool tv_valid_ = false, snapshot_ = false;
     // The last step but one, for frames shown between steps.
-    std::vector<race::CarState> prev_cars_, blended_;
+    std::deque<std::vector<race::CarState>> shown_past_; // the free photo mode's past (note_shown_step)
+    std::vector<race::CarState> prev_cars_, blended_, free_blend_; // (free_blend_: the free photo mode's cars at a picture's time)
     race::DriveCamera camera_prev_;
     race::StartCamera start_prev_;
     race::ViewPose tv_prev_;
@@ -3798,6 +3908,7 @@ public:
     bool view_fills_narrow() const override { return race_ != nullptr && !quick_; } // (the race's menus: at 4:3 at least)
     // The driving controls while the player drives, the pad over the race's menus and pauses, none over Drive's lists (tapped).
     gt3r::TouchLayout touch_layout() const override {
+        if (race_ && free_photo_) return gt3r::TouchLayout::Photo;
         return !race_ ? gt3r::TouchLayout::None : playing() ? gt3r::TouchLayout::Driving : gt3r::TouchLayout::Menu;
     }
     bool touch_nitrous() const override { return playing() && race_->world().nitrous_share(0).has_value(); } // (its meter shown)
@@ -3808,6 +3919,7 @@ public:
     // held still, which are used.
     bool touch_fades() const override {
         if (quick_) return race_ && guide_page_ && !guide_told_;
+        if (free_photo_) return true; // (the photo mode's controls fade off the picture; SAVE stays)
         return race_ && race_->viewing() && !paused_ && !replay_paused_ && !results_shown();
     }
     bool back_is_start() const override { return playing(); } // (Android's back while driving: the pause, never the reverse gear)
@@ -3875,6 +3987,11 @@ public:
             }
             return;
         }
+        if (free_photo_) {
+            free_photo_->update(app, m, dt);
+            if (free_photo_->closed()) free_photo_.reset();
+            return;
+        }
         if (photo_) return update_photo(app, m, dt);
         // A replay's and a demonstration's keys; Select holds it still (SimplePause: Select again goes on), or opens the photo pause
         // in the Replay Theater and the photo drive (PhotoPause, RaceBasic::vf149 0x38B0E0 with the race's +0xE404).
@@ -3885,6 +4002,7 @@ public:
                 replay_paused_ = !replay_paused_;
                 race_->pause_sound(replay_paused_);
             }
+            if (replay_paused_ && m.pressed(PadButton::R3) && free_photo_allowed()) return open_free_photo(app);
             if (replay_paused_) return;
             race::ReplayPad pad;
             const int v = m.pressed(PadButton::Up) ? -1 : m.pressed(PadButton::Down) ? 1 : 0;
@@ -4102,9 +4220,15 @@ public:
             return;
         }
         const Uint64 t0 = SDL_GetTicksNS();
+        if (free_photo_) {
+            free_photo_->render(app, ui, {0, 0, ui.width(), float(Ui::kHeight)});
+            last_frame_ns_ = 0;
+            return;
+        }
         if (photo_) {
             // The photo pause: its finder and movie; the photo's page over them.
             photo_->render(ui);
+            if (!photo_saving_ && !photo_->developing() && free_photo_allowed()) draw_free_photo_hint(ui);
             if (photo_saving_ && menus_) {
                 const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
                 if (!painter_) painter_ = make_menu_painter(app);
@@ -4328,9 +4452,11 @@ public:
                 ui.text_center(Ui::kHeight / 2 + 6, Ui::expand_prompts("{Start}: go on   {Triangle}: leave the race"), colors::kDim);
             }
             if (!online_) draw_song(app, ui, true);
+            if (free_photo_allowed()) draw_free_photo_hint(ui);
         } else if (song_shown_ > 0) {
             draw_song(app, ui, false);
         }
+        if (!paused_ && replay_paused_ && free_photo_allowed()) draw_free_photo_hint(ui); // (a replay held still)
         // Frame times: the work of this frame, and the time from the last frame to this one.
         const Uint64 now = SDL_GetTicksNS();
         const double work = double(now - t0 + step_ns_) / 1e6;
@@ -4678,6 +4804,24 @@ private:
         pit_->navigate(true, false); // (0x3DCC50: the movie's +0x18 set, +0x14 clear)
     }
 
+    // ---- Ours: the free photo mode (app/race_free_photo.h): R3 in a replay held still, in the photo pause and in the race's
+    // pause of an offline race; never online, in a demonstration, the race's menus or a film's development.
+    bool free_photo_allowed() const {
+        if (!race_ || online_ || quick_ || demo_ || attract_ || race_->demonstrating() || !race_->has_run()) return false;
+        if (photo_) return !photo_->developing();
+        return race_->viewing() ? replay_paused_ : paused_;
+    }
+    void open_free_photo(App& app) {
+        free_photo_ = std::make_unique<RaceFreePhoto>(app, race_->free_photo_race(), race_->free_photo_from());
+    }
+    // Where it opens from: "R3 photo mode" at the top's middle (clear of the race display's corners and its time).
+    void draw_free_photo_hint(Ui& ui) const {
+        const std::string hint = Ui::expand_prompts("{R3} photo mode");
+        const float w = std::ceil(Ui::text_width(hint)) + 16, x = std::floor((ui.width() - w) / 2);
+        ui.fill(x, 6, w, 18, Color{0, 0, 0, 150});
+        ui.text(x + 8, 11, hint, colors::kText);
+    }
+
     // ---- The photo pause (app/race_photo.h): the Replay Theater's replays and the photo drive's (0x10CA50, 0x11ABE0 set it as the
     // race's second pause, +0xE404), Select in a replay or in the photo drive's B-spec run.
     // The race's mode on a photo's record (+0xD8: the race's +0xD68; ✔ 13 in the original's photo drive).
@@ -4751,6 +4895,13 @@ private:
         photo_saving_ = false;
     }
     void update_photo(App& app, const MenuInput& m, double dt) {
+        // R3: the free photo mode instead (the replay then held still, as Select holds it).
+        if (!photo_saving_ && !photo_->developing() && m.pressed(PadButton::R3) && free_photo_allowed()) {
+            photo_.reset();
+            replay_paused_ = true;
+            race_->pause_sound(true);
+            return open_free_photo(app);
+        }
         if (photo_saving_) {
             // The photo's page (photo_save with "filmphoto": START saves it, Square goes back to the camera).
             try {
@@ -4933,6 +5084,8 @@ private:
             }
             return;
         }
+        // Ours: R3 the free photo mode over the race held still; it comes back to this pause.
+        if (m.pressed(PadButton::R3) && free_photo_allowed()) return open_free_photo(app);
         // Ours: L1 / R1 skip the race song shown under the entries (the paused music stays silent until the race goes on).
         if (app.show_song()) {
             const int pressed = m.pressed(PadButton::R1) ? 1 : m.pressed(PadButton::L1) ? -1 : 0;
@@ -6335,6 +6488,7 @@ private:
     bool attract_ = false; // a recorded race the title's time-out plays (RaceStart::attract)
     bool replay_paused_ = false; // a replay held still (Select)
     std::unique_ptr<RacePhotoPause> photo_; // the photo pause (Select in the Replay Theater and the photo drive)
+    std::unique_ptr<RaceFreePhoto> free_photo_; // ours: the free photo mode (R3 from a held replay, the photo pause, the race's pause)
     bool photo_saving_ = false;             // its photo's page (photo_save) up
     bool photo_drive_replayed_ = false;     // the photo drive's run has gone on into its replay
     std::optional<photo::film::Film> film_; // a film being developed (the sequence photo_develop)

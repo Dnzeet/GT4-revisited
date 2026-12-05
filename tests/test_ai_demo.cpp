@@ -8,6 +8,7 @@
 #include "gt4r/formats/course/runway_gtrw.h"
 #include "gt4r/formats/db/race_events.h"
 #include "gt4r/formats/replay/demonstration.h"
+#include "gt4r/race/demonstration_run.h"
 #include "gt4r/save/codec.h"
 #include "gt4r/sim/ai/demo_driver.h"
 #include "gt4r/sim/ai/run.h"
@@ -118,6 +119,45 @@ TEST(ai_demo_played_as_the_program) {
     CHECK((rest) == (theirs.rest_step));
     CHECK(worst < 0.02f);
     CHECK(worst_speed < 0.01f);
+}
+
+// B-8's recording (the same file under every region's name) names its car by the Japanese database's rows (the Roadster, car
+// 498): the Japanese database builds it, the US database files that car under other rows and builds nothing from them. There the
+// demonstration runs the test's own car (the event's, miata_j_lim_91) and, as on the Japanese disc, starts as the test does:
+// on the move in the run-up to the section's start (Motegi's, 3133.7 m), handed over there.
+TEST(ai_demo_car_not_in_the_database) {
+    size_t seen = 0;
+    for (const std::unique_ptr<Disc>& d : test::discs()) {
+        Disc* disc = d.get();
+        if (disc->info().game != Game::GT4) continue;
+        const sim::Program program = sim::Program::load(*disc);
+        if (!program.known() || (program.release() != sim::Release::Us && program.release() != sim::Release::Japan)) continue;
+        ++seen;
+        const bool us = program.release() == sim::Release::Us;
+        db::SpecDb sdb = sim::ai::open_specdb(*disc);
+        const auto b8 = sim::ai::DemoRun::load(*disc, program, us ? "usl0b0008" : "jpl0b0008");
+        const auto b1 = sim::ai::DemoRun::load(*disc, program, us ? "usl0b0001" : "jpl0b0001");
+        CHECK(b8.has_value() && b1.has_value());
+        if (!b8 || !b1) continue;
+        CHECK((sim::ai::builds_on(sdb, program, b8->entries()[0].equipment)) == (!us));
+        CHECK(sim::ai::builds_on(sdb, program, b1->entries()[0].equipment));
+
+        float first_v = -1, first_speed = -1;
+        race::DemonstrationOptions opt;
+        opt.on_step = [&](size_t step, const sim::Session& s) {
+            if (step == 0) first_v = s.cars()[0].course_v, first_speed = s.cars()[0].speed;
+        };
+        const race::DemonstrationRun r = race::run_demonstration(*disc, sdb, b8->label, opt);
+        std::printf("  %s: own car %d, first step at %.1f m, %.1f km/h; %s %d ms\n", b8->label.c_str(), int(r.own_car), double(first_v), double(first_speed) * 3.6,
+                    r.fail ? "failed" : "timed", r.ended_ms);
+        CHECK(r.ran && r.error.empty());
+        CHECK((r.own_car) == (us));
+        CHECK((r.course) == (std::string("motegi")));
+        CHECK(first_v > 3000 && first_v < 3133.7f);
+        CHECK(std::fabs(first_speed * 3.6f - 80) < 1);
+        if (!us) CHECK((r.ended_ms) == (15163));
+    }
+    if (seen == 0) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
 }
 
 // The writer: every recording of the disc read and written again is the file's own bytes (the stream's bits, the header, the cipher

@@ -241,6 +241,16 @@ and the missions' the car's own, a speed of 0 being place 0's (0x3F7090 / 0x3F70
 On the US disc 40 section tests and 9 Super License laps start moving (8.3 to 55.6 m/s), IB-12 stands on the driving line
 (kind 1 without a speed), the rest stand on the grid. A race with a speed for car 0 has no start's hold (virtual 10, 0x3F6090).
 
+**A section test's demonstration** starts as the test does: the recording's race is set up as the test's (its row's distance and
+speed, the section's start), so car 0 starts on the move in the run-up, its driver drives it to the section's start and the
+recording's records drive it from there (✔ ours: B-8 at Motegi, 80 km/h at 3033 m before the section's start at 3133.7 m, timed
+15.163 s on the Japanese disc). A recording names each car's parts by the database's row numbers (the entry's equipment,
+formats/replay.md). B-8's file is the same on every region's disc and names the Japanese database's rows of its Roadster (car
+498, chassis 1858, engine 1828); the US database keeps that car as `miata_j_lim_91` under other rows (631, 1991, 1961) and has
+no rows of those numbers, so no car is built from them. Ours then runs the test's own car (the event's, the first of its pool)
+with the recording's place, gearbox and aids (`sim::ai::builds_on`): ✔ the app's US B-8 demonstration timed 15.253 s; the headless
+run (`gt4tool race <disc> demos us`) fails it on four wheels off at step 635. ❓ The original's US B-8 demonstration is not seen.
+
 **The photo drive's start** (RaceGTmode, 0x11ABE0, on the single player's conductor; its race label `photo_drive` names its
 `RACE` row): the row gives car 0 a distance of -30 m (+0x14) and a speed of 30 km/h (+0x42), the only row not a test's or a
 mission's that does (US disc). The single player's virtual 30 (0x347618) takes a car's own distance and speed when both are given
@@ -677,7 +687,7 @@ engine's Gran Turismo 3 code). The player notices them roughly in this order.
 | Laps, crossings, times, finish, the order | `race_flow.*` | GT4 (0x358608, vf21 0x357B98 with the time limit 0x34C158, the order 0x365BC0 / 0x3659E8; the results' rows by kind 0 and 1, 0x3E0030 / 0x3E00B0) | |
 | License tests' rules | `license_rules.*` (`stopped_in_box`, `license_step`), `judge_license` | GT4 (0x3F8D70, 0x369888 → vf49, 0x35FE80; the stop in the box at or under 1 km/h, the share of the step before it; cones judged a step after they moved); the hits' strengths from the simulation's contact (its sum per step, not the program's per hit), the mass P +0x48 | the hit records 0x350530 |
 | Cones and boards knocked about | `gadget_bodies.*` | GT4 (0x3E2B28 with 0x3E3748 / 0x3E3840, 0x3E44E8 / 0x3E4708, 0x3E3C48 / 0x3E3ED0 / 0x3E43B8, 0x3E5108, set-up 0x3E2710; course.md "Cones and boards: the bodies") in host floats; the road query and the car boxes' extents judged | the road query 0x3E5A30; the car record's box extents (+0x48C .. +0x494) |
-| The demonstrations | `screen_race.cpp` `begin_demo`, `sim/ai/demo_driver.*`; headless `race/demonstration_run.*` (`gt4tool race <disc> demos us`) | GT4 (the recordings on our own race: starts, hold, run-up by the driver, rules, cones). ✔ 69 of the 70 US tests with a recorded time end on it to the millisecond (B-6 is 34 ms early, as in the program's own run of the file). B-8's car is not in the US database; 14 files record no time | |
+| The demonstrations | `screen_race.cpp` `begin_demo`, `sim/ai/demo_driver.*`; headless `race/demonstration_run.*` (`gt4tool race <disc> demos us`) | GT4 (the recordings on our own race: starts, hold, run-up by the driver, rules, cones). ✔ 69 of the 70 US tests with a recorded time end on it to the millisecond (B-6 is 34 ms early, as in the program's own run of the file). B-8's recording names the Japanese database's car, run as the test's own on the US disc ("A section test's demonstration"); 14 files record no time | |
 | The disc's recorded races (the Replay Theater's Demo tab) | `screen_race.cpp` `load_recorded_race`, `play_demo`; headless `race/recorded_race.*` | GT4: the race set up from the file (replay.md): start, cars, drivers, pit stops; a pad run by its records, a B-spec run by its driver and the recorded commands, a free run from the recorder's moment. ✔ All thirteen of the US disc's end on their recorded times and best laps, in the app too | the replay's own play list (+0x148) |
 | A run of ours kept as the program's, a card's replay file played | `race/race_recording.*`, `formats/replay/demonstration.*` (`encode`), `screen_race.cpp` `recording`, `begin_behind`; `gt4tool race <disc> recording` | GT4: the recorder's stream, the race's header, the cipher and the card's scrambling (replay.md "A replay of ours"); arcade single races and license tests. Ours: the saved replay file round it (states, details) |
 | Free runs: time trial, free run, Gran Turismo mode's practice | `screen_race.cpp` `free_run`, `apply_course_start`, `Session::count_rolling` | GT4 (DynamicsConductorFreeRun: vf30 0x3F5670 the run-up, vf14 the hand-over, vf37 no laps) | |

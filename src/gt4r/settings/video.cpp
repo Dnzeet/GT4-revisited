@@ -69,6 +69,7 @@ Video Video::load(const gt3r::IniDocument& c) {
         const std::string t = gt3r::to_lower(gt3r::trim(*a));
         v.aspect = t == "16:9" ? gt3r::platform::Aspect::Wide : t == "4:3" ? gt3r::platform::Aspect::Classic : gt3r::platform::Aspect::Fill;
     }
+    v.split_side_by_side = gt3r::to_lower(gt3r::trim(c.get(kSection, "split_screen").value_or("stacked"))) == "side_by_side";
     const std::string gpu = gt3r::to_lower(c.get(kSection, "gpu").value_or("auto"));
     v.gpu = gpu == "gles" ? Gpu::Gles : gpu == "gles_driver" ? Gpu::GlesDriver : gpu == "off" || gpu == "0" ? Gpu::Off : Gpu::Automatic;
     return v;
@@ -96,6 +97,7 @@ void Video::save(gt3r::IniDocument& c) const {
         else c.remove(kSection, "gamma");
     }
     if (aspect != was.aspect) c.set(kSection, "aspect", gt3r::platform::aspect_value(aspect));
+    if (split_side_by_side != was.split_side_by_side) c.set(kSection, "split_screen", split_side_by_side ? "side_by_side" : "stacked");
     if (gpu != was.gpu) c.set(kSection, "gpu", gpu_value(gpu));
 }
 

@@ -48,6 +48,7 @@ TEST(settings_video_round_trip) {
     v.fullscreen = true, v.vsync = false, v.limit_60fps = true, v.show_fps = true, v.dynamic_resolution = true, v.sharp_menu_models = false, v.texture_packs = false, v.quick_loading = false;
     v.showroom_wheels = !v.showroom_wheels;
     v.msaa = 8, v.anisotropy = 16, v.render_scale = 1.25f, v.gamma = 1.15f, v.aspect = gt3r::platform::Aspect::Classic, v.gpu = Gpu::Gles;
+    v.split_side_by_side = true;
     v.save(ini);
     CHECK(Video::load(ini) == v);
     CHECK(Video::load(gt3r::IniDocument::parse(ini.serialize())) == v);
@@ -79,6 +80,10 @@ TEST(settings_video_round_trip) {
         d.save(c);
         CHECK(c.get("video", "aspect").value_or("") == "16:9");
     }
+    // The two-player split: top and bottom unless side_by_side is written.
+    CHECK(!Video{}.split_side_by_side);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nsplit_screen = side_by_side\n")).split_side_by_side);
+    CHECK(!Video::load(gt3r::IniDocument::parse("[video]\nsplit_screen = wide\n")).split_side_by_side);
     CHECK(odd.gpu == Gpu::Off);
     CHECK(std::fabs(odd.gamma - 2.0f) < 1e-6f);
 }

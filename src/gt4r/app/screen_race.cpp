@@ -2194,9 +2194,14 @@ public:
     void enter_demo(bool bspec) {
         const std::vector<sim::Entry> entries = demo_run_->entries();
         std::vector<std::optional<WorldEntry>> over(world_->car_count());
+        std::optional<sim::Program> program;
+        if (disc_) program = sim::Program::load(*disc_);
         for (size_t i = 0; i < entries.size() && i < over.size(); ++i) {
             WorldEntry e = world_->setup().entries[i];
-            e.equipment = entries[i].equipment, e.grid_place = entries[i].grid_place;
+            // (a recorded car this disc's database does not build: the test's own, sim::ai::builds_on)
+            if (!program || !db_ || sim::ai::builds_on(*db_, *program, entries[i].equipment)) e.equipment = entries[i].equipment;
+            else LOG_INFO("Drive: the demonstration %s: car %zu is not in this disc's database; the test's own runs", demo_run_->label.c_str(), i);
+            e.grid_place = entries[i].grid_place;
             e.automatic = entries[i].automatic, e.asm_on = entries[i].asm_on, e.tcs_on = entries[i].tcs_on;
             e.wheel_aid = entries[i].wheel_aid, e.condition = entries[i].condition, e.driver = entries[i].driver;
             over[i] = e;

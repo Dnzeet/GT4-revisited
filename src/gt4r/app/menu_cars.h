@@ -76,7 +76,7 @@ private:
     };
     struct Face {
         std::weak_ptr<script::Heap> widget;
-        std::string car; // car_code#paint#wing#wheel
+        std::string car; // car_code#paint#wing#wheel: the one drawn (while another of the same car loads, the last one ready)
         bool seen = false;
         u64 stepped = 0; // the picture its motion was last stepped to
         std::string stream; // the model stream it stands in, "" : none

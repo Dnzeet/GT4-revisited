@@ -630,7 +630,7 @@ public:
         }
         settings_ = menu::settings_from(setup_.options);
         if (menus_) {
-            setup_.side_by_side = settings_.wide;
+            setup_.side_by_side = app.video().split_side_by_side; // (Settings > Display > Two-player split)
             for (size_t i = 0; i < kPlayers; ++i) setup_.choice[i] = player_choice(i);
         }
         if (!app.vfs()->exists("crs/" + setup_.course) && setup_.course.rfind("r_", 0) == 0) {

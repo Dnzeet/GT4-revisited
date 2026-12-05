@@ -6,6 +6,7 @@
 //   [video]
 //   fullscreen = off         ; on | off (F11 changes it too)
 //   aspect = fill            ; fill | 16:9 | 4:3 (a config without it, or with another word: fill)
+//   split_screen = stacked   ; stacked | side_by_side: a two-player race's halves (side by side needs a picture of 16:9 or wider)
 //   vsync = on               ; on | off
 //   limit_60fps = off        ; on: displays faster than 60 Hz get about 60 frames a second
 //   show_fps = off           ; on: the frames drawn a second in the top left corner
@@ -46,6 +47,8 @@ struct Video {
     std::optional<float> render_scale; // none: automatic
     float gamma = 1.0f;
     gt3r::platform::Aspect aspect = gt3r::platform::Aspect::Fill; // (16:9 and 4:3 are the player's choices)
+    // A two-player race's halves: one above the other, or side by side (a picture narrower than 16:9: above each other all the same).
+    bool split_side_by_side = false;
     Gpu gpu = Gpu::Automatic;
 
     bool operator==(const Video&) const = default;
@@ -59,6 +62,11 @@ struct Video {
 // display fill a screen squarer than 4:3); else (the menus' pages) never narrower than 4:3, with bars above and below.
 int picture_width(gt3r::platform::Aspect a, int pw, int ph, bool view);
 constexpr int kNarrowestView = 360; // 1:1
+// Whether a picture `width` UI units wide (360 tall) is a wide screen to the game (its option `wide_mode`: 16:9 rather than 4:3):
+// nearer 16:9's width than 4:3's.
+constexpr bool wide_picture(int width) {
+    return width * 2 >= gt3r::platform::kWideWidth + gt3r::platform::kClassicWidth;
+}
 
 // The frames a second to draw on a display of `hz` with the limit: every second, third ... refresh, as near 60 as that comes from
 // above (144 Hz: 72, 120: 60, 90: 90). 0: every refresh.

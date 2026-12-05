@@ -678,7 +678,13 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         if (const s64 part = menu::car_face_wheel(face); part != db::kNoPart && db::part_table(part) == u32(db::PartTable::Wheel) && app_.db())
             if (const db::Labels* l = app_.db()->labels("WHEEL"))
                 if (const std::string* name = l->label(db::part_row_id(part))) wheel = *name;
+    std::string key = s.car_code + "#" + std::to_string(s.car_color) + "#" + wing + "#" + wheel;
     Car* c = car(s.car_code, s.car_color, wing, wheel);
+    if (!c)
+        // Another paint, wing or wheel of the car the face shows: the face keeps showing the one it has until this one is ready.
+        if (const auto it = faces_.find(&face); it != faces_.end() && it->second.car.compare(0, s.car_code.size() + 1, s.car_code + "#") == 0)
+            if (const auto held = cars_.find(it->second.car); held != cars_.end() && held->second && held->second->visual)
+                c = held->second.get(), key = it->second.car;
     if (!c) {
         // (The stage stands there while a car loads.)
         Mat4 view, proj;
@@ -698,7 +704,6 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         live.extras["car_model"] = std::make_shared<script::Variable>(menu::object_value(model));
     }
     Face& f = faces_[&face];
-    const std::string key = s.car_code + "#" + std::to_string(s.car_color) + "#" + wing + "#" + wheel;
     if (model->m.placed_car != s.car_code) {
         // A car set on the face (by its code): placed where the layout says and faded in.
         model->m.set_car(s.trans, s.rotate);

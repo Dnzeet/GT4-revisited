@@ -87,7 +87,7 @@ private:
 class SettingsScreen : public Screen {
 public:
     enum Page { kDisplay, kAudio, kControls, kViews, kDisc, kMods, kPages };
-    static_assert(int(kMods) == kModsPage && int(kDisc) == kDiscPage);
+    static_assert(int(kDisplay) == kDisplayPage && int(kMods) == kModsPage && int(kDisc) == kDiscPage);
 
     SettingsScreen(App& app, int page, std::string install) : scripted_(app.scripted()), page_(std::clamp(page, 0, int(kPages) - 1)), install_(std::move(install)) {}
 
@@ -223,6 +223,10 @@ private:
             static constexpr Aspect kShapes[] = {Aspect::Fill, Aspect::Wide, Aspect::Classic};
             const size_t at = v.aspect == Aspect::Wide ? 1 : v.aspect == Aspect::Classic ? 2 : 0;
             rows_.choice("Aspect ratio", {"Fill the screen", "16:9", "4:3"}, at, [set](size_t i) { set([&](auto& n) { n.aspect = kShapes[std::min<size_t>(i, 2)]; }); });
+            // (Side by side needs a picture of 16:9 or wider: at 4:3 the halves are one above the other.)
+            PageRow& r = rows_.choice("Two-player split", {"Top and bottom", "Side by side"}, v.split_side_by_side,
+                                      [set](size_t i) { set([&](auto& n) { n.split_side_by_side = i == 1; }); });
+            if (v.split_side_by_side && v.aspect == Aspect::Classic) r.tag = "top and bottom at 4:3";
         }
         rows_.choice("VSync", {"Lowest input delay", "No tearing"}, v.vsync, [set](size_t i) { set([&](auto& n) { n.vsync = i == 1; }); });
         {
@@ -598,7 +602,9 @@ private:
         App* a = &app;
         Updates& up = updates();
         rows_.heading("Updates");
-        rows_.choice("Check for updates", {"Only when asked", "At startup"}, Updates::enabled(app), [a](size_t i) { Updates::set_enabled(*a, i == 1); });
+        const bool launcher = started_by_launcher(); // (it installs every release: only online play's minimum here, no download)
+        rows_.choice(launcher ? "Online version check" : "Check for updates", {"Only when asked", "At startup"}, Updates::enabled(app),
+                     [a](size_t i) { Updates::set_enabled(*a, i == 1); });
         rows_.action("Check now", up.status_text(), "ask " + Updates::server(app), [a] { updates().check_now(*a); });
         rows_.info("This version", net::this_version().to_string());
         rows_.info("Latest release", (up.latest().known() ? up.latest().number() : std::string("unknown")) + (up.checked().empty() ? "" : "  (as of " + up.checked() + ")"));
@@ -606,7 +612,8 @@ private:
         rows_.info("Online play needs", up.min_online().known() ? "version " + up.min_online().number() + " or later" : "any version");
         const gt3r::net::UpdateLinks links = up.links();
         const bool due = up.prompt() != gt3r::net::UpdatePrompt::None;
-        rows_.action("Download update", due ? "version " + up.latest().number() : up.known() ? std::string("up to date") : std::string("no release known"), "open the update", [] { updates().open_dialog(); }).enabled = due;
+        if (!launcher)
+            rows_.action("Download update", due ? "version " + up.latest().number() : up.known() ? std::string("up to date") : std::string("no release known"), "open the update", [] { updates().open_dialog(); }).enabled = due;
         rows_.action("Release notes", links.notes.empty() ? std::string("not known yet") : links.notes, "open the page", [] { updates().open_notes(); }).enabled = !links.notes.empty();
         if (Presence::supported() && !Presence::app_id(app).empty()) {
             rows_.heading("Discord");

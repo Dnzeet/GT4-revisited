@@ -1,5 +1,6 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/app_identity.h"
+#include "gt4r/app/launcher.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/app/updates.h"
@@ -119,10 +120,11 @@ void keep_pace_in_background() {
 
 double App::resident_mb() { return double(resident_bytes()) / (1024.0 * 1024.0); }
 
+bool started_by_launcher() { return launcher_flag(SDL_getenv("RECOMPLAUNCHER")); }
+
 std::string user_data_dir() {
-    std::string dir;
-    if (const char* d = SDL_getenv("GT4R_DATA_DIR"); d && *d) {
-        dir = d;
+    std::string dir = named_data_dir(SDL_getenv("GT4R_DATA_DIR"), SDL_getenv("RECOMPLAUNCHER_DATA"));
+    if (!dir.empty()) {
 #if defined(_WIN32)
         if (dir.back() != '/' && dir.back() != '\\') dir += '\\'; // (the system's own separator, as SDL_GetPrefPath ends)
 #else

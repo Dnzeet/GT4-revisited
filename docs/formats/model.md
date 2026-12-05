@@ -409,7 +409,10 @@ none), on the race body and in the same places; level 1 and the far level keep t
 (`CarVisual::Options::showroom_car`, `showroom_wheel`). The showroom rim has no turning picture: while the race would show
 the turning one, it is drawn as copies of itself turned back about its axle over the last step's turn
 (`render::DrawItem::spin_turn`, with its filter's mask from the rim's disc and the tire's inner ring), plain where the
-renderer has no such copies (OpenGL ES).
+renderer has no such copies (OpenGL ES). A rim the car's own body hides from the eye is drawn once, without copies
+(`race::rim_hidden`: no sight line from the eye reaches either face's centre or 18 points on two rings of it past the body's
+nearest level): the chase and roof views' own rims, whose copies cost the most and would not show (Paris, the chase view
+at speed: 215,000 triangles a picture with them, 33,000 without).
 
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake

@@ -14,7 +14,7 @@
 //   render_scale = auto      ; auto | 0.5 .. 4.0, the 3D views' size beside the screen's
 //   dynamic_resolution = off ; on: lowered to keep the frame rate (phones and tablets: on)
 //   gamma = 1.00             ; 0.50 .. 2.00, above 1 lighter
-//   menu_models = screen     ; screen | console (640x448): the cars and prizes in the menus
+//   menu_models = screen     ; screen (the 3D resolution, render_scale) | console (640x448): the cars and prizes in the menus
 //   gpu = auto               ; auto | gles | gles_driver | off (the 2D pages only); taken at the start
 //   loading_page = quick     ; quick | original: the pages between menu projects and before a race
 //   texture_packs = on       ; off: the game's own textures

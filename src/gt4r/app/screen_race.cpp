@@ -1640,7 +1640,7 @@ public:
     // than the ghost's becomes the ghost of the next run (report_result: ghost_run_graded). Up (BUTTON_GHOST) shows or hides it.
     // A training test (tests 5, 10 and 15 behind a pace car: RaceTraining, a RaceSinglePlayer) has none: its class keeps
     // RaceBase's empty virtuals 64 and 67 (no ghost loaded, no best lap kept), and its sequence (0x114E38) calls neither
-    // 0x3C0B30 nor 0x3C08C0. A section test's moving start drives the car for the player until it takes the section's start
+    // 0x3C0B30 nor 0x3C08C0 (✔ 41-training-ghost: no ghost on a retry). A section test's moving start drives the car for the player until it takes the section's start
     // (handing_over): its lap, and its ghost's, begin as the car is handed over.
     // Here the ghost's entry is a car of its own on a session of its own (sim::Session::solo: the player's car as the lap's
     // crossing left it, alone on the course), stepped with the lap's records; ❓ a lap the computer drove (B-spec, a scripted

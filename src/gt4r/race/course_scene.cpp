@@ -262,6 +262,12 @@ void CourseScene::restart_animations() { animated_.models.restart(), animated_sk
 void CourseScene::animate(float seconds, std::span<const CarState> cars) { animated_.models.tick(seconds, cars), animated_sky_.models.tick(seconds, cars); }
 void CourseScene::restart_colors(float countdown) { clut_animations_.restart(countdown); }
 void CourseScene::animate_colors(float seconds) { clut_animations_.animate(seconds); }
+CourseScene::AnimationState CourseScene::animation_state() const {
+    return {animated_.models.saved(), animated_sky_.models.saved(), clut_animations_.state()};
+}
+void CourseScene::set_animation_state(const AnimationState& s) {
+    animated_.models.restore(s.scenery), animated_sky_.models.restore(s.sky), clut_animations_.set_state(s.colors);
+}
 void CourseScene::upload_animations(std::span<const CarState> cars) {
     clut_animations_.upload();
     if (animated_.gpu) {

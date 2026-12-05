@@ -60,6 +60,13 @@ public:
     // run's start, `countdown` the seconds of its start's hold; a step of the race, the hold's too.
     void restart_colors(float countdown);
     void animate_colors(float seconds);
+    // Where its animations and colors are, to be put back (ours: the free photo mode).
+    struct AnimationState {
+        AnimatedModels::Saved scenery, sky;
+        std::vector<gt3r::ClutPlayer> colors;
+    };
+    AnimationState animation_state() const;
+    void set_animation_state(const AnimationState& s);
 
     // The road reflection's sets (slots 9 and 13 with their lists 10 and 14) as a course file in
     // the shared engine's layout, for its own reflection pass; empty when the course has no slot 9.

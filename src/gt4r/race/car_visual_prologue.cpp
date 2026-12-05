@@ -84,6 +84,7 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
         o.brake = brake != 0;
         o.wheel_spec = ws;
         o.effects = brake == 0; // (the shadows' nodes)
+        o.even_menu_rim_light = true; // (a menus' rim stood in turns with the wheel: its painted light evened out)
         scene::Model all = gt3r::load_car_model(file, o, name);
         if (brake == 0) {
             static const char* const kNodes[3] = {"node1", "node6", "node5"};

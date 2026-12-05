@@ -1361,7 +1361,11 @@ whole page is the viewport.
 The car (`car_code`) is `car/menu/<model>` in paint `car_color` (a car's paints in the order of
 their paint number, VARIATION +0x04: the Ka's Capri-Blau, paint 1, first). Its motion
 (0x153BB8, one step a picture): alpha eases by `alphaInterpolateSpeed` plus a step (+1/120 after
-a car is set: a two-second fade); `motion` 1 turns it like a turntable (velocity v = (v + 80/60)
+a car is set: a two-second fade). A normal face's car fades in as one body: the car is drawn whole and the page as it
+was behind it is laid back over it at 1 - alpha, from a copy 2.5 pixels right and 5 lines down of the 640 x 448 frame
+buffer, so everything drawn before the car shows that copy fading out as the car comes in (recordings of the original's
+course pages and GT Auto: the copy's share 1 - alpha at that offset, measured to a quarter pixel; ❓ the program's drawing
+is not read). `motion` 1 turns it like a turntable (velocity v = (v + 80/60)
 x (1 - 4/60) degrees a second, settling at 18.67), 2 eases the yaw toward `ry` by a fifth a
 picture; the position eases toward `tx ty tz` by `posInterpolateSpeed` (0.1), `rx`/`rz` by 0.1.
 The program's setter of `rotInterpolateSpeed` writes the position's speed. `warp()` jumps to the

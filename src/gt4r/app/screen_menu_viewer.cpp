@@ -670,14 +670,15 @@ private:
             grown.a = grown.d = tp.page_scale, grown.e = 320 * (1 - tp.page_scale), grown.f = 240 * (1 - tp.page_scale);
             live_drawer_->menu_frame = runtime_->frame();
             live_drawer_->tip_hold = (runtime_->pad().buttons & menu::Runtime::Pad::kL3) != 0;
-            // A transition that shows an earlier picture (blocks, a trail) and the capture loading page need the pages as a
-            // picture: then they are drawn into one of their own, in the screen's pixels.
+            // A transition that shows an earlier picture (blocks, a trail), the capture loading page and a car fading in (its
+            // face reads what is behind it: MenuCars::draw) need the pages as a picture: then they are drawn into one of their
+            // own, in the screen's pixels.
             const bool hold = loading_ && !loading_->active() && runtime_->game().loading_mode == "capture" && !runtime_->finished();
             SDL_Renderer* r = app_->renderer();
             SDL_FRect shown{};
             const float pixels = SDL_GetRenderLogicalPresentationRect(r, &shown) && shown.w > 0 ? shown.w / float(Ui::kWidth) : 1.0f;
             const int tw = std::max(1, int(640 * scale * pixels + 0.5f)), th = std::max(1, int(480 * scale * pixels + 0.5f));
-            const bool own = (hold || tp.trail || tp.blocks) && page_target(page_picture_, tw, th);
+            const bool own = (hold || tp.trail || tp.blocks || (cars_ && cars_->fading())) && page_target(page_picture_, tw, th);
             SDL_Texture* before = SDL_GetRenderTarget(r);
             const float ox = own ? 0 : x, ps = own ? float(tw) / 640 : scale;
             if (own) {

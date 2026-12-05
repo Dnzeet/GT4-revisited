@@ -45,6 +45,9 @@ public:
     // While still, the cars' motions (their turning, their fading in) do not step: while a transition brings their page
     // in, so a car fades in once its page is in, as in a recording of the original's course pages.
     void set_still(bool still) { still_ = still; }
+    // Whether a car was fading in in the last picture: the pages are then drawn into a picture of their own, so the car's
+    // face can read what is behind it (draw).
+    bool fading() const { return fading_; }
     // Whether a car of a face drawn in the last picture is still being built (it goes on only while its face is
     // drawn; a car whose face is no longer drawn is not waited for).
     bool loading() const {
@@ -101,6 +104,9 @@ private:
 
     App& app_;
     bool still_ = false;
+    bool fading_ = false, fading_now_ = false; // a car fading in: in the last picture, in this one
+    // A car fading in (a normal face): what the page shows behind its face, read before the car is drawn, laid back over it.
+    SDL_Texture* behind_ = nullptr;
     std::unique_ptr<gt3r::render::View3D> view_;
     std::unique_ptr<gt3r::render::View3D> mirror_view_; // the cars' mirrored copies (`mirror`)
     SDL_Texture* mirror_target_ = nullptr; // its picture, added to the page

@@ -86,6 +86,7 @@ MenuCars::~MenuCars() {
     mirror_view_.reset();
     stage_view_.reset();
     if (mirror_target_) SDL_DestroyTexture(mirror_target_);
+    if (behind_) SDL_DestroyTexture(behind_);
     if (stage_target_) SDL_DestroyTexture(stage_target_);
     for (SDL_Texture* t : focus_targets_)
         if (t) SDL_DestroyTexture(t);
@@ -101,16 +102,20 @@ void MenuCars::release_pictures() {
     faces_.clear();
     for (render::View3D* v : {view_.get(), mirror_view_.get(), stage_view_.get()})
         if (v) v->release_picture_targets();
-    for (SDL_Texture** t : {&mirror_target_, &stage_target_, &focus_targets_[0], &focus_targets_[1]})
+    for (SDL_Texture** t : {&mirror_target_, &behind_, &stage_target_, &focus_targets_[0], &focus_targets_[1]})
         if (*t) SDL_DestroyTexture(*t), *t = nullptr;
+    fading_ = fading_now_ = false;
 }
 
 void MenuCars::begin_frame(u64 frame, u64 motion_frame) {
     frame_ = frame, motion_frame_ = motion_frame, ++shown_;
+    fading_now_ = false;
     for (auto& [w, f] : faces_) f.seen = false;
 }
 
 void MenuCars::end_frame() {
+    fading_ = fading_now_;
+    if (!fading_ && behind_) SDL_DestroyTexture(behind_), behind_ = nullptr;
     for (auto it = faces_.begin(); it != faces_.end();)
         if (!it->second.seen || it->second.widget.expired()) it = faces_.erase(it);
         else ++it;
@@ -703,6 +708,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     f.car = key;
     f.seen = true;
     menu::CarMotion& m = model->m;
+    if (!model->first_picture) model->first_picture = m;
     // One step a picture of the menus, however often the screen is drawn; none while held still (still()).
     if (f.stepped == 0 || f.stepped > frame_) f.stepped = frame_ ? frame_ - 1 : 0;
     for (int n = 0; !still_ && f.stepped < frame_ && n < 10; ++n, ++f.stepped) m.step();
@@ -839,6 +845,30 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     // The page's other models (loadModelSet: a mechanic, a shadow), moved by their motions.
     std::vector<render::DrawItem> sets;
     if (!s.advanced && fade >= 0.02f) add_model_motions(f, s, m, project, page, placed, c->spec, fade, sets);
+    // A normal face's car fading in: the page as it is behind the face is read first, the car is drawn whole (at the
+    // face's opacity alone), and what was behind is laid back over everything at 1 - the car's alpha, so the car fades in
+    // as one body. The picture read back lies 2.5 pixels right and 5 lines down of the frame buffer's (640 x 448), so
+    // all the page drawn before the car shows a copy that fades as the car comes in (recordings of the original's course
+    // pages and GT Auto: the copy's share 1 - the car's alpha, at that offset; ❓ the program's drawing is not read).
+    SDL_Renderer* r2d = app_.renderer();
+    const float car_alpha = std::clamp(m.cur_alpha, 0.0f, 1.0f);
+    SDL_Texture* page_picture = SDL_GetRenderTarget(r2d);
+    bool lay_behind = false;
+    if (!s.advanced && car_alpha < 1) {
+        fading_now_ = true;
+        if (page_picture) {
+            if (behind_ && (behind_->w != page_picture->w || behind_->h != page_picture->h)) SDL_DestroyTexture(behind_), behind_ = nullptr;
+            if (!behind_) behind_ = SDL_CreateTexture(r2d, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, page_picture->w, page_picture->h);
+            if (behind_ && SDL_SetRenderTarget(r2d, behind_)) {
+                SDL_SetTextureBlendMode(page_picture, SDL_BLENDMODE_NONE);
+                SDL_SetTextureAlphaMod(page_picture, 255);
+                SDL_RenderTexture(r2d, page_picture, nullptr, nullptr);
+                SDL_SetRenderTarget(r2d, page_picture);
+                lay_behind = true;
+                o.composite_alpha = std::clamp(opacity, 0.0f, 1.0f);
+            }
+        }
+    }
     // `mirror` (normal mode): first the car and those models turned upside down about the floor
     // they stand on, without the car's shadow, its picture added to the page at 0.3 of its alpha
     // (0x156820; the composite's ALPHA 0x68, Cs x FIX + Cd, 0x2175D4); then the car.
@@ -946,6 +976,13 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     c->visual->add_items(items_, state, eye);
     if (const SDL_Point px = app_.menu_model_size(page_rect); px.x > 0) o.fixed_width = px.x, o.fixed_height = px.y;
     v3->draw(app_.renderer(), page_rect, view, proj, eye, items_, o);
+    if (lay_behind) {
+        constexpr float kBehindX = 2.5f, kBehindY = 5.0f * 480 / 448; // (page units)
+        const SDL_FRect back{kBehindX * page_rect.w / 640, kBehindY * page_rect.h / 480, float(behind_->w), float(behind_->h)};
+        SDL_SetTextureBlendMode(behind_, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureAlphaModFloat(behind_, 1 - car_alpha);
+        SDL_RenderTexture(r2d, behind_, nullptr, &back);
+    }
 }
 
 } // namespace gt4r

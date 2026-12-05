@@ -190,7 +190,10 @@ public:
                 if (pages_[i]->name == start_page_) page_sel_ = int(i);
             if (start_run_ && project_) run(app, false);
         }
-        if (runtime_) return update_running(app, m);
+        if (runtime_) {
+            sync_wide_mode(app);
+            return update_running(app, m);
+        }
         if (player_) { // the menus left (or failed to start: the error shown until a key)
             if (error_.empty() || m.pressed(PadButton::Cross) || m.pressed(PadButton::Triangle)) app.pop();
             return;
@@ -426,7 +429,8 @@ private:
         // The developer's viewer: Select and Start together stop the running menus.
         if (!player_ && m.held(PadButton::Select) && m.pressed(PadButton::Start)) return stop();
         // The game: the GT4R menu button beside the title or the map (a click or a tap) leaves it for GT4 Revisited's own menu underneath; the
-        // Controller Settings button in place of the Options' button configurations opens ours over them.
+        // Controller Settings button in place of the Options' button configurations and Display Settings in place of its Screen page
+        // open ours over them.
         if (menu_button_.w > 0)
             for (const gt3r::PointerInput::Action& a : app.pointer())
                 if (a.kind == gt3r::PointerInput::Action::Kind::Click && menu_button_.contains(a.x, a.y)) return use_button(app);
@@ -446,9 +450,9 @@ private:
             const bool keys_on = !loading_ || !loading_->active();
             // Select does the same as the button (where the page's scripts do nothing with it).
             if (player_ && keys_on && m.pressed(PadButton::Select) && select_is_ours()) return use_button(app);
-            // A button configuration: its table is hidden (hide_key_table); Cross is the Controller Settings button, Triangle
-            // (and Square) the page's Cancel, back to the Options; nothing else reaches the page.
-            const bool key_page = player_ && way() == Way::Keys;
+            // A button configuration or the Screen page: its table is hidden (hide_key_table); Cross is the button in its place,
+            // Triangle (and Square) the page's Cancel, back to the Options; nothing else reaches the page.
+            const bool key_page = player_ && table_hidden();
             if (key_page) {
                 hide_key_table();
                 if (keys_on && m.pressed(PadButton::Cross)) return use_button(app);
@@ -607,7 +611,7 @@ private:
     void render_running(Ui& ui) {
         const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
         ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
-        if (player_ && way() == Way::Keys) hide_key_table(); // (from the page's first picture)
+        if (player_ && table_hidden()) hide_key_table(); // (from the page's first picture)
         const Uint64 t0 = SDL_GetTicksNS();
         if (advertise_ && advertise_->active()) return advertise_->draw(x, scale);
         if (live_drawer_) {
@@ -662,7 +666,7 @@ private:
                 SDL_RenderTexture(r, page_picture_, nullptr, &dst);
                 if (hold) loading_->keep(page_picture_);
             }
-            if (!(player_ && way() == Way::Keys)) draw_cursor(x, scale); // (the game's arrow points at the hidden table)
+            if (!(player_ && table_hidden())) draw_cursor(x, scale); // (the game's arrow points at the hidden table)
             draw_blocks(tp, x, scale);
             if (tp.trail && own) std::swap(page_picture_, trail_);
             else if (trail_) SDL_DestroyTexture(trail_), trail_ = nullptr;
@@ -735,12 +739,33 @@ private:
     // (KeyconfigRoot), Vibration (ControllerRoot) and Steering (SteeringRoot): Controller Settings in place of their tables, our
     // Controls over the game, which shows and sets what those pages set (app/game_options.h). Their model is narrower than our
     // controls (keyboard, touch, triggers, wheels' own buttons), so the page shows only the way to ours, as GT3 Revisited's Key
-    // Configuration page does.
-    enum class Way { None, Menu, Keys };
+    // Configuration page does. The Options' Screen page (ScreenRoot: 16:9, the picture's place, 480p / 1080i) is the same with
+    // Display Settings: the app makes the picture, so its shape and size are Settings > Display's (the game's `wide_mode`
+    // follows it: sync_wide_mode).
+    enum class Way { None, Menu, Keys, Display };
     Way way() const {
         const auto [project, page] = page_id();
-        const menu::AppButton b = menu::app_button(project, page);
-        return b == menu::AppButton::Menu ? Way::Menu : b == menu::AppButton::Keys ? Way::Keys : Way::None;
+        switch (menu::app_button(project, page)) {
+        case menu::AppButton::Menu: return Way::Menu;
+        case menu::AppButton::Keys: return Way::Keys;
+        case menu::AppButton::Display: return Way::Display;
+        default: return Way::None;
+        }
+    }
+    // The game's `wide_mode` (the Screen page's 16:9) as Settings > Display makes the game's picture: the game's scripts, the
+    // split-screen race (side by side when wide) and a save taken to the console all see the shape the player does.
+    void sync_wide_mode(App& app) {
+        if (!player_) return;
+        int pw = 0, ph = 0;
+        SDL_GetRenderOutputSize(app.renderer(), &pw, &ph);
+        const s32 wide = settings::wide_picture(settings::picture_width(app.video().aspect, pw, ph, false)) ? 1 : 0;
+        menu::GameState& g = runtime_->game();
+        if (g.option_int("wide_mode", -1) != wide) g.options["wide_mode"] = wide;
+    }
+    // A page whose table the button stands in place of.
+    bool table_hidden() const {
+        const Way w = way();
+        return w == Way::Keys || w == Way::Display;
     }
     // Select does what the button does where the page's scripts do nothing with it.
     // The opening movie's page (the boot project's MovieRoot, demo_movie's at the title's time-out).
@@ -755,6 +780,7 @@ private:
         // Leaving for our menu: the game saved first as the game saves itself (menu::autosave: when it changed since it was last
         // saved or loaded, the options' Autosave on), so nothing done since the last save is lost.
         if (way() == Way::Menu) return menu::autosave(*runtime_), stop();
+        if (way() == Way::Display) return app.push(make_settings_screen(app, kDisplayPage));
         // A button configuration's port (0 the first player's, 1 the second's) and device ("DUALSHOCK 2", or a wheel's: "CHEETAH"
         // the Driving Force Pro, "JAGUAR" the Driving Force, "COUGAR" the GT FORCE): that player's controls, at the wheel's settings
         // for a wheel. Vibration and Steering (both players' on one page): the first player's, at the rumble or the steering.
@@ -810,7 +836,8 @@ private:
         return b;
     }
 
-    // Controller Settings in the middle of the page's frame (its Pane), focused: Cross, Select, a click or a tap opens our controls.
+    // Controller Settings (Display Settings on the Screen page) in the middle of the page's frame (its Pane), focused: Cross,
+    // Select, a click or a tap opens ours.
     void draw_key_button(Ui& ui, float x, float scale) {
         menu::Rect pane{130, 20, 380, 406}; // (the button configuration's)
         if (const std::shared_ptr<LiveWidget> p = runtime_->current_page()->child("Pane"))
@@ -819,14 +846,14 @@ private:
         const gt3r::UiRect b = menu_button_ = {x + (cx - 110) * scale, (cy - 22) * scale, 220 * scale, 44 * scale};
         float mx = 0, my = 0;
         const bool hover = app_->mouse_at(mx, my) && b.contains(mx, my);
-        ui.button(b, "Controller Settings", true, hover, true);
+        ui.button(b, way() == Way::Display ? "Display Settings" : "Controller Settings", true, hover, true);
     }
 
     void draw_menu_button(Ui& ui, float x, float scale) {
         menu_button_ = {};
         const Way w = way();
         if (w == Way::None || (loading_ && loading_->active())) return;
-        if (w == Way::Keys) return draw_key_button(ui, x, scale);
+        if (w == Way::Keys || w == Way::Display) return draw_key_button(ui, x, scale);
         bool whole = false;
         const gt3r::UiRect b = menu_button_ = menu_button_rect(*app_, ui, x, whole);
         float mx = 0, my = 0;

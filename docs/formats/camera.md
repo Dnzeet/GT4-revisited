@@ -579,10 +579,12 @@ up vector (unit length); the field of view in radians (Tsukuba 0.722 = 41 degree
   last second. Replay: the long clip while r >= 4, then one clip a second. A 10 s hold: the
   whole 7 s clip, B1, A1, and the camera ends 1 s before the start signal (the driver's view
   takes the last second). An 8 s hold shows only the first 5 s of the long clip.
-- **Where**: the long clip at the course's **start place 0** (0x3FCA08: its place and heading,
-  the height from the road under it); the others at the **followed car's place and heading
-  when the camera began**, mirrored left to right for a car with entry flag +0x3444 bit 0
-  (0x37D874, ❓ that flag). The clips' frame: x across, y up, z toward the back of the anchor
+- **Where**: the race's long clip at the course's **start place 0** (0x3FCA08: its place and
+  heading, the height from the road under it); its other clips, and every clip of the replay's
+  (the long one too: vf10 0x37D714 takes start place 0 only outside a replay), at the **followed
+  car's place and heading when the camera began**, mirrored left to right for a car with entry
+  flag +0x3444 bit 0 (0x37D874, ❓ that flag). A replay's opening card therefore shows over the
+  player's car, standing last on the grid. The clips' frame: x across, y up, z toward the back of the anchor
   (the program's frame has the course's z the other way round). Seen on Tsukuba: the long clip
   flies from the line back over the grid to the last car, B1 is the player's car from in
   front, A1 from behind.

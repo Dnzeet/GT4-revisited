@@ -58,8 +58,8 @@ MotionPose motion_pose(const MotionClip& clip, float t);
 // clip while 4 s or more remain, then one clip a second.
 class StartCamera {
 public:
-    // `grid`: the course's start place 0 (the long clip's anchor); `car`: the followed car where the
-    // camera begins (the other clips' anchor).
+    // `grid`: the course's start place 0 (the race's long clip's anchor); `car`: the followed car where
+    // the camera begins (the anchor of the race's other clips and of all the replay's).
     void begin(const CameraMotion* motion, bool replay, int hold_steps, const course::Runway::Place& grid, const CarState& car);
     // Prologue's (its courses have no motions): the path of slot 45 or 46 on the hold's count.
     void begin_prologue(const ReplayScript* script, bool replay, int hold_steps) {

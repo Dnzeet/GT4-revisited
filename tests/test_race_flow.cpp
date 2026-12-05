@@ -262,6 +262,19 @@ TEST(race_start_motion_disc) {
                 cam.step(), ++steps;
             }
             CHECK(steps == 540 && std::abs(clips[0] - 420) <= 1 && clips[1] == 60 && std::abs(clips[2] - 60) <= 1);
+            // The replay's: every clip, the long one too, at the followed car, wherever start place 0 is.
+            race::StartCamera at_car, away;
+            course::Runway::Place far;
+            far.pos = {300, 0, -200}, far.heading = 1.0f;
+            at_car.begin(&replay, true, 600, grid, car), away.begin(&replay, true, 600, far, car);
+            steps = 0;
+            race::ViewPose p1, p2;
+            while (at_car.active()) {
+                CHECK(at_car.pose(p1) && away.pose(p2));
+                CHECK(std::fabs(p1.eye.x - p2.eye.x) < 1e-3f && std::fabs(p1.eye.y - p2.eye.y) < 1e-3f && std::fabs(p1.eye.z - p2.eye.z) < 1e-3f);
+                at_car.step(), away.step(), ++steps;
+            }
+            CHECK(steps == 660);
         }
     }
     if (!courses) SKIP("no Gran Turismo 4 disc");

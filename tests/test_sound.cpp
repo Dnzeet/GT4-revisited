@@ -807,8 +807,8 @@ TEST(sound_menu_music_on_disc) {
         menu.set_music_option(0.25f);
         CHECK(menu.start_stream("pcm", "racing", 0, false, 1.0f) && near(streamed_level, column, 1e-6));
         CHECK(menu.start_stream("pcm", "racing", 0, false, 115.0f / 128.0f) && near(streamed_level, column * 115.0f / 128.0f, 1e-6));
-        // A volume above 1 (the jukebox's): the menus' music level, the option's (as the map's music plays).
-        CHECK(menu.start_stream("pcm", "racing", 0, false, 1.167968f) && near(streamed_level, column * 0.25f, 1e-6));
+        // A volume above 1 (the jukebox's, 149.5 of 128): taken as it is, whatever the option.
+        CHECK(menu.start_stream("pcm", "racing", 0, false, 1.167968f) && near(streamed_level, column * 1.167968f, 1e-6));
         menu.stop_stream();
         CHECK(!menu.is_playing_stream());
         CHECK(!menu.start_stream("pcm", "nothing"));

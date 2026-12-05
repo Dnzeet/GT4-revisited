@@ -598,12 +598,10 @@ private:
         App* a = &app;
         Updates& up = updates();
         rows_.heading("Updates");
-        const bool launcher = started_by_launcher(); // (it installs every release: no check, no download here)
-        if (launcher) rows_.info("Check for updates", "by the launcher that started the game");
-        else {
-            rows_.choice("Check for updates", {"Only when asked", "At startup"}, Updates::enabled(app), [a](size_t i) { Updates::set_enabled(*a, i == 1); });
-            rows_.action("Check now", up.status_text(), "ask " + Updates::server(app), [a] { updates().check_now(*a); });
-        }
+        const bool launcher = started_by_launcher(); // (it installs every release: only online play's minimum here, no download)
+        rows_.choice(launcher ? "Online version check" : "Check for updates", {"Only when asked", "At startup"}, Updates::enabled(app),
+                     [a](size_t i) { Updates::set_enabled(*a, i == 1); });
+        rows_.action("Check now", up.status_text(), "ask " + Updates::server(app), [a] { updates().check_now(*a); });
         rows_.info("This version", net::this_version().to_string());
         rows_.info("Latest release", (up.latest().known() ? up.latest().number() : std::string("unknown")) + (up.checked().empty() ? "" : "  (as of " + up.checked() + ")"));
         // (races through the relay server need it; the local network and addresses never do)

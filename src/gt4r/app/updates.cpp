@@ -64,10 +64,9 @@ void Updates::startup(App& app, bool network) {
     if (!web_url(url_)) url_.clear();
     checked_ = cfg.get("online", "update_checked").value_or("");
     update_due(); // the answer kept may already call for the prompt
-    // The online races' server is asked at startup (none when the player chose none). A launcher that installs the game's
-    // releases keeps it up to date: nothing is asked then.
+    // The online races' server is asked at startup (none when the player chose none).
     const std::string chosen = online_server(cfg);
-    if (network && enabled(app) && !chosen.empty() && !started_by_launcher()) start(app, chosen);
+    if (network && enabled(app) && !chosen.empty()) start(app, chosen);
 }
 
 void Updates::check_now(App& app) { start(app, server(app)); }
@@ -105,9 +104,9 @@ void Updates::set_answer(App& app, const net::VersionAnswer& a) {
 
 // The startup prompt: once per release (not after Later for it, not twice in one run).
 void Updates::update_due() {
-    if (started_by_launcher()) return void(startup_due_ = false); // (its launcher brings the update)
     const net::GameVersion v = rv::prompt_version(latest_, min_online_);
-    startup_due_ = rv::show_startup_prompt(ours(), latest_, min_online_, dismissed_) && (!shown_.known() || rv::compare_core(v, shown_) > 0);
+    startup_due_ = prompt() != Prompt::None && rv::show_startup_prompt(ours(), latest_, min_online_, dismissed_) &&
+                   (!shown_.known() || rv::compare_core(v, shown_) > 0);
 }
 
 void Updates::store(App& app) {
@@ -121,7 +120,11 @@ void Updates::store(App& app) {
 
 bool Updates::available() const { return rv::update_available(ours(), latest_); }
 bool Updates::required() const { return !rv::meets_minimum(ours(), min_online_); }
-Prompt Updates::prompt() const { return rv::update_prompt(ours(), latest_, min_online_); }
+// Started by a launcher that installs the releases: only online play's minimum is told (the launcher brings the update).
+Prompt Updates::prompt() const {
+    const Prompt p = rv::update_prompt(ours(), latest_, min_online_);
+    return started_by_launcher() && p != Prompt::Required ? Prompt::None : p;
+}
 gt3r::net::UpdateLinks Updates::links() const { return rv::update_links(url_, net::this_release_asset()); }
 
 std::string Updates::status_text() const {
@@ -132,6 +135,7 @@ std::string Updates::status_text() const {
     }
     if (!known()) return checked_.empty() ? "not checked yet" : "no release announced";
     if (required()) return "update required to play online: version " + latest_.number();
+    if (started_by_launcher()) return "up to date for online play";
     if (available()) return "version " + latest_.number() + " is available";
     return "up to date";
 }
@@ -195,6 +199,7 @@ void Updates::close_dialog(App& app, bool later) {
 }
 
 void Updates::activate(App& app, int item) {
+    if (started_by_launcher()) return close_dialog(app, true); // (OK: its only button)
     switch (item) {
     case 0: open_download(), close_dialog(app, false); break; // Download update
     case 1: close_dialog(app, true); break;                     // Later
@@ -212,7 +217,8 @@ void Updates::dialog_update(App& app) {
         return;
     }
     const gt3r::net::UpdateLinks l = links();
-    const bool notes = !l.notes.empty() && l.notes != l.download;
+    const bool launcher = started_by_launcher(); // (OK alone)
+    const bool notes = !launcher && !l.notes.empty() && l.notes != l.download;
     for (const gt3r::PointerInput::Action& a : app.pointer()) {
         int hit = -1;
         for (int i = 0; i < 3; ++i)
@@ -224,7 +230,7 @@ void Updates::dialog_update(App& app) {
             return activate(app, hit);
         }
     }
-    if (const int h = m.horizontal(); h && dialog_.focus < 2) dialog_.focus = h > 0 ? 1 : 0;
+    if (const int h = m.horizontal(); h && dialog_.focus < 2 && !launcher) dialog_.focus = h > 0 ? 1 : 0;
     if (const int v = m.vertical()) dialog_.focus = v > 0 && notes ? 2 : v < 0 && dialog_.focus == 2 ? 0 : dialog_.focus;
     if (m.pressed(PadButton::Cross) || m.pressed(PadButton::Start)) activate(app, dialog_.focus);
     else if (m.pressed(PadButton::Circle) || m.pressed(PadButton::Triangle)) activate(app, 1);
@@ -240,7 +246,8 @@ void Updates::dialog_render(Ui& ui) {
     const std::string body = req ? "Online play needs GT4 Revisited " + need.number() + " or newer. You have " + mine + ". Offline play is not affected."
                                  : "GT4 Revisited " + latest_.number() + " is available. You have " + mine + ".";
     const gt3r::net::UpdateLinks l = links();
-    const bool notes = !l.notes.empty() && l.notes != l.download;
+    const bool launcher = started_by_launcher(); // (a launcher installs the releases: OK alone)
+    const bool notes = !launcher && !l.notes.empty() && l.notes != l.download;
 
     ui.fill(0, 0, ui.width(), ui.height(), Color{0, 0, 0, 160}); // modal: the screen behind dims
     const float w = std::floor(std::min(ui.width() - 32, 340.0f));
@@ -258,6 +265,11 @@ void Updates::dialog_render(Ui& ui) {
         ty += 11;
     }
     ty += 12 - 11 + Ui::kChar;
+    if (launcher) {
+        dialog_.items[0] = {x + pad, ty, w - 2 * pad, bh};
+        ui.button(dialog_.items[0], "OK", true, false, true);
+        return;
+    }
     const float bw = std::floor((w - 2 * pad - 8) / 2);
     dialog_.items[0] = {x + pad, ty, bw, bh};
     dialog_.items[1] = {x + pad + bw + 8, ty, bw, bh};
@@ -277,7 +289,6 @@ void Updates::dialog_render(Ui& ui) {
 }
 
 std::string Updates::badge_text() const {
-    if (started_by_launcher()) return "";
     switch (prompt()) {
     case Prompt::Required: return "Update required for online";
     case Prompt::Available: return "Update available";

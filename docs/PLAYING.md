@@ -162,8 +162,8 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   one or else `gt3r.gameversions.com`. When a newer release exists, or online races need a newer one, a window over the home
   screen or the title says so once per release, with *Download update*, *Later* and *Release notes*; playing on this
   machine and over the local network is never blocked. When a launcher that installs and updates the game started it
-  (`RECOMPLAUNCHER=1`, as RecompLauncher sets), the launcher brings the updates: the game checks nothing, shows no window,
-  and *Updates* says so.
+  (`RECOMPLAUNCHER=1`, as RecompLauncher sets), the launcher brings the updates: the check (*Online version check* there)
+  only tells you when online races need a newer version, in a window with OK alone, and there is no *Download update*.
 - *Mods*: below.
 
 ```

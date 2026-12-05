@@ -478,7 +478,9 @@ game** it announces:
   set** (`[online] server`: `gt3r.gameversions.com` while absent, none when empty), and on *Check now*, which
   asks the chosen server or else `gt3r.gameversions.com`. Scripted runs use only the kept answer unless
   `GT4R_UPDATE_CHECK=1`. A game started by a launcher that installs its releases (`RECOMPLAUNCHER=1`: `started_by_launcher`)
-  never checks, never shows the dialog or the home screen's notice, and Settings shows no *Check now* or *Download update*.
+  checks the same way and tells only *Update required to play online* (the dialog with OK alone, the home screen's notice);
+  a newer release that online play does not need shows nothing, and Settings names the setting *Online version check* and
+  has no *Download update*.
 - **Kept** in `config.ini` `[online]`: `update_latest`, `update_min_online`, `update_url`, `update_checked`,
   `update_dismissed`.
 - **Builds that are not releases** carry a suffix (`GT4R_VERSION_SUFFIX`: `0.1.3-nightly.20261201`, `-dev`). Every

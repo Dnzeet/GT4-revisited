@@ -44,6 +44,7 @@ private:
     const gt3r::Vfs& vfs_;
     const std::string course_;
     const int section_;
+    std::string asked_; // the label want() was given ("r_" before a reversed course the disc lacks); the main thread's
     std::mutex mutex_; // what follows
     std::condition_variable changed_;
     bool read_ = false, done_ = false, dropped_ = false;

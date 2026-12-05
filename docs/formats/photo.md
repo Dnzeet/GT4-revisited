@@ -20,6 +20,7 @@ scripts, and the reference card with one photo (Times Square, a Ford GT). ❓ no
 | The printer | `menu/photo_natives.cpp` | as the original with no printer: its driver loads, no printer opens, `scanPrinter` answers `no_printer` (0x1CA878) and the print page says "Printer not connected." |
 | The USB memory | `menu/photo_natives.cpp` | the data folder's `photos/` stands for it: `img0001.jpg` on, the photo's JPEG (the program's `/GT4/img%04d.jpg`) |
 | The photo pause (its cameras, pad, steps, movie, finder, photo) | `race/photo_pause.*`, `app/race_photo.*` | Gran Turismo 4's; the random cameras' numbers ours 🔎 |
+| The free photo mode (R3 over a held replay, the photo pause or the race's pause, never online) | `app/race_free_photo.*`, the shared engine's `race/photo_camera.h` | ours: no part of Gran Turismo 4 |
 | Films: their data, saving, developing | `photo/film.*`, `save/photo_file.*`, `app/race_photo.*`, `screen_race.cpp` (sequence `photo_develop`) | Gran Turismo 4's chunks and card files, byte for byte on the original's film; a car's parameters from our drawn state (the ones the drawing does not use written as 0 🔎); the cones and boards (GDGT) as the program writes them, ✔ the same bytes as the original's film at Tsukuba; no particle emitter written (PTCL empty: the race's smoke is the shared engine's); the drivers' figures written and developed (DRVR / NAVI), skid marks not written (SMOK's marks: read and kept, not drawn) |
 
 ## The sequence

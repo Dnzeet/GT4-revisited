@@ -529,12 +529,32 @@ A widget's `actor` is stepped each picture.
   `syncOut`, `syncWait`, `syncIn` wait for them; `period` is the step a picture,
   1 / (period x 60). `MColorTransition` (0x286EA0, update 0x287348) covers the screen with its
   color by 1/15 a picture. **MCrossTransition** (0x28A6B0, 0x28A5B8): its out half is done at
-  once; coming in, t falls from 1 by 1/30 a picture (one more picture at 0) and every page is
-  drawn at opacity 1 - t and size 1 + t² about the screen's middle, and each picture of the in
-  half takes its trail (0x2182E0): the picture shown last drawn over at `magnify_ratio` (0.5),
-  from its rectangle cut by `magnify_diff` (0) pixels a side, then black at 0.1 (`with_black`,
-  1); `type` "capture" (0) instead holds the captured screen over the new page at alpha t (❓
-  not drawn here: no script sets it). **MBlockTransition**
+  once and it waits, covered, for the page (state 1; ❓ what moves it on is not read); coming in, t falls
+  from 1 by 1/30 a picture (one more picture at 0) and every page is drawn at opacity 1 - t and
+  size 1 + t² about the screen's middle. Every picture while it runs, out, waiting and in,
+  takes its trail (0x2182E0; mRootWindow 0x234D60 turns it on with each picture it draws): the
+  picture shown last drawn over at `magnify_ratio` (0.5), from its rectangle cut by
+  `magnify_diff` (0) pixels a side, then black at 0.1 (`with_black`, 1; set again by each
+  `panOut`, `panOutIn`). Going out and waiting no page is drawn under it, so the last page
+  stands still and darkens picture by picture (an exposure falling by the same share each
+  picture) and softens and drifts a little, the frame buffer being read back as a texture. GT
+  mode's script sets it in its start (`setCrossTransition`: `period` 0.5) and changes pages with
+  `panOutIn`. A recording of the original on the US disc (the map to GT Auto): the map stands
+  still at the press, falls to black over about 1 s at brightness x 0.9 a thirtieth of a second
+  (no tint), stays black 0.55 s while GT Auto is built (0.2 s back to the map) and comes in in
+  about 0.25 s; the pointer stays drawn over it. Here the page coming in is drawn once out of
+  sight while the transition waits (its models, pictures and movies read under the cover), the
+  frozen trail is read back a quarter page pixel aside by turns and blacked at the recording's
+  pace (❓ the menus' pictures a second while it runs are not read; 0.1 a picture would be that
+  pace at 30), and the transition waits one second at least, so the frozen page has reached black
+  before the next comes in, as it always does in the recording. While it waits covered nothing on
+  the pages moves (their actors and widgets stand still), and while the transition runs the focus's
+  events (onFocusEnter, onEnter and their leaves) wait: in a recording of the original's course
+  pages (CourseEntryRoot), what the page starts itself (its course logos rising) moves as it comes
+  in, and what its focused course starts (the course map flying in from x 640 at 0.2 a picture,
+  its picture and words fading in over 0.3 s) only once it is in (❓ the program's mechanism is not
+  read). `type` "capture" (0) instead holds the captured screen over the new page at alpha
+  t (❓ not drawn here: no script sets it). **MBlockTransition**
   (0x27AEE0, 0x27B2A8): the screen as it was is held in 32 x 24 blocks of 20 pixels; each
   block's timer starts at 1 + a random part of `range` (0.125) + its column / 32 x `slope` (2;
   a negative slope from the right) and falls by 2/15 a picture; a block shows at alpha
@@ -1141,9 +1161,12 @@ The menus step at the program's 60 pictures a second whatever the display's rate
 with content of their own are drawn in their place in the page's order (`draw_live` of
 `app/menu_page_drawer.h`): movies, cars and models below.
 
-Here: every model face draws through a view of its own (the engine's view is read when the
-frame is submitted, so two faces of one size through one view showed the same picture), and a
-picture's texture is kept by what the picture holds (pictures are freed with their pages).
+Here: every model face keeps a picture of its own, drawn again only when what it shows changes
+(the model, its turn, the camera, the lights, the reflection, the picture's size), and laid in its
+place in the page's order; the OpenGL ES device draws each face through a view of its own every
+picture (the engine's view is read when the frame is submitted, so two faces of one size through
+one view showed the same picture). A picture's texture is kept by what the picture holds (pictures
+are freed with their pages).
 
 The title page left alone for the option `timeout_count_to_autodemo` (20 s) asks for the
 sequence `autodemo` (its `onTick`, `context.time_after_last_input`). **The title's
@@ -1242,7 +1265,9 @@ and centred (0x292D70, 0x292E70, 0x272C60), cut to the face's rectangle. The men
 stage width, height; 0x1C rate; 0x20 frames), sprite 0's placements (0x28 bytes: kind, first
 frame, end, shape, keys of 0x24 bytes: scale, place, a colour multiply with 0x80 = 1) and
 frame lists, the shapes' bounds and fill styles (kind 3 / 4 a picture through its texture
-matrix: u = m0 x + m4 y + m12, v = m1 x + m5 y + m13) and the pictures (Tex1). Keys k and
+matrix: u = m0 x + m4 y + m12, v = m1 x + m5 y + m13, the GS's coordinates, over the
+picture's power-of-two size: Photo Travel's 320 x 240 previews run to u 0.625, v 0.9375) and
+the pictures (Tex1). Keys k and
 k + 1 are blended by the frame's fraction. The dealers' banners (`piece/tuner_screen/*.strb`),
 the license center's and the event halls' backgrounds.
 
@@ -1336,7 +1361,11 @@ whole page is the viewport.
 The car (`car_code`) is `car/menu/<model>` in paint `car_color` (a car's paints in the order of
 their paint number, VARIATION +0x04: the Ka's Capri-Blau, paint 1, first). Its motion
 (0x153BB8, one step a picture): alpha eases by `alphaInterpolateSpeed` plus a step (+1/120 after
-a car is set: a two-second fade); `motion` 1 turns it like a turntable (velocity v = (v + 80/60)
+a car is set: a two-second fade). A normal face's car fades in as one body: the car is drawn whole and the page as it
+was behind it is laid back over it at 1 - alpha, from a copy 2.5 pixels right and 5 lines down of the 640 x 448 frame
+buffer, so everything drawn before the car shows that copy fading out as the car comes in (recordings of the original's
+course pages and GT Auto: the copy's share 1 - alpha at that offset, measured to a quarter pixel; ❓ the program's drawing
+is not read). `motion` 1 turns it like a turntable (velocity v = (v + 80/60)
 x (1 - 4/60) degrees a second, settling at 18.67), 2 eases the yaw toward `ry` by a fifth a
 picture; the position eases toward `tx ty tz` by `posInterpolateSpeed` (0.1), `rx`/`rz` by 0.1.
 The program's setter of `rotInterpolateSpeed` writes the position's speed. `warp()` jumps to the
@@ -1384,6 +1413,10 @@ picture while it plays, 0 before `playModelMotion`; past the clip's length L it 
 L - S (S the clip's loop start) when it loops (the default), else it stops there and holds.
 `playModelMotion` / `stopModelMotion` / `setModelMotionLoop` act on every entry and the camera
 motion; `isPlayingModelMotion` answers for the camera motion alone (0 without one, 0x153FA8).
+The time stands while a cross transition runs, so what a page plays starts once the page is in;
+each visit to a page starts its car faces afresh: the car fades in again and the motions play
+from their start (a recording of the original's GT Auto entered twice: the camera's move brings
+the car closer as it fades in, then the mechanic walks in; ❓ the program's mechanism is not read).
 GT Auto: the mechanic walks in, stands at the car's left by the front and fades out after 7 s;
 the car wash: after the car's turn, two mechanics wipe it with cloths for 10 s; the oil change:
 the mechanic walks over, lies on the cart and slides under the car on the jack. His draw program:
@@ -1465,8 +1498,12 @@ faces are its places' icons (`image/gtmode/map/panel_*.mdl` of the page's pack);
 [0, 0, 0]` and, except at the eleven places that pass a third argument (the three race halls,
 the three event halls, Rally, Mission, Endurance, License, Home), `target_mode = 1`: those stop where
 they are, the others ease home. Only the focused place spins. Here the runtime turns each face
-a step a picture (`menu/faces_model.*`) and the app draws it over a part of the page three times
-its rectangle around it.
+a step a picture (`menu/faces_model.*`) and the app draws the part of the page the model can
+cover however it is turned (the sphere about its origin that holds its meshes' spheres, as the
+face's camera sees it) into the face's own picture, again only when the picture would change: on
+the map, the place that spins; a face moved over the page keeps its picture, its projection being
+centred on it. Where that sphere reaches the camera, the face is drawn over a part of the page
+three times its rectangle around it, every picture.
 
 ### The Car database
 

@@ -487,6 +487,22 @@ Select holds the picture, Start leaves. *Settings > Views & replays* has the dep
 in-car camera's shake; its *Views* "All" adds a view without the mirror, the front bumper, a farther chase view and the course's
 cameras to the race's views. On a pad whose right stick does nothing else it looks around in the in-car and chase views.
 
+## Photo mode (the free camera)
+
+R3 opens it over a replay held still (Select), over the Replay Theater's and the photo drive's own photo mode, and over the
+race's pause in any race but an online one ("R3 photo mode" at the top says where it is offered). The camera leaves the
+race's views and flies freely round the moment: the left stick moves level, the right stick turns, L2 and R2 lower and raise it,
+L1 and R1 zoom, Triangle held with L1 or R1 rolls, L3 moves faster. Square held half a second focuses where the crosshair
+points (the marks flash red); a car there is the one the camera pans with while the shutter is open. Select shows the camera
+menu: Camera (Roadside: stands by the road and pans with the focused car; Fixed to car: rides with it), Shutter (1/1000 to
+1/8 s), Aperture (f/1.4 to f/22), Aspect (16:9, 4:3), Orientation (landscape, portrait) and Grid (thirds, square diagonals,
+golden triangle). A second after the camera stops the photo builds from 64 pictures, the line along the bottom showing how far:
+the cars blur across the shutter, the course's flags, people, signs and lights move on while it is open, and the depth of
+field is a real lens's at that focal length and f-number. Cross saves the
+picture alone as `screenshots/GT4R photo <date> <time>.png` in the data folder. Start hides the controls' legend; Circle goes
+back. On a touch screen: a stick, UP and DOWN, ROLL, MENU, SAVE and BACK, the crosshair to focus, a finger on the picture to
+aim and two to zoom. It is not available in a VR headset.
+
 ## Known problems
 
 The ones a player meets first:

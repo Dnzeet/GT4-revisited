@@ -213,6 +213,8 @@ public:
             if (w.active && key == w.key) return true;
         return false;
     }
+    // The on-screen controls themselves (the free photo mode's Photo layout: its gestures, its camera menu's rows).
+    gt3r::TouchControls& touch_controls() { return touch_.controls(); }
     bool scripted() const { return scripted_; } // opens nothing on the screen, reads no real input (settings/run_mode.h)
     bool recording() const { return recorder_ != nullptr; } // --record: a video of the run (video/video_recorder.h)
     const std::string& config_path() const { return config_path_; }

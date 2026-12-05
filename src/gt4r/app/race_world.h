@@ -134,6 +134,15 @@ public:
     // replayed one moves them on by `seconds`.
     void begin_colors(float countdown_seconds);
     void animate_colors(float seconds);
+    // Where the course's animations and every color animation are, to be put back; `steps` race steps of them on from
+    // there (ours: the free photo mode's pictures, each at its own time while the shutter is open).
+    struct Animations {
+        race::CourseScene::AnimationState course;
+        std::vector<gt3r::ClutPlayer> billboards, wet;
+    };
+    Animations animations() const;
+    void set_animations(const Animations& a);
+    void animate_on(int steps, std::span<const race::CarState> cars);
     // The entries' cars as a demonstration's file enters them (each its equipment, grid place, gearbox and
     // aids; sim/ai/demo_driver.h), or back as set up (empty); the world starts again.
     void set_entry_overrides(std::vector<std::optional<WorldEntry>> overrides);
@@ -438,8 +447,21 @@ public:
         // finders keep the race's.
         bool photo_map = true;
         const gt3r::render::ScreenBatch* vignette = nullptr;
+        // The free photo mode's (app/race_free_photo.h): the projection times `after` (its lens point's shear, race::photo_lens),
+        // moved by (`jitter_x`, `jitter_y`) of a pixel, the picture added to or shown from the view's running mean
+        // (DrawOptions::accumulate), and every car at its nearest detail.
+        gt3r::render::Mat4 after = gt3r::render::Mat4::identity();
+        float jitter_x = 0, jitter_y = 0;
+        gt3r::render::DrawOptions::Accumulate accumulate = gt3r::render::DrawOptions::Accumulate::Off;
+        bool full_detail = false;
     };
     void set_lens(std::optional<Lens> lens) { lens_ = std::move(lens); }
+    // The main view's running mean of pictures (the free photo mode's): how many it holds, a new one, its target freed, and the
+    // last picture read back (View3D::read_picture).
+    int accumulated() const;
+    void reset_accumulation();
+    void release_accumulation();
+    bool read_picture(std::vector<u32>& rgba, int& w, int& h);
     // A car stood still on the road at (x, z) of the course, `heading` in radians (Session::place_standing: the photo mode's 0x3C75F0).
     void stand_car(size_t car, float x, float z, float heading);
 

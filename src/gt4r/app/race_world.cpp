@@ -809,6 +809,19 @@ void RaceWorld::animate_colors(float seconds) {
     impl_->billboards.clut_animations().animate(seconds), impl_->wet.clut_animations().animate(seconds);
 }
 
+RaceWorld::Animations RaceWorld::animations() const {
+    return {course_->animation_state(), impl_->billboards.clut_animations().state(), impl_->wet.clut_animations().state()};
+}
+
+void RaceWorld::set_animations(const Animations& a) {
+    course_->set_animation_state(a.course);
+    impl_->billboards.clut_animations().set_state(a.billboards), impl_->wet.clut_animations().set_state(a.wet);
+}
+
+void RaceWorld::animate_on(int steps, std::span<const race::CarState> cars) {
+    for (int i = 0; i < steps; ++i) course_->animate(kStep, cars), animate_colors(kStep);
+}
+
 void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool player_by_computer, u32 hold_left) {
     bool logged = false;
     if (const LogScope log(*this); log.outer) log_.step(inputs, hold, player_by_computer, hold_left), logged = true;
@@ -1732,7 +1745,12 @@ void RaceWorld::render(Ui& ui, const SDL_FRect& rect, std::span<const race::CarS
     // lies a hundred times as far as the scenery's.)
     scene.options.guard_near = pose.near;
     render::Mat4 proj = render::perspective(pose.fovy(aspect), aspect, pose.near, scene.far * 100.0f);
-    if (lens_) proj.at(0, 2) += lens_->shear_x, proj.at(1, 2) += lens_->shear_y;
+    if (lens_) {
+        proj.at(0, 2) += lens_->shear_x, proj.at(1, 2) += lens_->shear_y;
+        proj = proj * lens_->after;
+        if ((lens_->jitter_x != 0 || lens_->jitter_y != 0) && v.view->pixel_width() > 0 && v.view->pixel_height() > 0) // (clip space: 2 across)
+            proj = render::translate({2.0f * lens_->jitter_x / float(v.view->pixel_width()), 2.0f * lens_->jitter_y / float(v.view->pixel_height()), 0}) * proj;
+    }
     draw_view(ui, *v.view, rect, cars, pose, proj, render::Frustum::symmetric(pose.fovy(aspect), aspect), scene);
     if (v.frame == 5) {
         const race::CarState& me = cars[std::min(focus, cars.size() - 1)];
@@ -1857,6 +1875,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     lod_view.forward = RVec{-pose.view.at(2, 0), -pose.view.at(2, 1), -pose.view.at(2, 2)};
     lod_view.k = (224.0f / 0.75f) * (10.0f / 7.0f) / std::max(std::tan(pose.fov * 0.5f), 1e-3f);
     if (split) lod_view.k *= lines / float(Ui::kHeight); // (its lines of the picture)
+    if (lens_ && lens_->full_detail) lod_view.k *= 1.0e4f; // (the free photo mode: every car at its nearest level)
     for (size_t i = 0; i < n; ++i) {
         if (int(i) == hidden) continue;
         const size_t first = m.items.size();
@@ -1995,9 +2014,24 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
     race::apply_glow(o, glow_);
     o.snapshot = snapshot_, o.dissolve = dissolve_, o.keep_last = keep_last_ || trail_ > 0, o.trail = trail_;
     effects_.apply(o, pose, proj, effect_view_, effect_settings_, far);
-    if (lens_) o.dof = lens_->dof, o.vignette = lens_->vignette;
+    if (lens_) o.dof = lens_->dof, o.vignette = lens_->vignette, o.accumulate = lens_->accumulate;
     view3d.draw(ui.renderer(), rect, pose.view, proj, pose.eye, m.items, o);
     if (wet_items) m.items.erase(m.items.begin() + std::ptrdiff_t(scene.wet_at), m.items.begin() + std::ptrdiff_t(scene.wet_at + wet_items));
+}
+
+int RaceWorld::accumulated() const {
+    const render::View3D* v = impl_->views[0].view.get();
+    return v ? v->accumulated() : 0;
+}
+void RaceWorld::reset_accumulation() {
+    if (render::View3D* v = impl_->views[0].view.get()) v->reset_accumulation();
+}
+void RaceWorld::release_accumulation() {
+    if (render::View3D* v = impl_->views[0].view.get()) v->release_accumulation();
+}
+bool RaceWorld::read_picture(std::vector<u32>& rgba, int& w, int& h) {
+    render::View3D* v = impl_->views[0].view.get();
+    return v && v->read_picture(rgba, w, h);
 }
 
 race::MusicMarkers RaceWorld::music_markers(const std::string& file) const {

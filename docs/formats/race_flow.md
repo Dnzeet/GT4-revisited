@@ -312,7 +312,9 @@ reaching 0 end the run timed. Kinds 3 and 6 end at the lap's line when the laps 
   seconds, CFG +0x4A), so nothing but its end stops it; the judge's other ends are the test's. ✔ Mission 1's wall hit goes on
   under "5 sec. penalty" as `21-gtmode-deep`.
 - **Lap and section times with other cars** (0x3F6588, 0x3F63A0: CFG +0x40, the cars less one, not 0 and the kind not 6): not kept
-  and not shown; the lap still counts.
+  and not shown; the lap still counts. A mission's conductor still posts the gaps (0x359238, race_display.md "Gap to another
+  car") at the split points and the line: the gap to the first car through alone, with its picture, no time (✔ the original's
+  mission 21: "+ 0'11.549" by the leader's picture at a split point, "+ 0'15.141" over FINISH; Best Lap and Last Lap stay empty).
 - **The places** (0x365BC0, the comparison 0x3659E8): more crossings first; two finished cars by the moment (F +0x614), two
   running ones by the distance; of one finished and one running on equal crossings the running one, but the finished one in a
   test of kind 2 (the goal) or on a course without a lap (K +0xCBDE = 1).

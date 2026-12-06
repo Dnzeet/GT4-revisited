@@ -22,6 +22,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <map>
 
 namespace gt4r::menu {
 
@@ -392,25 +393,31 @@ void install_replay_list(GameNatives& n, Object& manager, const std::string& mod
     manager.method("getNewFile", [fresh](Vm&, const Value&, Args) { return fresh; });
     // saveNew(manager, name) of the new file writes it: over the row chosen when the scripts asked that row first (isExist).
     auto over = std::make_shared<std::string>();
+    auto made = std::make_shared<std::map<std::string, std::shared_ptr<ListedFile>>>();
     if (fresh.p) {
         const std::shared_ptr<Object> f = fresh.as<Object>();
         std::weak_ptr<Object> weak = f;
-        auto save = [s, files, over, weak, np, mode](Vm&, const Value&, Args) {
+        auto save = [s, files, over, made, weak, np, mode](Vm&, const Value&, Args) {
             const std::shared_ptr<Object> o = weak.lock();
             // (Over one of Gran Turismo 4's own: that one goes, a new one is written.)
             if (!over->empty() && std::filesystem::path(*over).extension() != ".gt4rrep") remove_replay(*over), over->clear();
             const bool ok = o && s->pending_replay && s->pending_replay->save && s->pending_replay->save(o->get("title").to_string(), *over);
             over->clear();
-            *files = replays_for(*np, mode);
+            *files = replays_for(*np, mode), made->clear();
             return text(ok ? "OK" : "DEVICE_ERROR");
         };
         f->method("saveNew", save), f->method("save", save);
     }
-    manager.method("getFile", [np, files, over, list, play_list](Vm&, const Value&, Args a) -> Value {
+    // A row's file object is made once (the list asks its rows again and again as it draws them, and a file is read whole
+    // to make one): kept by its path until a save writes the list again.
+    manager.method("getFile", [np, files, over, list, play_list, made](Vm&, const Value&, Args a) -> Value {
         const s32 i = arg_int(a, 0, -1);
         if (play_list) return *list && i >= 0 && size_t(i) < (*list)->files.size() ? object_value((*list)->files[size_t(i)]) : Value{};
         if (i < 0 || size_t(i) >= files->size()) return Value{};
-        return object_value(replay_file_object(np, (*files)[size_t(i)], files, over));
+        const std::string& path = (*files)[size_t(i)];
+        std::shared_ptr<ListedFile>& f = (*made)[path];
+        if (!f) f = replay_file_object(np, path, files, over);
+        return object_value(f);
     });
 }
 

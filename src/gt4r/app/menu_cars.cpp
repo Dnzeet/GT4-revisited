@@ -840,7 +840,6 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     for (int i = 0; i < 3; ++i) sh.rgb[i] = v.lights[0].sdw[i];
     sh.alpha = shadow_opacity >= 0 ? shadow_opacity : v.lights[0].sdw[3];
     sh.light_factor = 0; // (a car face asks for no thrown shadow, only the car's own under it: 0x451D18)
-    sh.lift = 0;         // at the wheels' contact points (❓ the showroom's draw lifts it 2 cm, which showed it hanging over the floor)
     if (stage_lights) sh = stage_shadow;
     // (set_shadow makes the shadows' models anew: only when the look changes; the light's
     // direction is set apart, every picture.)

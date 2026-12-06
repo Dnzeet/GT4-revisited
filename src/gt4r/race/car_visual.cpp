@@ -1263,7 +1263,7 @@ bool CarVisual::add_mirror_items(std::vector<render::DrawItem>& items, const Car
 }
 
 bool CarVisual::ground_matrix(const CarState& s, Mat4& out, float lift) const {
-    // On the road under the car: the plane through the ground under the four wheels, lifted `lift` (the race's 2 cm).
+    // On the road under the car: the plane through the ground under the four wheels, lifted `lift`.
     render::Vec3 contact{0, 0, 0};
     render::Vec3 c[4];
     wheel_ground(s, spec_.tire_radius, road_, c);

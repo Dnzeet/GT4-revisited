@@ -2,6 +2,7 @@
 
 #include "formats/gs_memory.h"
 #include "formats/texture_pack.h"
+#include "formats/pcsx2_textures.h"
 
 #include <algorithm>
 #include <map>
@@ -37,7 +38,9 @@ gt3r::text::FontFile read_fonts(ByteSpan d) {
         set.upload(sub, gs);
         for (int v = 0; v < gt3r::text::kFontVariants && v < int(set.textures.size()); ++v) {
             font.atlas[size_t(v)] = set.decode(gs, size_t(v));
-            if (std::optional<gt3r::texture_pack::Image> r = gt3r::texture_pack::replacement(sub, size_t(v)))
+            if (std::optional<gt3r::Tex1::Image> p = gt3r::texture_pack::pcsx2_ui_picture(set, gs, size_t(v)))
+                font.pack_atlas[size_t(v)] = std::move(*p);
+            else if (std::optional<gt3r::texture_pack::Image> r = gt3r::texture_pack::replacement(sub, size_t(v)))
                 font.pack_atlas[size_t(v)] = {r->width, r->height, std::move(r->rgba)};
         }
         if (set.textures.size() == 1) font.atlas[1] = font.atlas[0], font.pack_atlas[1] = font.pack_atlas[0];

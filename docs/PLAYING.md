@@ -240,8 +240,8 @@ courses' textures, a pack's pictures replace the menus' pictures, the fonts' let
 its text and the course map), the race's pause, pit, result and race monitor menus, and the pictures before the menus
 and on the loading page; these keep the disc picture's place and size on screen. Where two mods replace the same texture the upper one
 wins, whichever kind of picture each has; within one mod, a picture named the game's way wins over a PCSX2 one, and a
-PCSX2 picture that does not fit its texture gives way to the next one down. A menu picture larger than 4096 pixels a
-side is shown scaled down to that size.
+PCSX2 picture that does not fit its texture gives way to the next one down. A menu, race display or font picture
+larger than 4096 pixels a side is shown scaled down to that size.
 
 `gt4tool pcsx2-pack` also turns a PCSX2 pack into a mod of pictures named the game's way. Give it the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
 `textures` folder itself. Only the pack's `replacements/` is needed: PCSX2 names a picture after the console's video

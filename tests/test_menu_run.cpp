@@ -75,7 +75,8 @@ const char* kLayout = R"(Project {
 } // namespace
 
 // A select box places its rows as the program does: the chosen row in the middle of the box,
-// the others a row apart, the chosen one active; the scroll box around it lights its arrows.
+// the others a row apart; the rows' active flags stay the scripts' (a favorite's mark), where a
+// select bar's chosen row is active; the scroll box around it lights its arrows.
 TEST(menu_select_box_places_rows) {
     menu::Runtime rt(no_files());
     const std::shared_ptr<menu::LiveWidget> project = rt.start_layout(menu::parse_layout(std::string_view(kLayout)));
@@ -86,10 +87,12 @@ TEST(menu_select_box_places_rows) {
     auto y = [&](size_t i) { return box->children[i]->data.rect("geometry")->y; };
     // Four rows of 24 in a box of 36: the first is centered at 6, the next a row below.
     CHECK(y(0) == 6 && y(1) == 30 && y(3) == 78 && box->children[0]->data.rect("geometry")->x == 64);
-    CHECK((box->children[0]->state & menu::kActive) && !(box->children[1]->state & menu::kActive));
+    auto active = [](const menu::LiveWidget& b, size_t i) { return (b.children[i]->state & menu::kActive) != 0; };
+    CHECK(!active(*box, 0) && !active(*box, 1));
+    assign(vm, menu::widget_value(box->children[1]), "active", Value::integer(1));
     // A script's own setting of the index puts the rows in place at once.
     assign(vm, menu::widget_value(box), "index", Value::integer(3));
-    CHECK(y(3) == 6 && y(0) == -66 && (box->children[3]->state & menu::kActive));
+    CHECK(y(3) == 6 && y(0) == -66 && !active(*box, 3) && active(*box, 1));
     // With the focus in the box, the keys along it move the index, and the rows slide there.
     rt.open_page(top, true);
     rt.set_focus(*top, box->children[3]);
@@ -99,7 +102,7 @@ TEST(menu_select_box_places_rows) {
     CHECK(y(2) > -18 && y(2) < 6); // on its way from -18 to 6
     rt.settle();
     for (int i = 0; i < 60; ++i) rt.update();
-    CHECK(y(2) == 6 && y(3) == 30);
+    CHECK(y(2) == 6 && y(3) == 30 && !active(*box, 2) && active(*box, 1));
     // The arrows: rows before and after the box's ends.
     CHECK((top->child("Scroll")->child("dec_arrow")->state & menu::kActive) && (top->child("Scroll")->child("inc_arrow")->state & menu::kActive));
     // At the end the key is not the box's: nothing moves.
@@ -116,6 +119,14 @@ TEST(menu_select_box_places_rows) {
     const Value row = call(vm, menu::widget_value(top->child("Left")), "doCopy");
     call(vm, menu::widget_value(box), "appendChild", {rt.context(), row});
     CHECK(box->children.size() == 1 && box->item_w == 80 && box->item_h == 30 && y(0) == 3); // one row of 30 centered in 36
+    // The same rows in a select bar: the chosen one is active.
+    std::string layout = kLayout;
+    layout.replace(layout.find("SelectBox"), 9, "SelectBar");
+    menu::Runtime bars(no_files());
+    const std::shared_ptr<menu::LiveWidget> bar = bars.start_layout(menu::parse_layout(std::string_view(layout)))->child("Top")->child("Scroll")->child("Box");
+    CHECK(bar->is("SelectBar") && active(*bar, 0) && !active(*bar, 1));
+    assign(bars.vm(), menu::widget_value(bar), "index", Value::integer(3));
+    CHECK(!active(*bar, 0) && active(*bar, 3));
 }
 
 // The event thread: a key goes to the focused widget and up its parents; a handler that waits

@@ -186,7 +186,9 @@ TEST(disc_menu_no_card_arcade_kept) {
     {
         NoCard f(*disc, dir);
         CHECK(f.first_boot());
-        call(f, record(f, "favorite_car"), "append", {Value::string("nsx_r_02")});
+        // append answers whether the car was added: the first is, the same again is not.
+        CHECK(call(f, record(f, "favorite_car"), "append", {Value::string("nsx_r_02")}).i == 1);
+        CHECK(call(f, record(f, "favorite_car"), "append", {Value::string("nsx_r_02")}).i == 0);
         f.rt->game().options["race_display_map"] = s32(0);
         f.rt->game().race_session.sequence = "single_race";
         menu::RaceResult r;

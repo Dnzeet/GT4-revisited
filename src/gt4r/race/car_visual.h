@@ -107,8 +107,9 @@ public:
         // How much lower the thrown shape lies per meter of the body's height (0: flat). With a depth-only pass first, the
         // body's highest surface over each point of the floor is then the one drawn there.
         float height_drop = 0;
-        // How far above the plane through the ground under the wheels the shadows lie (metres): the race's and the showroom's
-        // 2 cm (0x451D18, 0x451EE0); the car-selection stage lays its at the wheels' contact points (0).
+        // How far above the plane through the ground under the wheels the shadows lie (metres): the race's 2 cm (0x451D18,
+        // the race's sponsor's virtual 16 0x3D7448); a menu's car face and the car-selection stage lay theirs at the
+        // wheels' contact points (0: the showroom's sponsor's virtual 16 0x459D60, the stage's floor plane 0x6956D8).
         float lift = 0.02f;
     };
     void set_shadow(const Shadow& s);

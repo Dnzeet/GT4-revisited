@@ -22,6 +22,7 @@
 #include "gt4r/sim/session.h"
 
 #include "gt4r/race/gadgets.h"
+#include "race/lamp_glows.h"
 #include "gt4r/race/sections.h"
 #include "gt4r/race/strobe.h"
 #include "gt4r/sim/ai/demo_driver.h"
@@ -120,6 +121,17 @@ TEST(prologue_plain_table) {
     CHECK(db::prologue::table_id(26) == 26 && db::prologue::table_id(27) == 31 && db::prologue::table_id(38) == 42);
     CHECK(db::prologue::table_id(0xFFFFFFFFu) == 0xFFFFFFFFu);
     CHECK(db::prologue::file_name("VARIATIONjapanese") == "VARIATION" && db::prologue::file_name("CHASSIS") == "CHASSIS");
+}
+
+// The lamps' glow meshes: the disc's race/flare.bin (the courses' slot 37, Gran Turismo 4's place for them, is a driver set).
+TEST(disc_prologue_lamp_glow_meshes) {
+    Disc* disc = prologue_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
+    const gt3r::Volume::Entry* e = disc->volume().find("race/flare.bin");
+    CHECK(e != nullptr);
+    if (!e) return;
+    const std::vector<gt3r::race::Flare::Mesh> m = gt3r::race::Flare::parse(disc->volume().read(*e));
+    CHECK(m.size() == 3 && m[0].verts.size() == 64 && m[1].verts.size() == 64 && m[2].verts.size() == 30);
 }
 
 // The database: every table, the cars with their models on the disc and their names, and the parts'

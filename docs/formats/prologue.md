@@ -162,7 +162,8 @@ node 1 the body's shape thrown along the light, node 6 the shadow under the car,
 headlamps' light on the road (the shared engine's race takes the same three). They are drawn by
 the race view's shadow pass with the course's look; their y = 0 is the road (Gran Turismo 4's
 models' is the ride height), so the thrown shape is sheared from the road up. The lamps are the
-info block's three lists (`gt3r::race::CarLampSet`). Pictures: `~/gt4re-out/prologue/r4/v1.png`.
+info block's three lists (`gt3r::race::CarLampSet`). The glows' meshes are the disc's `race/flare.bin` (0x2BC960 in
+SCAJ-20066; a disc and three rays, the six-point star), the courses' slot 37 being a driver set here. Pictures: `~/gt4re-out/prologue/r4/v1.png`.
 **Brake parts** ✔ (`race/brake.bin`, 45,488 bytes, loaded by 0x4126B8 into [0x50573C]): Gran Turismo 3's file and rule, drawn by
 Prologue's own copy of Gran Turismo 3's tire packet (RaceTirePacket, vtable 0x53ADA0): the rotor 0x4130C8 (the same constants as
 Gran Turismo 3's 0x2227E0), the caliper 0x413588 (Gran Turismo 3's 0x222CE0: 5 mm outward, the corners turned by the record's

@@ -48,11 +48,20 @@ decided below the camera system and has not been read. The shared engine's conve
 angle spans the 4:3 picture's width; a 16:9 picture shows more at the sides) is the working
 assumption for every angle in this file. A picture narrower than 4:3 (ours: fill on a squarer screen) keeps the angle across
 4:3's width and shows more above and below (`ViewPose::fovy(aspect)`).
-GT4's own 16:9 mode (the option's wide flag 0x6184F0) is set when the monitor figures' width / height (Option +0x30 /
-+0x34, 425 / 240 for 16:9, 275 / 205 for 4:3) is at least 1.5 (0x4390D0, applied by 0x4365B8 and 0x436640). Its readers
-found: the race display's side push (0x3AFD18 / 0x3AFD78 / 0x3AFDD8), the two-player layouts (0x32FCC8, 0x3A29A0), the
-lens flare's screen factor (0x3B80E8: 1.2140 wide, 0.9110 otherwise, 4/3 apart), loading and a few race routines. 🔎 None of
-them was seen to change the 3D projection, so whether the original's 16:9 shows more at the sides or less above and
+GT4's own 16:9 mode (the wide flag 0x6184F0, +0x20 of the display's state at 0x6184D0) is set when the monitor figures'
+width / height (Option +0x30 / +0x34, 425 / 240 for 16:9, 275 / 205 for 4:3) is at least 1.5 (0x4390D0, applied by
+0x4365B8 and 0x436640). Its readers found by its own address: the race display's side push (0x3AFD18 / 0x3AFD78 /
+0x3AFDD8), the two-player layouts (0x32FCC8, 0x3A29A0), the lens flare's screen factor (0x3B80E8: 1.2140 wide, 0.9110
+otherwise, 4/3 apart), loading and a few race routines.
+**The 3D screen scale** ✔ (0x107328, reading the flag through the display's state): across 0.75 with the flag, else 1.0;
+down the state's +0x14; depth 1.0 (set by 0x4A7890). The menus' 3D (mRenderContextPS2's vf65 0x217058 and vf66 0x2177B8:
+vf66 makes the perspective from the view's angle about the 640 x 480 page, 0x4A59B8, then this scale) and the reflection
+camera (DynamicEnvmapCamera, 0x1D5C00) apply it. So in 16:9 every menu 3D view (the cars of car selection, the dealers,
+the garage and the showroom, Gran Turismo mode's map's places) is drawn 3/4 as wide, which a 16:9 TV stretching the
+picture 4/3 across brings back to its shape: the menus show the same view in either mode. Here the menu pages are drawn
+at 4:3 whatever the display, so their 3D is drawn unsqueezed in either mode.
+🔎 No race routine was seen to call the scale (the race's readers of the display's state, RacePS2Base vf109 and
+0x33E520 among them, are not read), so whether the original race's 16:9 shows more at the sides or less above and
 below is not known; ours shows more at the sides.
 
 **Near and far** ✔: the screen (camera manager +0x9C0) starts with near 0.1 m (+0x44) and far 750 m (+0x48) (0x3FB430). A camera

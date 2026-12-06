@@ -1505,6 +1505,15 @@ the map, the place that spins; a face moved over the page keeps its picture, its
 centred on it. Where that sphere reaches the camera, the face is drawn over a part of the page
 three times its rectangle around it, every picture.
 
+**16:9** (`wide_mode`): neither the faces nor the scripts that drive them read it; the menus' render context draws all
+their 3D 3/4 as wide in 16:9 (camera.md, *the 3D screen scale*), for a TV that stretches the picture 4/3 across. Of the
+scripts, only the title page sizes anything by it: `ArcadeProject::TopRoot`, as it fades them in, draws `GT` (the
+Gran Turismo 4 logo, `image/arcade/top/JP/gt.png`, 400 x 240) and `Maker` 3/4 as wide in 16:9, centred (`x = (640 - w) /
+2`), and leaves them at their own size in 4:3. The other readers are the option pages that set and show it
+(`option`, `option2`, `option3`, and `apply_option` / `reflect_option` of Arcade's and Online's `OptionPopup`). Here
+the pages are drawn at 4:3 whatever the display and `wide_mode` follows the display (Settings > Display), so in 16:9
+the title's logo is drawn 3/4 as wide on a 4:3 page.
+
 ### The Car database
 
 The home screen's Car database (`menu/car_database.*`, `app/screen_database.cpp`; `gt4tool cardb <disc> list | <car>`)

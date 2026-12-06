@@ -1025,7 +1025,8 @@ private:
             if (built_) SDL_DestroyTexture(built_), built_ = nullptr; // (wanted only while a transition waits)
             return;
         }
-        if (!gate_on_) gate_on_ = true, gate_built_ = false, gate_start_ = runtime_->frame(), gate_pages_ = covered_in ? std::vector<const LiveWidget*>{} : pages;
+        if (!gate_on_) gate_on_ = true, gate_built_ = false, gate_start_ = runtime_->frame(), gate_open_ = pages,
+                       gate_pages_ = covered_in ? std::vector<const LiveWidget*>{} : pages;
         gate_frozen_ = frozen;
         // (Drawn again while its cars are being built: they go on only while drawn.)
         if ((gate_built_ && !cars_loading()) || pages.empty() || pages == gate_pages_ || just_opened || !page_target(built_, tw, th)) return;
@@ -1038,13 +1039,11 @@ private:
         gate_built_ = true;
     }
     bool cars_loading() const { return cars_ && cars_->loading(); }
-    // Whether the pages open are not those the transition's hold began with (a page it brings).
+    // Whether a page is open that was not when the transition's hold began (a page it brings). A page closed, or the page a
+    // transition started covered keeps (build_next_page's `covered_in`), is none.
     bool page_opened() const {
-        const auto& open = runtime_->open_pages();
-        if (open.empty()) return false;
-        if (open.size() != gate_pages_.size()) return true;
-        for (size_t i = 0; i < open.size(); ++i)
-            if (open[i].get() != gate_pages_[i]) return true;
+        for (const auto& page : runtime_->open_pages())
+            if (std::find(gate_open_.begin(), gate_open_.end(), page.get()) == gate_open_.end()) return true;
         return false;
     }
     // A texture the pages are drawn into, of this size (made when it has another).
@@ -1119,6 +1118,7 @@ private:
     static constexpr int kFrozenFrames = 60;
     bool gate_on_ = false, gate_built_ = false, gate_frozen_ = false;
     std::vector<const LiveWidget*> gate_pages_;
+    std::vector<const LiveWidget*> gate_open_; // the pages open when the hold began (page_opened)
     std::vector<const LiveWidget*> pages_before_; // the pages open in the last picture (build_next_page)
     u64 gate_start_ = 0, drawn_frame_ = 0, darkened_frame_ = 0;
     int project_sel_ = 0, page_sel_ = 0, state_ = 0;

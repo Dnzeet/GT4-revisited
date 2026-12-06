@@ -5,6 +5,7 @@
 #include "test_framework.h"
 #include "menu_run_flow.h"
 
+#include "disc/core_image.h"
 #include "gt4r/menu/faces_car.h"
 #include "gt4r/menu/game_internal.h"
 #include "gt4r/menu/program_tables.h"
@@ -16,6 +17,8 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <map>
+#include <memory>
 
 using namespace gt4r;
 using script::Value;
@@ -367,10 +370,12 @@ TEST(menu_game_state) {
     CHECK(call(vm, manager, "isConnect").i == 0 && call(vm, manager, "isFormat").i == 0);
 }
 
-// The program's name lists are found by what they are.
-TEST(menu_program_tables_found) {
-    // A made-up image: names, then a list of {number, name address} entries among other data.
-    const u32 base = 0x100000;
+namespace {
+
+// A made-up program: names, then the makers', the tuners', the countries' and the categories' lists
+// of {number, name address} entries among other data (the tuners' first with `tuners_first`), then
+// a later list with the tuners' names under other numbers; `hks` is the tuners' number for "hks".
+Bytes made_up_program(u32 base, u32 hks, bool tuners_first = false) {
     Bytes image(0x400, 0);
     auto put_name = [&](size_t at, const char* s) { std::memcpy(image.data() + at, s, std::strlen(s)); };
     auto put32 = [&](size_t at, u32 v) { std::memcpy(image.data() + at, &v, 4); };
@@ -378,17 +383,136 @@ TEST(menu_program_tables_found) {
     put_name(0x40, "JP"), put_name(0x44, "US"), put_name(0x48, "DE"), put_name(0x4C, "FR");
     put_name(0x50, "NORMAL"), put_name(0x58, "RACING"), put_name(0x60, "TUNING"), put_name(0x68, "CONCEPT");
     const std::pair<u32, u32> makers[] = {{32, 0x10}, {31, 0x28}, {52, 0x38}, {1, 0x10}};
-    const std::pair<u32, u32> tuners[] = {{34, 0x10}, {76, 0x20}, {33, 0x28}, {56, 0x38}};
+    const std::pair<u32, u32> tuners[] = {{34, 0x10}, {hks, 0x20}, {33, 0x28}, {56, 0x38}};
     const std::pair<u32, u32> countries[] = {{2, 0x40}, {3, 0x44}, {5, 0x48}, {6, 0x4C}};
     const std::pair<u32, u32> categories[] = {{0, 0x50}, {1, 0x58}, {2, 0x60}, {3, 0x68}};
+    const std::pair<u32, u32> later[] = {{100, 0x10}, {101, 0x20}, {102, 0x28}, {103, 0x38}};
     size_t at = 0x100;
-    for (const auto* list : {makers, tuners, countries, categories}) {
+    for (const auto* list : {tuners_first ? tuners : makers, tuners_first ? makers : tuners, countries, categories, later}) {
         for (int i = 0; i < 4; ++i) put32(at, list[i].first), put32(at + 4, base + list[i].second), at += 8;
         put32(at, 0xFFFFFFFFu), at += 0x20; // what follows a list is no entry
     }
-    const menu::ProgramTables t = menu::ProgramTables::find(image, base);
+    return image;
+}
+
+bool same_tables(const menu::ProgramTables& a, const menu::ProgramTables& b) {
+    return a.makers == b.makers && a.tuners == b.tuners && a.countries == b.countries && a.categories == b.categories;
+}
+
+// A copy of the search of one list by a walk of its own, to compare the one walk's lists with: the
+// first list of 4 entries or more around an entry that names `anchor`, that names `must_have` and
+// not `must_not_have`.
+std::map<int, std::string> list_searched_alone(ByteSpan image, u32 base, const std::string& anchor, const std::string& must_have,
+                                               const std::string& must_not_have) {
+    auto word = [&](size_t at) { u32 v; std::memcpy(&v, image.data() + at, 4); return v; };
+    auto name_at = [&](u32 address) -> std::string {
+        if (address < base || address - base >= image.size()) return {};
+        std::string s;
+        for (size_t at = address - base; at < image.size(); ++at) {
+            if (image[at] == 0) return s;
+            if (image[at] < 0x20 || image[at] > 0x7E || s.size() >= 31) return {};
+            s += char(image[at]);
+        }
+        return {};
+    };
+    auto entry = [&](size_t at, int& number, std::string& name) {
+        if (at + 8 > image.size() || word(at) >= 4096) return false;
+        number = int(word(at)), name = name_at(word(at + 4));
+        return !name.empty();
+    };
+    const std::string needle = anchor + '\0';
+    for (size_t s = 1; s + needle.size() <= image.size(); ++s) {
+        if (image[s - 1] != 0 || std::memcmp(image.data() + s, needle.data(), needle.size()) != 0) continue;
+        for (size_t p = 4; p + 4 <= image.size(); p += 4) {
+            if (word(p) != base + u32(s)) continue;
+            size_t first = p - 4;
+            int number;
+            std::string name;
+            if (!entry(first, number, name)) continue;
+            while (first >= 8 && entry(first - 8, number, name)) first -= 8;
+            std::map<int, std::string> list;
+            bool has = must_have.empty(), has_not = false;
+            for (size_t at = first; entry(at, number, name); at += 8) {
+                list.emplace(number, name);
+                has = has || name == must_have;
+                has_not = has_not || (!must_not_have.empty() && name == must_not_have);
+            }
+            if (list.size() >= 4 && has && !has_not) return list;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+// The program's name lists are found by what they are.
+TEST(menu_program_tables_found) {
+    const u32 base = 0x100000;
+    const menu::ProgramTables t = menu::ProgramTables::find(made_up_program(base, 76), base);
     CHECK(t.makers.size() == 4 && t.makers.at(52) == "isuzu" && t.tuners.size() == 4 && t.tuners.at(76) == "hks");
     CHECK(t.countries.size() == 4 && t.countries.at(2) == "JP" && t.categories.at(3) == "CONCEPT");
+}
+
+// The tuners' and the makers' lists found in one walk, with either list first in the program and a
+// later list that names the tuners' names too: the lists each found by a walk of its own.
+TEST(menu_program_tables_one_walk_made_up) {
+    const u32 base = 0x100000;
+    for (const bool tuners_first : {false, true}) {
+        const Bytes program = made_up_program(base, 76, tuners_first);
+        const menu::ProgramTables t = menu::ProgramTables::find(program, base);
+        CHECK(t.tuners == list_searched_alone(program, base, "renault", "hks", {}));
+        CHECK(t.makers == list_searched_alone(program, base, "renault", "polyphony", "hks"));
+        CHECK(t.makers.size() == 4 && t.makers.count(52) && t.tuners.size() == 4 && t.tuners.count(76) && t.tuners.count(56));
+    }
+}
+
+// The same on each disc's program.
+TEST(disc_menu_program_tables_one_walk) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    for (const auto& disc : test::discs()) {
+        const std::shared_ptr<const gt3r::CoreImage> image = disc->program_image();
+        const menu::ProgramTables t = menu::ProgramTables::find(image->program, image->load_address);
+        CHECK(t.tuners == list_searched_alone(image->program, image->load_address, "renault", "hks", {}));
+        CHECK(t.makers == list_searched_alone(image->program, image->load_address, "renault", "polyphony", "hks"));
+        if (disc->info().game == Game::GT4) CHECK(!t.makers.empty() && !t.tuners.empty() && t.makers != t.tuners);
+    }
+}
+
+namespace {
+
+std::shared_ptr<const gt3r::CoreImage> made_up_image(u32 hks) {
+    auto image = std::make_shared<gt3r::CoreImage>();
+    image->load_address = 0x100000, image->program = made_up_program(image->load_address, hks);
+    return image;
+}
+
+} // namespace
+
+// The lists of unpacked programs asked for in turn: each program's own, also after the program
+// asked for before was let go.
+TEST(menu_program_tables_shared_per_program_made_up) {
+    auto hks_of = [](const std::shared_ptr<const gt3r::CoreImage>& image) {
+        const menu::ProgramTables t = menu::ProgramTables::of(image);
+        for (const auto& [number, name] : t.tuners)
+            if (name == "hks") return number;
+        return -1;
+    };
+    const std::shared_ptr<const gt3r::CoreImage> a = made_up_image(76), b = made_up_image(77);
+    CHECK(hks_of(a) == 76 && hks_of(b) == 77 && hks_of(a) == 76);
+    for (const u32 hks : {78u, 79u}) CHECK(hks_of(made_up_image(hks)) == int(hks)); // (each let go after it is asked for)
+}
+
+// Each disc's program: the lists found by a search of their own, also asked for again after another
+// program's.
+TEST(disc_menu_program_tables_shared_per_program) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    for (const auto& disc : test::discs()) {
+        const std::shared_ptr<const gt3r::CoreImage> image = disc->program_image();
+        const menu::ProgramTables searched = menu::ProgramTables::find(image->program, image->load_address);
+        CHECK(same_tables(menu::ProgramTables::of(image), searched) && same_tables(menu::ProgramTables::of(image), searched));
+        CHECK(menu::ProgramTables::of(made_up_image(76)).tuners.size() == 4);
+        CHECK(same_tables(menu::ProgramTables::of(image), searched));
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

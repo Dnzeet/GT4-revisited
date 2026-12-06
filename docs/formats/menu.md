@@ -1437,9 +1437,9 @@ floor ([model.md](model.md), shadows). ✔ In a PCSX2 GS dump of the original (t
 page): each of the car's passes clears the depth buffer, draws the shadow (one quad of four vertices, textured, ALPHA
 (Cs - Cd) x As + Cd, the frame's alpha not written (FBMSK 0xFF000000), depth tested GEQUAL and not written), then the
 car; nothing drawn after the car covers the tires, and each tire's lowest triangles reach the GS whole (a round edge, no
-cut). The tires' bottoms vanish into the shadow by their light alone: the tread's vertex colours are 21 to 25 / 128 at
-its top and 6 to 7 / 128 at its bottom, the rim's 101 to 137 and 25 to 41, near black where the tire meets the shadow's
-dark middle.
+cut). The tires' bottoms are drawn near black, where they meet the shadow's dark middle: the tread's vertex colors are 21
+to 25 / 128 at its top and 6 to 7 / 128 at its bottom, the rim's 101 to 137 and 25 to 41. ❓ Not compared with the tires'
+light here.
 
 Here a car's showroom model is built on a worker thread and sent to the GPU a few models a
 picture (about 3 ms of each), and its shadow made only when its look changes: on the arcade
@@ -1472,16 +1472,25 @@ Light 0 throws the car's shadow (0x1D6378, 0x1D6968; light 1's `shadowDarkness1`
 of n (2 x quality + 2), six throws p = 0..5 of the shadow shape onto y = 0 along
 n + tan(shadowBlur0 x (10 + p) / 16 degrees) sin(pi phi) r2, n the unit light, r2 = normalize(-n.z, 0,
 n.x), phi = (i + 0.125) / n + T[p] / 8, T = (-1, 1, -2, 2, -3, 3); pass p writes the one alpha bit
-7 - p of a half-size mask (so 1/2, 1/4 .. 1/32 for p = 1..5), the mask times `shadowDarkness0` darkens
+7 - p of a mask half as wide as the picture (so 1/2, 1/4 .. 1/32 for p = 1..5; p = 0 writes nothing, the throws' alpha
+being 127), the mask times `shadowDarkness0` darkens
 the background, the samples are averaged. Each throw lies on the floor itself: the plane 0x6956D8 is (0, 1, 0, 0), the
 flattening matrix 0x1D60A0 is made from it and the light, the shape (body and tires, 0x452008) is drawn with no lift, and
 no projection change is made on this path (0x49AB58 is not called from 0x1D6378 or 0x1D6968). Here the twenty throws are layers one over another, each at
 the alpha that leaves that sum where they all cover; each the body's shape and the four tires' (tire.mdl, a unit cylinder at
 each wheel's width and radius, 0x452808), drawn once where it covers as the mask's bit is set once: a layer's shapes go to
 the depth buffer first, each point lower by 0.15 mm per meter of its height and the tires 0.25 mm above the body, then in
-color, which only the top surface over each point passes. ❓ Not the mask's half size. ❓ Each layer here lies 0.5 mm
+color, which only the top surface over each point passes. ❓ Not the mask's half width. ❓ Each layer here lies 0.5 mm
 above the last (the tires 0.25 mm above that), so the last of the twenty is about 9.5 mm over the floor, where the
 original's are all on it.
+
+✔ In a PCSX2 GS dump of the original (the Prius on the arcade's car page): the picture is 640 x 224 and the mask 320 x 224.
+The car is drawn four times a picture, each a fraction of a pixel apart and with a mask of its own (one sample i), and the
+four are averaged. A mask is cleared, then takes the six throws, each the body's shape and the four tires', under FBMSK
+0x7FFFFFFF, 0xBFFFFFFF .. 0xFBFFFFFF (alpha bits 7 to 2), no depth written. One sprite lays it over the backdrop in black
+at its alpha x 88 / 128 (🔎 `shadowDarkness0` at that moment), then come the shadow under the car (a quad, alpha 89 / 128:
+`bottomShadow`'s 0.7) and the car. The nearest tire's lowest point is at (318.9, 145.4) and its throw's nearest vertex at
+(320.6, 145.1) of the picture, within the mask's step of 2 pixels: the throws lie on the floor.
 
 **The soft focus** (0x1D56B0) of the backdrops' picture: a copy at half the frame's size, a running average over 7 pixels
 across and then down (weights exp(-j^2 / (2 x 2.5^2)), each shifted copy laid over the last at its part of the sum so far in

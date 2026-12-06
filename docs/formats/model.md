@@ -611,9 +611,13 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   keeps the shadow whole over ground that rises a few centimetres above the plane. A wall or curb nearer the eye than
   that shows the shadow through it too. A menu's car face draws its shadows through this same function (0x156950 →
   0x451A00 → 0x451D18) with the showroom's sponsor, whose virtual 16 (0x459D60) is 0: the same 0.008 m projection
-  change and no lift ([menu.md](menu.md), car faces). 0x451EE0 (virtual 26) makes the change with 0.005 m and lifts
-  0.02 m (0x4524B8) 🔎 which car view draws through it not followed. The race draws the shadows after the course and
-  before any car. Drawn:
+  change and no lift ([menu.md](menu.md), car faces). **A car lit by two or more lamps** (the night's courses,
+  [course.md](course.md); the count is 0x38E7F8's, +0x230) throws a shadow from each: the race's car draw
+  (`RacePS2Base::vf112` 0x340950) sets each lamp's direction and color (0x38F168) and draws model 1 alone through
+  `RaceCarModel::vf26` (0x390728 → 0x451EE0 → 0x4524B8), lifted 0.02 m with the projection change at 0.005 m, then the rest
+  through 0x451D18 without model 1. One car (🔎 the one followed) has all its lamps' shadows, the others two at most. With
+  fewer lamps 0x451D18 draws them all. Nothing else calls 0x451EE0: no menu draws through it. ❓ Here the lamps' shadows
+  take 0.008 m as the others do. The race draws the shadows after the course and before any car. Drawn:
   - model 1 flattened onto y = 0 along the light: x += lx x y, z += lz x y, y = 0, (lx, lz)
     the race's light vector taken into that frame; colour offset = the race's shadow colour,
     alpha = shadow alpha x a second factor;

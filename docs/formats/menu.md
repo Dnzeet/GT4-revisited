@@ -1438,8 +1438,11 @@ page): each of the car's passes clears the depth buffer, draws the shadow (one q
 (Cs - Cd) x As + Cd, the frame's alpha not written (FBMSK 0xFF000000), depth tested GEQUAL and not written), then the
 car; nothing drawn after the car covers the tires, and each tire's lowest triangles reach the GS whole (a round edge, no
 cut). The tires' bottoms are drawn near black, where they meet the shadow's dark middle: the tread's vertex colors are 21
-to 25 / 128 at its top and 6 to 7 / 128 at its bottom, the rim's 101 to 137 and 25 to 41. ❓ Not compared with the tires'
-light here.
+to 25 / 128 at its top and 6 to 7 / 128 at its bottom, the rim's 101 to 137 and 25 to 41. ✔ That is
+plain kind 1 light ([model.md](model.md), Lighting), no stored colors: the tire set holds normals only, and the reshape
+for the car's size (0x458AB8) writes positions only. The rule with the tire's material and the page's lights gives 211 of
+216 vertex colors exactly and the rest within 1 (two tires, the car's yaw fitted); the bottom gets the ambient alone,
+50 / 255 x 0.25 x 128 = 6. ❓ The tires drawn here are not measured against it.
 
 Here a car's showroom model is built on a worker thread and sent to the GPU a few models a
 picture (about 3 ms of each), and its shadow made only when its look changes: on the arcade

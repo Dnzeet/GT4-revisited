@@ -36,17 +36,13 @@ public:
             const float now = !r ? -1e9f : what[0] == 'x' ? r->x : what[0] == 'y' ? r->y : r->h;
             if (now != v) w.set_property(what, script::Value::number(v));
         };
-        // (the page as it laid itself out: how far the space reaches past its last tile)
-        if (tidied_page_ != page) {
-            tidied_page_ = page, space_h_ = 0, space_end_ = 0;
-            if (const std::optional<menu::Rect> r = space->data.rect("geometry")) space_h_ = r->h;
-            for (const std::shared_ptr<menu::LiveWidget>& w : space->children)
-                if (const std::optional<menu::Rect> r = w->data.rect("geometry"); r && w->visible())
-                    space_end_ = std::max(space_end_, r->y + (picture_of(*w).empty() ? r->h : kRowStep));
-        }
-        // The page lays its sections out once (a header 30 high, then rows of five tiles 104 apart, 95 down), each widget in
-        // its own place: they are placed again the same way, the hidden ones left out.
-        float y = 0, row = -1; // the next header's place; the row being filled (-1: none yet in this section)
+        // (the page as it laid itself out: its grid, and how far the space reaches past its last tile)
+        if (tidied_page_ != page) tidied_page_ = page, grid_ = grid_of(*space);
+        if (!grid_) return;
+        const Grid& g = *grid_;
+        // The page lays its sections out once (a header, then rows of tiles under it), each widget in its own place: they are
+        // placed again the same way, the hidden ones left out.
+        float y = g.top, row = -1; // the next header's place; the row being filled (-1: none yet in this section)
         int column = 0;
         for (const std::shared_ptr<menu::LiveWidget>& w : space->children) {
             const std::string picture = picture_of(*w);
@@ -62,13 +58,13 @@ public:
                 y += r->h, row = -1;
             } else {
                 if (row < 0) row = y, column = 0;
-                else if (column == 5) row += kRowStep, column = 0;
-                set(*w, "x", float(column++) * 104), set(*w, "y", row);
-                y = row + kRowStep;
+                else if (column == g.columns) row += g.row_step, column = 0;
+                set(*w, "x", g.left + float(column++) * g.column_step), set(*w, "y", row);
+                y = row + g.row_step;
             }
         }
         // The space as far past its last tile as before.
-        if (space_h_ > 0) set(*space, "h", space_h_ - (space_end_ - y));
+        if (g.space_h > 0) set(*space, "h", g.space_h - (g.end - y));
         // Our tiles' help lines under the page (the page's script puts the game's there as a tile takes the focus).
         const Tile focused = focused_tile(rt);
         const std::shared_ptr<menu::LiveWidget> tips = focused != Tile::None ? page->child("ToolTip") : nullptr;
@@ -106,7 +102,42 @@ public:
     Tile take_wanted() { return std::exchange(*wanted_, Tile::None); }
 
 private:
-    static constexpr float kRowStep = 95;
+    // The tiles' grid as the page laid it out: the first header's place, the first tile's left, the tiles across a row and
+    // their steps across and down (a section's next header a row's step under its last row), the space's height and where
+    // its last row ends.
+    struct Grid {
+        float top = 0, left = 0, column_step = 0, row_step = 0, space_h = 0, end = 0;
+        int columns = 0;
+    };
+    static std::optional<Grid> grid_of(const menu::LiveWidget& space) {
+        Grid g;
+        if (const std::optional<menu::Rect> r = space.data.rect("geometry")) g.space_h = r->h;
+        bool any = false, header_seen = false, section_tiles = false;
+        float first_y = 0, row_y = 0, last_row = -1;
+        int in_row = 0;
+        for (const std::shared_ptr<menu::LiveWidget>& w : space.children) {
+            const std::optional<menu::Rect> r = w->data.rect("geometry");
+            if (!r || !w->visible()) continue;
+            if (picture_of(*w).empty()) { // a header: the gap from the row above it is a row's step
+                if (!header_seen) g.top = r->y, header_seen = true;
+                if (section_tiles && g.row_step <= 0) g.row_step = r->y - last_row;
+                section_tiles = false;
+                continue;
+            }
+            if (!any) any = true, g.left = r->x, first_y = row_y = r->y;
+            if (r->y == first_y) {
+                ++in_row;
+                if (in_row == 2) g.column_step = r->x - g.left;
+            } else if (r->y != row_y && g.row_step <= 0) {
+                g.row_step = r->y - row_y;
+            }
+            row_y = r->y, last_row = r->y, section_tiles = true;
+        }
+        g.columns = in_row;
+        if (!any || g.columns < 2 || g.column_step <= 0 || g.row_step <= 0) return std::nullopt;
+        g.end = last_row + g.row_step;
+        return g;
+    }
 
     static menu::LiveWidget* options_page(menu::Runtime& rt) {
         if (rt.finished() || !rt.project() || rt.project()->name() != "option") return nullptr;
@@ -138,7 +169,7 @@ private:
 
     std::shared_ptr<Tile> wanted_ = std::make_shared<Tile>(Tile::None); // (shared with the question's answer, which may outlive this)
     const menu::LiveWidget* tidied_page_ = nullptr;
-    float space_h_ = 0, space_end_ = 0;
+    std::optional<Grid> grid_; // (tidied_page_'s)
 };
 
 } // namespace gt4r

@@ -487,9 +487,10 @@ private:
             const bool keys_on = !loading_ || !loading_->active();
             // Select does the same as the button (where the page's scripts do nothing with it).
             if (player_ && keys_on && m.pressed(PadButton::Select) && select_is_ours()) return use_button(app);
+            // The Options' tiles as ours (app/options_tiles.h), before the keys reach the page.
+            if (player_) options_tiles_.tidy(*runtime_);
             // A button configuration or the Screen page: its table is hidden (hide_key_table); Cross is the button in its place,
             // Triangle (and Square) the page's Cancel, back to the Options; nothing else reaches the page.
-            if (player_) options_tiles_.tidy(*runtime_);
             const bool key_page = player_ && table_hidden();
             if (key_page) {
                 hide_key_table();

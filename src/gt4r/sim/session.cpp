@@ -1145,6 +1145,24 @@ void Session::publish(size_t i) {
         o.material = x.materials[w];
         o.smoke = std::clamp(wheel.smoke_emit.host(), 0.0f, 1.0f);
     }
+    // The flaps by the body's wheel slot (0x3D6C18 by the layout's kind: 1 the two-wheeler's 0, 0, 1, 1; 2 0, 0, 1, 2; 3 0, 1,
+    // 2, 2; else each slot its own wheel). (The game's 0x3450A8 blends the last step's and this one's by car +0x554 for a
+    // draw between steps; a step is drawn here as it ends.)
+    {
+        static constexpr u8 kSlots[4][4] = {{0, 1, 2, 3}, {0, 0, 1, 1}, {0, 0, 1, 2}, {0, 1, 2, 2}};
+        const u8 kind = i < layouts_.size() && layouts_[i].kind < 4 ? layouts_[i].kind : 0;
+        for (size_t k = 0; k < 4; ++k) s.flaps[k] = c.w[kSlots[kind][k]].flap.host();
+        // The part that changes with speed by the same slots (RaceCarModel::vf3 0x390C90 takes RaceCarParamSponsor's virtual
+        // 26, 0x3F2E10, slot by slot until a slot's part is past the kind's: that slot and the later ones keep 0).
+        if (placed && i < gx_.size()) {
+            const sim::Extra& g = gx_[i];
+            for (size_t k = 0; k < 4; ++k) {
+                const F part = rules::speed_part_value(g.body.speed_part_kind, g.chassis.speed_part_state, g.near.speed_part_state2, kSlots[kind][k]);
+                if (part < F()) break;
+                s.speed_parts[k] = part.host();
+            }
+        }
+    }
     float v = 0;
     bool along = false;
     if (gt4_rules_ && !prologue_) {

@@ -18,7 +18,6 @@
 // championship, license, mission, time_trial, freerun, practice, machinetest), `race=<label>` its event.
 
 #include "gt4r/app/app.h"
-#include "gt4r/app/game_area.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/app/menu_painter.h"
@@ -4243,12 +4242,9 @@ public:
             photo_->render(ui);
             if (!photo_saving_ && !photo_->developing() && free_photo_allowed()) draw_free_photo_hint(ui);
             if (photo_saving_ && menus_) {
-                const float scale = float(Ui::kHeight) / 480.0f;
+                const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
                 if (!painter_) painter_ = make_menu_painter(app);
-                {
-                    const game_area::MenuStretch stretch(app.renderer()); // ([video] stretch_images_to_16_9)
-                    painter_->draw(*menus_, stretch.page_x(), scale);
-                }
+                painter_->draw(*menus_, x, scale);
                 if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             }
             last_frame_ns_ = 0;
@@ -4260,12 +4256,10 @@ public:
             // A passed test's page has no inset (no "screen" picture in the movie's PASSED part): the
             // race fills the picture, the trophy turns in front (0x3E0E38).
             ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, 255});
+            const SDL_FRect c = RaceHud::canvas();
             if (inset_shown_) {
-                // (the movie's place on the screen: stretched with the race display)
-                const game_area::RaceDisplayStretch stretch(nullptr);
-                const SDL_FRect c = RaceHud::canvas();
-                const float k = c.h / 480.0f, w = 300 * inset_.scale * k, h = 225 * inset_.scale * k, sx = stretch.k();
-                race_->render(ui, {(c.x + inset_.x * k - w / 2) * sx, c.y + inset_.y * k - h / 2, w * sx, h}, false);
+                const float k = c.h / 480.0f, w = 300 * inset_.scale * k, h = 225 * inset_.scale * k;
+                race_->render(ui, {c.x + inset_.x * k - w / 2, c.y + inset_.y * k - h / 2, w, h}, false);
             } else {
                 race_->render(ui, {0, 0, ui.width(), float(Ui::kHeight)}, false);
             }
@@ -4296,11 +4290,8 @@ public:
                 prologue_hud_->draw(ui, hud_state_, e);
             }
             // The race's menus over the scene.
-            const float scale = float(Ui::kHeight) / 480.0f;
-            if (painter_) {
-                const game_area::MenuStretch stretch(app.renderer()); // ([video] stretch_images_to_16_9)
-                painter_->draw(*menus_, stretch.page_x(), scale);
-            }
+            const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
+            if (painter_) painter_->draw(*menus_, x, scale);
             if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             last_frame_ns_ = 0; // (the race's frame times count the race's frames only)
             return;
@@ -4310,8 +4301,6 @@ public:
         // points are seen first (✔ the original's: the page up at the FINISH state, the rows ~3.5 s after the line).
         // A license test's display goes out over 0.25 s from the test's end under its page (RaceLicenseDisplay 0x3BCFF0 and
         // virtual 36: its fader +0xBC), its words on their own times. (Nor is it drawn under the Race Monitor.)
-        // The race display and its menus (stretched across with [video] stretch_images_to_16_9), then what goes over them.
-        std::optional<game_area::RaceDisplayStretch> stretch(std::in_place, app.renderer());
         const bool monitor_up = monitor_ && race_->watched() && !race_->replaying();
         const bool license_fading = is_license(sequence_) && !prologue_hud_ && results_shown();
         if (setup_.hud && !monitor_up && (!results_shown() || !is_license(sequence_) || (prologue_hud_ && license_page()) || license_fading)) {
@@ -4453,7 +4442,6 @@ public:
             hud_->draw_strip(hud_->word("RaceMonitorToolTip1"));
         }
         if (pit_open_ && pit_ && hud_ && !results_shown() && !race_->replaying()) hud_->draw_movie(*pit_movie_, *pit_);
-        stretch.reset();
         if (online_) {
             const bool host = gt3r::net::online().is_host();
             if (online_left_) online_ui_.draw_left(ui, *online_, host);
@@ -4469,7 +4457,6 @@ public:
             if (online_) {
                 online_ui_.draw_pause(ui, gt3r::net::online().is_host(), pause_leaving_);
             } else if (pause_ && hud_) {
-                const game_area::RaceDisplayStretch on(app.renderer());
                 hud_->draw_movie(*pause_movie_, *pause_);
             } else {
                 ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, 120});

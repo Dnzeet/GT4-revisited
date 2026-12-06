@@ -355,6 +355,9 @@ private:
                 if (gate_built_ ? !cars_loading() : runtime_->idle() && !page_opened()) return true;
                 return held > u64((gate_frozen_ ? kFrozenFrames : 0) + kGateFrames);
             };
+            // The page a transition leaves is drawn once before the next opens: a slow picture's catching up takes several
+            // steps at once, and the next page opened in them was the one held and darkened, then came in again.
+            runtime_->transition_shown = [this] { return gate_on_ || runtime_->frame() > drawn_frame_ + kUndrawnFrames; };
             live_drawer_ = std::make_unique<PageDrawer>(app);
             PageDrawer* drawer = live_drawer_.get();
             // The movie faces: played in their place; their events go to the scripts' event thread.

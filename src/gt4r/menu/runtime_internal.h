@@ -52,8 +52,9 @@ void watcher_called(Object& watcher);
 void scroll_into_view(LiveWidget& inside);
 // A transition's cover of the page: 0 none, 1 whole.
 float transition_cover(const script::Value& transition);
-// may_come_in: whether one covered and waiting may start coming in (Runtime::transition_ready).
-void step_transition(const script::Value& transition, bool may_come_in);
+// may_come_in: whether one covered and waiting may start coming in (Runtime::transition_ready); shown: whether the pages have been
+// drawn since it started (Runtime::transition_shown).
+void step_transition(const script::Value& transition, bool may_come_in, bool shown);
 // A page has been opened (mRootWindow's start, Prologue 0x22FB04 -> 0x24AF40): a panOut that covered
 // the screen is over, the new page shows.
 void transition_page_opened(const script::Value& transition);

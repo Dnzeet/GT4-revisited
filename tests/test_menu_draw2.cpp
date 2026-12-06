@@ -161,6 +161,19 @@ TEST(menu_cross_transition) {
     p = menu::transition_picture(vm.attribute(rt.context(), "transition"));
     CHECK(!p.frozen && p.trail && near(p.page_opacity, 0) && near(p.page_scale, 2));
     rt.transition_ready = nullptr;
+    for (int i = 0; i < 40; ++i) rt.update();
+
+    // Several steps before the next picture (a slow one caught up with): it is not out, where the next page opens, until
+    // the page it leaves has been drawn.
+    bool shown = false;
+    rt.transition_shown = [&shown] { return shown; };
+    call(vm, t, "panOutIn", {rt.context()});
+    for (int i = 0; i < 4; ++i) rt.update();
+    CHECK(menu::transition_phase(vm.attribute(rt.context(), "transition")) == 0);
+    shown = true;
+    rt.update();
+    CHECK(menu::transition_phase(vm.attribute(rt.context(), "transition")) == 1);
+    rt.transition_shown = nullptr;
 
     // The block one holds the screen in 32 x 24 blocks, the left side going first.
     const script::Value b = call(vm, vm.lookup("menu"), "MBlockTransition");

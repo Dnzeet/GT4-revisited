@@ -331,7 +331,7 @@ TEST(save_japan_layout) {
     CHECK(std::memcmp(jp.data() + 0x39AF0 + 0x20, us.data() + 0x39AF0, us.size() - 0x39AF0) == 0); // (the context's menu last)
     const std::optional<Bytes> back = save::from_layout(jp, save::Layout::Japan);
     CHECK(back && *back == us && !save::from_layout(us, save::Layout::Japan) && !save::from_layout(jp, save::Layout::Us));
-    CHECK(save::layout_of_product("BISCPS-17001") == save::Layout::Japan && save::layout_of_product("BASCUS-97328") == save::Layout::Us);
+    CHECK(save::layout_of_product("BISCPS-17001") == save::Layout::Japan && save::layout_of_product("BISCAJ-30007") == save::Layout::Japan && save::layout_of_product("BASCUS-97328") == save::Layout::Us);
     CHECK(save::is_prologue_product("BISCPS-15055") && !save::is_prologue_product("BISCPS-17001") && !save::is_prologue_product("BASCUS-97328"));
     // A Japanese card's save and load.
     const std::string dir = (std::filesystem::temp_directory_path() / "gt4r-save-test-japan").string();

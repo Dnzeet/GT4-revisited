@@ -441,7 +441,7 @@ TEST(disc_prologue_no_card) {
     Disc* disc = prologue_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
     const fs::path dir = fresh("gt4r-test-nocard5");
-    const save::SaveLibrary lib(dir.string(), "BISCPS-15055");
+    const save::SaveLibrary lib(dir.string(), disc->info().product);
     auto board = [](NoCard& f) {
         f.rt->boot();
         f.rt->start_project(f.rt->first_project());

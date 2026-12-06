@@ -162,7 +162,7 @@ The natives (registered at 0x17AC20: `isExistGT4pData` 0x17A300 -> 0x1D4610, `in
 `isExistGT3Data` 0x17A570 -> 0x1D4940, `inheritGT3Data` 0x17A6A8 -> 0x1D49C8; each answers a result's name, 0x1CBF40). The
 folder by the program's region string (0x68BB20: "us" in the US build, "uk" in the European one, SCES-51719 v1.00):
 
-| | "uk" | "us" | "kr" | any other ("jp") |
+| | "uk" | "us" | "kr" | any other ("jp", "cn") |
 |---|---|---|---|---|
 | licenses (0x1D4500) | BESCES-52438 (Prologue PAL) | **BASCUS-97102 (Gran Turismo 3 US)** | BKSCKA-20022 (Prologue KR) | BISCPS-15055 (Prologue JP) |
 | credits (0x1D4598) | BESCES-50294 (GT3 PAL) | BASCUS-97102 (GT3 US) | (not asked) | BISCPS-15009 (GT3 JP) |
@@ -437,6 +437,8 @@ Codes are 64-bit `{u32 row, u32 table}` of the car database: cars table 0, cours
 0x23, wheels 29, wings 30.
 
 ### Japan's game data (SCPS-17001 v1.05; N = 0x3A0A0) ✔
+
+The Traditional Chinese release (SCAJ-30007 v1.01, `BISCAJ-30007GAMEDATA`) is another build of this program and has the same layout.
 
 The European program's Status has the US sizes (Option's block 0x11C0). The Japanese program's
 Option block is 0x11D8 bytes (Option::vf2 0x42FE68, its other parts 0x18 further on in memory), so

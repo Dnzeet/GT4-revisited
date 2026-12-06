@@ -58,12 +58,17 @@ const Default kDefaults[] = {
 
 } // namespace
 
+std::string game_zone_of(const std::string& region) {
+    return region == "us" ? "US" : region == "uk" ? "EU" : region == "kr" ? "KR" : region == "cn" ? "CN" : "JP";
+}
+
 void GameState::option_defaults(const std::string& region) {
     options.clear();
     for (const Default& d : kDefaults) options[d.name] = d.value;
     // MOption::setGameZoneDefault (0x435D48): the zone by the program's region, by its name
-    // (0 UNDEF, 1 JP, 2 US, 3 UK, 4 EU, 5 KR; table 0x622DA8).
-    options["game_zone"] = std::string(region == "us" ? "US" : region == "uk" ? "EU" : region == "kr" ? "KR" : "JP");
+    // (0 UNDEF, 1 JP, 2 US, 3 UK, 4 EU, 5 KR; table 0x622DA8; the Simplified Chinese program
+    // adds 6 CN, 0x625A08 in SCCS-60002).
+    options["game_zone"] = game_zone_of(region);
     // Miles and horsepower where the game is sold with them (the option pages' own names).
     const bool imperial = region == "us" || region == "uk";
     options["unit_velocity"] = std::string(imperial ? "MPH" : "KMPH");

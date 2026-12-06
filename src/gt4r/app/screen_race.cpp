@@ -379,6 +379,9 @@ void apply_course_start(App& app, Setup& setup, bool start) {
 
 // The disc's region ("us", "uk", "jp"): the prefix of its license tests' and missions' labels.
 std::string region_of(App& app) { return app.disc() ? app.disc()->info().region : std::string("us"); }
+std::vector<std::string> race_movie(App& app, const char* name) {
+    return race::race_movie_paths(name, app.disc() ? app.disc()->info().language : std::string(), app.db() && app.db()->prologue());
+}
 
 // A license test's, pace car test's or mission's event: its row, rules, target times and start. The conductors' starts
 // (0x3F6278) never read the course's start code: a place of the row's own (moving when it has a speed), else the grid; a
@@ -5137,7 +5140,7 @@ private:
         race_->pause_sound(true);
         if (!pause_movie_) {
             try {
-                for (const char* path : {"menu/common/pause.strb", "menu/pause.strb"}) // (Prologue's: menu/pause.strb)
+                for (const std::string& path : race_movie(app, "pause.strb"))
                     if (const std::optional<Bytes> file = app.vfs()->read(path); file && race::StrobeMovie::is_movie(*file)) {
                         pause_movie_ = std::make_shared<const race::StrobeMovie>(race::StrobeMovie::parse(*file));
                         break;
@@ -6214,7 +6217,7 @@ private:
         entered_name_.clear();
         if (!result_movie_) {
             try {
-                for (const char* path : {"menu/common/result.strb", "menu/result.strb"}) // (Prologue's: menu/result.strb)
+                for (const std::string& path : race_movie(app, "result.strb"))
                     if (const std::optional<Bytes> file = app.vfs()->read(path); file && race::StrobeMovie::is_movie(*file)) {
                         result_movie_ = std::make_shared<const race::StrobeMovie>(race::StrobeMovie::parse(*file));
                         break;
@@ -6233,7 +6236,7 @@ private:
                 try {
                     if (const std::optional<Bytes> file = app.vfs()->read(path); file && race::StrobeMovie::is_movie(*file)) {
                         license_movie_ = std::make_shared<const race::StrobeMovie>(race::StrobeMovie::parse(*file));
-                        prologue_license_ = path == "menu/result_license.strb"; // (Prologue's)
+                        prologue_license_ = app.db() && app.db()->prologue();
                         break;
                     }
                 } catch (const std::exception& e) {

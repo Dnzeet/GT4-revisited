@@ -32,6 +32,25 @@ By folder: `sound/` 1,121, `car/` 416, `projects/` 335, `specdb/` 192, `replay/`
 
 `gt4tool prologue <disc> survey` prints these counts from the disc.
 
+### The Traditional Chinese release (SCAJ-20066 v1.00)
+
+Its own program and 2,797 files. Elsewhere on this page the addresses are SCPS-15055 v1.01's.
+
+- **Region**: the program's is "tw" (0x475400), its language TW, its card folder "BI" + "SCAJ-20066" (0x475408, 0x475420).
+- **Program**: load 0x100000, entry 0x106950, 3,841,324 bytes. The five routines that tell the build have the same code at
+  0x32B1F0, 0x32B898, 0x32B908, 0x32DCB0 and 0x32E0F0. Its tables are v1.01's values at other places, v1.01's address less 0xDFA70
+  (0x5031D8 .. 0x506720), 0xF3830 (the race display's 0x5711C0) or 0xF3820 (0x571C78 .. 0x573A98): 17 of 17 equal but for the
+  addresses in them, and the license tests' rules 36 of 36 (`PrologueProgram::at`). The pass codes' key is at 0x478160, the switch
+  buttons' colors are made by 0x236878 (the objects from 0x609618).
+- **Database**: the disc has Japan's `specdb/GT4_PROLOGUE1000/` and its own `specdb/GT4_PROLOGUE_TW1000/` (45 tables: with
+  `CAR_NAME_big5`, `CAR_VARIATION_big5`, `COURSE_NAME_big5`), and `config/config-prologue.adc` takes its own for the region "tw".
+  The texts are UTF-8 (`big5` is only the names' word for the language); the cars' names are in Latin letters.
+- **Files by language**: `projects/*/TW`, `rtext/TW.rt2`, `rtext/raceTW.rt2`, `race/TW/display/display.imgs`, `font/big5.kf` with
+  Japan's `font/system.fnt`, and the race movies `menu/TW/*.strb` (0x2C7888: `menu/<name>` for Japanese, else
+  `menu/<language>/<name>`). The recorded runs are `replay/JP/` here too (0x477CC8).
+- ✔ The 46 lessons' recordings end as on Japan's disc, each at its recorded time but for lessons 2, 3, 26 and 36.
+- ❓ The interpreter has no address map for this program, so its step is not compared with ours routine by routine.
+
 ## The car database ✅
 
 `specdb/GT4_PROLOGUE1000/` has Gran Turismo 4's files: a `.dbt` table, an `.idi` label list per
@@ -207,7 +226,7 @@ the race start's constants and the effects block 0x504930, the stock tires' labe
 tables 0x506510, the race display's 0x5711C0, the spec's defaults and the view follower's gains 0x571C78), each a struct with
 named fields packed into its bytes, pinned by a hash (the test `prologue_tables_values`). `sim::Program` serves them on every
 Prologue disc, a recognized build or not (never Gran Turismo 4's or the shared engine's); the disc's program is compared with them
-once and logged (17 of 17 equal on SCPS-15055 v1.01, the test `disc_prologue_tables_equal_the_disc`); a read outside them is the
+once and logged (17 of 17 equal on SCPS-15055 v1.01 and SCAJ-20066 v1.00, the test `disc_prologue_tables_equal_the_disc`); a read outside them is the
 image's and logged (each 256 bytes once). The license tests' rules, which the program makes in code (0x3E1C20's switch on the
 test's number, its table 0x572CC0), and the penalty's cap (the constant 0x3C5B48 loads, 50 km/h) are values too
 (`prologue_lesson_rules`), the test decoding the disc's code at test time: 36 of 36 equal.

@@ -166,7 +166,8 @@ static std::string database_language(const std::string& code) {
     if (code == "IT") return "italian";
     if (code == "ES") return "spanish";
     if (code == "KR") return "korean";
-    if (code == "CN" || code == "TW") return "big5";
+    if (code == "CN") return "chinese";
+    if (code == "TW") return "big5";
     return "american";
 }
 
@@ -492,7 +493,7 @@ std::shared_ptr<Object> GameNatives::build_option(GameState& held, std::shared_p
     // setGameZoneDefault (0x435D48): the zone by the program's region.
 option->method("setGameZoneDefault", [s, r](Vm&, const Value&, Args) {
     const std::string region = r->region();
-    s->options["game_zone"] = std::string(region == "us" ? "US" : region == "uk" ? "EU" : region == "kr" ? "KR" : "JP");
+    s->options["game_zone"] = game_zone_of(region);
     return Value{};
 });
 for (const char* nothing : {"applyRaceDisplayMode", "applyMenuDisplayMode"})
@@ -1679,6 +1680,8 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
     {
         auto cls = make_class(menu, "MSystem");
         static_fn(*cls, "GetRegionCode", [r](Vm&, const Value&, Args) { return text(r->region()); });
+        // The Simplified Chinese program only (0x1AC5D8 in SCCS-60002): the music's region, a text of its own that is "cn" too.
+        static_fn(*cls, "GetMusicRegionCode", [r](Vm&, const Value&, Args) { return text(r->region()); });
         static_fn(*cls, "GetLanguage", [r](Vm&, const Value&, Args) { return text(r->language()); });
         static_fn(*cls, "GetStaticLanguage", [r](Vm&, const Value&, Args) { return text(r->language()); });
         // SetLanguage (0x436170): the language by its code (the program's table 0x6AE404: JP, US, GB, FR, DE, IT, ES, PT, KR,
@@ -1773,10 +1776,11 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
             return text(b);
         });
         static_fn(*cls, "SetUnitSystemByLanguage", [](Vm&, const Value&, Args) { return Value{}; });
-        // By the language (0x48EE00): the year first for Japanese, Korean and Taiwanese.
+        // By the language (0x48EE00): the year first for Japanese, Korean and Taiwanese, and for Simplified Chinese (0x48E6A0 in
+        // SCCS-60002, the one program with that language).
         static_fn(*cls, "IsCalendarTypeDayFirst", [r](Vm&, const Value&, Args) {
             const std::string l = r->language();
-            return number(!(l == "JP" || l == "KR" || l == "TW"));
+            return number(!(l == "JP" || l == "KR" || l == "TW" || l == "CN"));
         });
     }
     {

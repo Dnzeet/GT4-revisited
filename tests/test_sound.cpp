@@ -650,7 +650,7 @@ TEST(sound_indexes_on_disc) {
         const bool gt4 = disc->info().game == Game::GT4;
         gt3r::Vfs vfs(&disc->volume());
         audio::SoundLibrary lib(vfs);
-        CHECK(lib.region() == (gt4 ? "us" : "jp"));
+        CHECK(lib.region() == (gt4 ? std::string("us") : disc->info().region));
         // Every effect of the index is in its bank.
         const sound::EffectIndex& effects = lib.effects();
         CHECK(effects.entries.size() == (gt4 ? 73u : 58u));
@@ -801,6 +801,15 @@ TEST(sound_menu_music_on_disc) {
             CHECK(menu.stream_file("pcm", "racing", 0x1000 + 3) == "bgm/us/i_photo_04.ads");
             CHECK(menu.stream_file("narration", "l0p0001e") == "narration/us/l0p0001e.ads");
             CHECK(menu.stream_file("pcm", "autodemo").empty() && menu.stream_file("pcm", "nothing").empty() && menu.stream_file("tape", "x").empty());
+        } else { // (Prologue's narrations by their index: every lesson's and event's clip is on the disc)
+            for (int k = 1; k <= 56; ++k) {
+                char code[16];
+                std::snprintf(code, sizeof code, k <= 46 ? "l0p%04d" : "ev%05d", k <= 46 ? k : k - 46);
+                const std::string file = menu.stream_file("narration", code);
+                CHECK(disc->volume().find(file) != nullptr);
+                CHECK(menu.start_stream("narration", code) && streamed == file);
+            }
+            menu.stop_stream();
         }
         const std::string drawn = menu.stream_file("pcm", "racing");
         CHECK(!drawn.empty() && disc->volume().find(drawn));
@@ -833,7 +842,7 @@ TEST(sound_music_renders_on_disc) {
         const bool gt4 = disc->info().game == Game::GT4;
         gt3r::Vfs vfs(&disc->volume());
         audio::SoundLibrary lib(vfs);
-        const audio::MusicBank bank = lib.music_bank(gt4 ? "music/us/home" : "music/jp/bgmmid");
+        const audio::MusicBank bank = lib.music_bank(gt4 ? "music/us/home" : "music/" + disc->info().region + "/bgmmid");
         CHECK(bool(bank));
         if (!bank) continue;
         const int number = gt4 ? 0 : 5; // (Prologue's shortest: the options')

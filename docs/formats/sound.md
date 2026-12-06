@@ -357,7 +357,7 @@ what the 34 projects' scripts call:
 | `stopMusic()` | 0 | |
 | `fadeOutMusic([seconds = 1])` | 3 | the sequence's volume falls by 1 / (seconds x 60) an update, then it stops |
 | `fadeInMusic(group, [seconds = 1])` | 0 | as `keepMusic`, then raises the sequence's volume toward full from where it is: a sequence just started is at full already |
-| `startStream(kind, code)` | 5 | stops what the music plays, a sequence too (the sequenced music and the streams are one player: 0x2C3B60, Prologue's 0x23FAC0; a car bought plays `get_car` with the map's music stopped, and the map comes back at its next piece), then `kind` `"pcm"`: a piece of the streamed group `code` drawn at random; `"narration"`: `narration/<region>/<code>.ads` |
+| `startStream(kind, code)` | 5 | stops what the music plays, a sequence too (the sequenced music and the streams are one player: 0x2C3B60, Prologue's 0x23FAC0; a car bought plays `get_car` with the map's music stopped, and the map comes back at its next piece), then `kind` `"pcm"`: a piece of the streamed group `code` drawn at random; `"narration"`: `narration/<region>/<code>.ads`, Prologue's the file its `narration.inf` names for the code |
 | `startStreamEx(kind, code, [number = -1, [repeat = 0, [volume = 1]]])` | 15 | as `startStream`; `number`: the piece (mod the group's count), -1 at random; with 0x1000 added, the file named `i_<file>` |
 | `stopStream()`, `pauseStream(flag)`, `isPlayingStream()` | 107, 4, 2 | |
 
@@ -855,7 +855,8 @@ the Doppler constant at 0x378B88) but other tables:
 `narration/<region>/narration.inf` is 16 bytes: `"NARR"`, u32 1, u32 0, u32 the clips' count (0x460580; Japan's
 SCPS-17001 v1.05: 0x458DC8). Clips play only when the count is not 0: Japan's disc has 493, the US disc 0 and no clip
 files. (Prologue's file of that name has the same first 16 bytes with a count of 56 and goes on with a table of its own
-narrations; it is not read here.) A clip is `narration/<region>/%08d.xsp` (0x4606D0; Japan's 0x458F08), numbered by the
+narrations, an index as the music's: a group of one record each, the code a script asks for and its file, `l0p0001` ->
+`l0p0001p.ads`; `SoundLibrary::narration_file`.) A clip is `narration/<region>/%08d.xsp` (0x4606D0; Japan's 0x458F08), numbered by the
 car's description number: the +0x0C word of its row in the car names (table 39, `CAR_NAME_<language>`; 0x4408E8 over
 0x43C788; `SpecDb::description_id`, by the name table's labels, which have rows for three cars `GENERIC_CAR` lacks). On
 Japan's disc every non-zero description number of `CAR_NAME_japanese` has a clip (712 of its 714 cars;

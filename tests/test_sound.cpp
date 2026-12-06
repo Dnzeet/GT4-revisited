@@ -19,9 +19,12 @@
 #include "gt4r/sim/equipment.h"
 #include "vfs/vfs.h"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <set>
+#include <thread>
 
 using namespace gt4r;
 
@@ -1004,7 +1007,8 @@ TEST(sound_equipped_cars_on_disc) {
 // A streamed piece on two voices (stream_voices.h): the voices' level (the saved states' 4416 and 4915), the piece
 // at its level through the two seconds read at once and on, the SPU2's interpolation taking 1 to 4 dB off from 8 kHz
 // (the original's pre-race page within 0.2 dB of a rendering on SPU2 voices, a plain resampling up to 6 dB brighter),
-// the pause, the end of a piece played once.
+// the pause, the end of a piece played once. The loader reads four seconds ahead of the voices and no further, and
+// not on while they are paused.
 TEST(sound_stream_voices_on_disc) {
     CHECK(audio::StreamVoices::voice_level(0.26953125f) == 4416 && audio::StreamVoices::voice_level(0.3f) == 4915);
     CHECK(audio::StreamVoices::voice_level(1.0f) == 0x3FFF && audio::StreamVoices::voice_level(-1.0f) == 0);
@@ -1014,17 +1018,48 @@ TEST(sound_stream_voices_on_disc) {
     if (!gt4) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
     gt3r::Vfs vfs(&gt4->volume());
     audio::OfflineSound s(false);
+    // The voices' clock is the time rendered; each step waits until the loader has read past it.
+    std::atomic<double> rendered{0};
     audio::StreamVoices streams(s.mixer(), vfs);
+    streams.set_clock([&rendered] { return rendered.load(); });
+    int late = 0; // steps the loader did not reach in five seconds (after the first, no more waits)
+    const auto wait_read = [&streams](double seconds) {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (streams.read_seconds() > 0 && streams.read_seconds() < seconds)
+            if (std::chrono::steady_clock::now() > until) return false;
+            else std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        return true;
+    };
+    // Renders `seconds` of a piece of `length` seconds; the voices have played the clock less `from`
+    // (the clock when the piece started, and the time it was paused).
+    const auto render = [&](double seconds, double from, double length) {
+        s.advance_seconds(seconds, [&](int) {
+            rendered = double(s.pcm.size() / 2) / double(gt3r::VoiceMixer::kRate);
+            if (late == 0) late += !wait_read(std::min(rendered - from + 0.1, length - 0.1));
+        });
+    };
+    const auto seconds_of = [](const gt3r::AdsHeader& a, size_t bytes) { return double(bytes) / (double(a.sample_rate) / 28.0 * 16.0); };
+    // A piece's length as the loader reads it: its whole blocks a side.
+    const auto length_of = [&](const Bytes& file, const gt3r::AdsHeader& a) {
+        const size_t body = std::min<size_t>(a.body_size, file.size() - a.body_offset);
+        return seconds_of(a, body / (a.interleave * a.channels) * a.interleave);
+    };
     CHECK(!streams.play("bgm/us/none.ads", false, 1.0f) && !streams.playing());
     const std::string path = "bgm/us/gt4qm-02.ads";
     const float level = 0.26953125f;
-    CHECK(streams.play(path, false, level) && streams.playing());
-    s.advance_seconds(6.0);
-    CHECK(streams.playing());
     // The piece as stored, at its own rate.
     const Bytes data = disc_file(*gt4, path);
     const gt3r::AdsHeader h = gt3r::AdsHeader::parse(data);
     CHECK(h.sample_rate == 44100 && h.channels == 2);
+    const double length = length_of(data, h), block = seconds_of(h, h.interleave);
+    CHECK(streams.play(path, false, level) && streams.playing());
+    render(6.0, 0.0, length);
+    CHECK(streams.playing() && late == 0);
+    // Four seconds ahead, no further.
+    wait_read(rendered + audio::StreamVoices::kAhead - block);
+    std::printf("  read %.2f s at %.2f s\n", streams.read_seconds(), rendered.load());
+    CHECK(streams.read_seconds() >= rendered + audio::StreamVoices::kAhead - block);
+    CHECK(streams.read_seconds() <= rendered + audio::StreamVoices::kAhead + block);
     gt3r::AdsStream plain_stream(h, [&data](u64 off, void* out, size_t len) {
         const size_t n = off < data.size() ? std::min<size_t>(len, data.size() - size_t(off)) : 0;
         std::memcpy(out, data.data() + off, n);
@@ -1052,16 +1087,23 @@ TEST(sound_stream_voices_on_disc) {
     // The pause: silent and holding its place; on again.
     streams.pause(true);
     const size_t at = s.pcm.size();
-    s.advance_seconds(0.5);
+    render(0.5, 0.0, length);
     CHECK(peak(std::vector<s16>(s.pcm.begin() + long(at), s.pcm.end()), 0.05, 0.5) == 0 && streams.playing());
+    std::this_thread::sleep_for(std::chrono::milliseconds(300)); // (the loader's turns: no further while paused)
+    CHECK(streams.read_seconds() <= rendered - 0.5 + audio::StreamVoices::kAhead + block);
     streams.pause(false);
     const size_t on = s.pcm.size();
-    s.advance_seconds(0.5);
+    render(4.5, 0.5, length);
     CHECK(peak(std::vector<s16>(s.pcm.begin() + long(on), s.pcm.end()), 0.05, 0.5) > 1000);
+    // On again, the loader reads on, four seconds ahead of the voices and no further (the pause not counted).
+    CHECK(late == 0 && wait_read(rendered - 0.5 + audio::StreamVoices::kAhead - block));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300)); // (the loader's turns)
+    CHECK(streams.read_seconds() <= rendered - 0.5 + audio::StreamVoices::kAhead + block);
     streams.stop();
     CHECK(!streams.playing());
     // A piece played once ends (a jingle: gt4jg-12a, a few seconds).
+    const Bytes jingle = disc_file(*gt4, "bgm/us/gt4jg-12a.ads");
     CHECK(streams.play("bgm/us/gt4jg-12a.ads", false, 0.3f));
-    s.advance_seconds(20.0);
-    CHECK(!streams.playing());
+    render(20.0, rendered, length_of(jingle, gt3r::AdsHeader::parse(jingle)));
+    CHECK(!streams.playing() && late == 0);
 }

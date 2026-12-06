@@ -609,8 +609,11 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   nearer the eye: a point d from the eye gets about the depth of one d x n / (n + 0.008) away, n the view's near
   plane (0.1 m for a car's own cameras, [camera.md](camera.md): 7.4% of the way to the eye, 0.4 m at 6 m), which
   keeps the shadow whole over ground that rises a few centimetres above the plane. A wall or curb nearer the eye than
-  that shows the shadow through it too. The showroom's draw (0x451EE0) makes the same projection change with 0.005 m
-  and lifts 0.02 m. The race draws the shadows after the course and before any car. Drawn:
+  that shows the shadow through it too. A menu's car face draws its shadows through this same function (0x156950 →
+  0x451A00 → 0x451D18) with the showroom's sponsor, whose virtual 16 (0x459D60) is 0: the same 0.008 m projection
+  change and no lift ([menu.md](menu.md), car faces). 0x451EE0 (virtual 26) makes the change with 0.005 m and lifts
+  0.02 m (0x4524B8) 🔎 which car view draws through it not followed. The race draws the shadows after the course and
+  before any car. Drawn:
   - model 1 flattened onto y = 0 along the light: x += lx x y, z += lz x y, y = 0, (lx, lz)
     the race's light vector taken into that frame; colour offset = the race's shadow colour,
     alpha = shadow alpha x a second factor;

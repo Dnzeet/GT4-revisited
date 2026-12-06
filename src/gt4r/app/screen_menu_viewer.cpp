@@ -349,7 +349,9 @@ private:
                 if (!gate_on_) return false; // not drawn waiting yet: the next picture starts the hold
                 const u64 held = runtime_->frame() - gate_start_;
                 if (gate_frozen_ && held < kFrozenFrames) return false;
-                if (gate_built_ ? !cars_loading() : runtime_->idle()) return true;
+                // (A page opened since the hold began is drawn out of sight first, even with the scripts idle: coming in
+                // before that, its own script's cover, put up as it opens, would darken it again.)
+                if (gate_built_ ? !cars_loading() : runtime_->idle() && !page_opened()) return true;
                 return held > u64((gate_frozen_ ? kFrozenFrames : 0) + kGateFrames);
             };
             live_drawer_ = std::make_unique<PageDrawer>(app);
@@ -1016,7 +1018,8 @@ private:
             if (built_) SDL_DestroyTexture(built_), built_ = nullptr; // (wanted only while a transition waits)
             return;
         }
-        if (!gate_on_) gate_on_ = true, gate_built_ = false, gate_start_ = runtime_->frame(), gate_pages_ = covered_in ? std::vector<const LiveWidget*>{} : pages;
+        if (!gate_on_) gate_on_ = true, gate_built_ = false, gate_start_ = runtime_->frame(), gate_open_ = pages,
+                       gate_pages_ = covered_in ? std::vector<const LiveWidget*>{} : pages;
         gate_frozen_ = frozen;
         // (Drawn again while its cars are being built: they go on only while drawn.)
         if ((gate_built_ && !cars_loading()) || pages.empty() || pages == gate_pages_ || just_opened || !page_target(built_, tw, th)) return;
@@ -1029,6 +1032,13 @@ private:
         gate_built_ = true;
     }
     bool cars_loading() const { return cars_ && cars_->loading(); }
+    // Whether a page is open that was not when the transition's hold began (a page it brings). A page closed, or the page a
+    // transition started covered keeps (build_next_page's `covered_in`), is none.
+    bool page_opened() const {
+        for (const auto& page : runtime_->open_pages())
+            if (std::find(gate_open_.begin(), gate_open_.end(), page.get()) == gate_open_.end()) return true;
+        return false;
+    }
     // A texture the pages are drawn into, of this size (made when it has another).
     bool page_target(SDL_Texture*& t, int w, int h) {
         if (t && (t->w != w || t->h != h)) SDL_DestroyTexture(t), t = nullptr;
@@ -1101,6 +1111,7 @@ private:
     static constexpr int kFrozenFrames = 60;
     bool gate_on_ = false, gate_built_ = false, gate_frozen_ = false;
     std::vector<const LiveWidget*> gate_pages_;
+    std::vector<const LiveWidget*> gate_open_; // the pages open when the hold began (page_opened)
     std::vector<const LiveWidget*> pages_before_; // the pages open in the last picture (build_next_page)
     u64 gate_start_ = 0, drawn_frame_ = 0, darkened_frame_ = 0;
     int project_sel_ = 0, page_sel_ = 0, state_ = 0;

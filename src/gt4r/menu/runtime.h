@@ -209,6 +209,8 @@ public:
 
     // After the scripts ended the project (`context.finish()`):
     bool finished() const { return finished_; }
+    // the sequence of menus running ("boot", "menu", "load_replay": the Replay Theater, ...),
+    const std::string& sequence() const { return sequence_; }
     // the project asked for next ("" : none),
     std::string wanted_project() const;
     // or the race they asked for (`main::game.next_sequence` set to a race's).
@@ -388,7 +390,7 @@ private:
     bool key_repeated_ = false;
     std::weak_ptr<LiveWidget> entered_; // the widget the cursor last went into (its onEnter)
     bool finished_ = false;
-    std::string sequence_ = "boot"; // the part of the game running: "boot", then "menu"
+    std::string sequence_ = "boot"; // the part of the game running: "boot", then "menu" (sequence())
     int pumping_ = 0;
     std::vector<std::shared_ptr<void>> kept_;
 

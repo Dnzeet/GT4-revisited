@@ -3,7 +3,6 @@
 // pages, from the boot project on. How the properties are drawn is in docs/formats/menu.md.
 
 #include "gt4r/app/app.h"
-#include "gt4r/app/game_area.h"
 #include "gt4r/app/game_options.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/sixtieths.h"
@@ -46,7 +45,6 @@
 #include "gt4r/menu/runtime_internal.h"
 
 #include <algorithm>
-#include <optional>
 #include <cmath>
 #include <cstdlib>
 #include <deque>
@@ -514,7 +512,7 @@ private:
             }
             if (keys_on && typing_on_) typing_.step(*runtime_);
             // The mouse and fingers on the shown page (app/menu_pointer.h), where it was drawn last.
-            if (keys_on && !key_page && live_drawer_) menu_pointer_frame(app, *runtime_, boxes_, drag_, page_x_, page_scale_, page_stretch_);
+            if (keys_on && !key_page && live_drawer_) menu_pointer_frame(app, *runtime_, boxes_, drag_, page_x_, page_scale_);
             // The Options' Screen and Settings: the game's own question over the Options in place of their pages, OK ours.
             if (player_ && keys_on) options_tiles_.take_accept(*runtime_);
             if (const OptionsTiles::Tile tile = options_tiles_.take_wanted(); tile == OptionsTiles::Tile::Screen) return app.push(make_settings_screen(app, kDisplayPage));
@@ -666,14 +664,11 @@ private:
     }
 
     void render_running(Ui& ui) {
-        const float scale = float(Ui::kHeight) / 480.0f;
+        const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
         ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
         if (player_ && table_hidden()) hide_key_table(); // (from the page's first picture)
         if (player_) options_tiles_.tidy(*runtime_);
         const Uint64 t0 = SDL_GetTicksNS();
-        // The page (stretched across with [video] stretch_images_to_16_9: x in the stretched units), then what goes beside it.
-        std::optional<game_area::MenuStretch> stretch(std::in_place, app_->renderer());
-        const float x = stretch->page_x(), k = stretch->k();
         if (advertise_ && advertise_->active()) return advertise_->draw(x, scale);
         if (live_drawer_) {
             if (movies_) movies_->begin_frame();
@@ -717,7 +712,7 @@ private:
             // alone (draw_trail). The first picture of it is the pages as they stand.
             const bool frozen = own && tp.frozen && trail_;
             build_next_page(tw, th, grown, own && tp.frozen, tp.trail && !tp.frozen && tp.page_opacity == 0);
-            boxes_.clear(), live_drawer_->boxes = &boxes_, page_x_ = x, page_scale_ = scale, page_stretch_ = k; // (what the pointer is over)
+            boxes_.clear(), live_drawer_->boxes = &boxes_, page_x_ = x, page_scale_ = scale; // (what the pointer is over)
             if (!frozen)
                 for (const auto& page : runtime_->open_pages())
                     if (menu::Project* project = runtime_->project_of(*page)) live_drawer_->draw(*project, *page, ox, 0, ps, 0, grown, tp.page_opacity);
@@ -764,27 +759,25 @@ private:
             if (const float cover = runtime_->fade_cover(); cover > 0) ui.fill(x, 0, 640 * scale, 480 * scale, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             if (loading_) loading_->draw(x, scale);
         }
-        stretch.reset();
-        const float left = x * k, right = left + 640 * scale * k; // (the page's sides on the screen)
         // What the scripts did, beside the page (the game itself: only what stopped them).
         const std::deque<std::string>& log = runtime_->log();
         if (player_) {
             float y = 2;
             for (size_t i = log.size() > 6 ? log.size() - 6 : 0; i < log.size(); ++i)
                 if (log[i].find("stopped:") != std::string::npos || log[i].find("script error") != std::string::npos)
-                    for (const std::string& line : Ui::wrap(log[i], left - 4)) ui.text(2, y, line, colors::kBad), y += 12;
+                    for (const std::string& line : Ui::wrap(log[i], x - 4)) ui.text(2, y, line, colors::kBad), y += 12;
         }
-        if (player_) draw_menu_button(ui, left, scale);
+        if (player_) draw_menu_button(ui, x, scale);
         const size_t lines = player_ ? 0 : std::min<size_t>(log.size(), 26);
-        for (size_t i = 0; i < lines; ++i) ui.text(2, 14 + float(i) * 12, Ui::clip(log[log.size() - lines + i], left - 4), colors::kDim);
+        for (size_t i = 0; i < lines; ++i) ui.text(2, 14 + float(i) * 12, Ui::clip(log[log.size() - lines + i], x - 4), colors::kDim);
         if (!player_) {
             ui.text(2, 2, runtime_->project() ? runtime_->project()->name() : std::string("-"), colors::kAccent);
-            ui.text(right + 2, 2, "Select+Start:", colors::kDim);
-            ui.text(right + 2, 14, "stop", colors::kDim);
+            ui.text(x + 640 * scale + 2, 2, "Select+Start:", colors::kDim);
+            ui.text(x + 640 * scale + 2, 14, "stop", colors::kDim);
         }
         if (race_ && !(loading_ && loading_->active())) {
             // The menus' work is done: this is what a race would be started from.
-            const float px = left + 60 * scale, py = 150 * scale, pw = 520 * scale;
+            const float px = x + 60 * scale, py = 150 * scale, pw = 520 * scale;
             ui.fill(px, py, pw, 84, colors::kPanel);
             ui.text(px + 8, py + 6, "The menus ask for a race: " + race_->sequence, colors::kAccent);
             ui.text(px + 8, py + 22, "Course " + race_->course + (race_->race.empty() ? std::string() : "   event " + race_->race), colors::kText);
@@ -1101,7 +1094,7 @@ private:
     MenuCursor cursor_;
     std::vector<menu::DrawnBox> boxes_; // the pages' widgets as last drawn, and where (app/menu_pointer.h)
     menu::PointerDrag drag_;
-    float page_x_ = 0, page_scale_ = 0, page_stretch_ = 1;
+    float page_x_ = 0, page_scale_ = 0;
     SDL_Texture* page_picture_ = nullptr; // the pages as a picture, while something needs it
     SDL_Texture* held_ = nullptr; // a block transition's screen
     SDL_Texture* trail_ = nullptr; // a cross transition's last picture
@@ -1182,7 +1175,7 @@ public:
         drawer_.tip_hold = (rt.pad().buttons & menu::Runtime::Pad::kL3) != 0;
         drawer_.beside = scale > 0 ? x / scale : 0;
         cars_.begin_frame(rt.frame(), rt.motion_frame()), models_.begin_frame();
-        boxes_.clear(), drawer_.boxes = &boxes_, x_ = x, scale_ = scale, stretch_ = game_area::stretch(); // (what the pointer is over)
+        boxes_.clear(), drawer_.boxes = &boxes_, x_ = x, scale_ = scale; // (what the pointer is over)
         for (const auto& page : rt.open_pages())
             if (menu::Project* project = rt.project_of(*page)) drawer_.draw(*project, *page, x, 0, scale, 0, grown, tp.page_opacity);
         drawer_.boxes = nullptr;
@@ -1194,14 +1187,14 @@ public:
         cursor_.draw(rt, drawer_, x, scale);
     }
     void pointer(App& app, menu::Runtime& rt) override {
-        if (rt_ == &rt) menu_pointer_frame(app, rt, boxes_, drag_, x_, scale_, stretch_); // (nothing before the pages were first drawn)
+        if (rt_ == &rt) menu_pointer_frame(app, rt, boxes_, drag_, x_, scale_); // (nothing before the pages were first drawn)
     }
 
 private:
     PageDrawer drawer_;
     std::vector<menu::DrawnBox> boxes_; // the pages' widgets as last drawn, and where
     menu::PointerDrag drag_;
-    float x_ = 0, scale_ = 0, stretch_ = 1; // (stretch_: the caller's game_area::MenuStretch)
+    float x_ = 0, scale_ = 0;
     MenuCars cars_;     // the prize pages' models
     MenuModels models_;
     PhotoFaces photos_;

@@ -464,6 +464,21 @@ std::optional<u32> SpecDb::default_part(const std::string& car_label, u32 table_
     return std::nullopt;
 }
 
+u32 SpecDb::description_id(const std::string& car_label) {
+    // (The name table's labels: it has rows for a few cars GENERIC_CAR lacks; the ids are the same.) The language's own table,
+    // else Japan's: on Japan's disc only CAR_NAME_japanese carries the numbers (CAR_NAME_american's +0x0C is 0).
+    auto in = [&](const std::string& language) -> u32 {
+        const Table* names = table("CAR_NAME_" + language);
+        std::optional<u32> id;
+        if (const Labels* l = names ? labels("CAR_NAME_" + language) : nullptr) id = l->id(car_label);
+        if (const Labels* l = names && !id ? labels("GENERIC_CAR") : nullptr) id = l->id(car_label);
+        const ByteSpan row = id ? names->row(*id) : ByteSpan{};
+        return row.size() >= 16 ? rd32(row, 12) : 0;
+    };
+    const u32 own = in(language_);
+    return own != 0 || language_ == "japanese" ? own : in("japanese");
+}
+
 // CHASSIS (table 6) rows, u16 millimetres: +0x00 length, +0x02 height, +0x04 wheelbase, +0x06 weight
 // (kg), +0x12 / +0x14 the width across the front / rear tires' outer faces, +0x16 / +0x18 the front /
 // rear tires' diameter. FRONTTIRE / REARTIRE (25 / 26) rows start with the id of a TIRESIZE row

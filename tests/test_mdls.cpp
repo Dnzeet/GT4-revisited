@@ -779,6 +779,154 @@ TEST(disc_car_moving_parts) {
     if (!ran) SKIP("no Gran Turismo 4 US disc");
 }
 
+// The wheel flap callbacks (docs/formats/model.md "The car's callback", 1-4): the Mazda 787B's body sets its morph weight
+// from wheel 1's flap (0x59 2) before its wiper, which that weight moves; every race body that calls them listed.
+TEST(disc_car_wheel_flaps) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        const gt3r::Volume::Entry* e787 = disc->volume().find("car/lod/mazd0013");
+        if (!e787) continue;
+        const Bytes file = disc->volume().read(*e787);
+        const ByteSpan body = ByteSpan(file).subspan(mdls::find_model_sets(file)[0]);
+        const mdls::RegisterReads reads = mdls::register_reads(body, 0);
+        CHECK((reads.weights.size()) == (size_t(1)));
+        if (reads.weights.size() == 1) {
+            CHECK((reads.weights[0]) == (u16(mdls::kWheelFlapCell + 1)));
+            mdls::Options o;
+            o.model = 0, o.textures = false;
+            const auto a = mdls::build_model(body, o);
+            o.scene.morph_weights[reads.weights[0]] = 1.0f;
+            const auto b = mdls::build_model(body, o);
+            size_t moved = 0;
+            for (size_t i = 0; i < a.meshes.size() && i < b.meshes.size(); ++i)
+                for (size_t v = 0; v < a.meshes[i].vertices.size() && v < b.meshes[i].vertices.size(); ++v)
+                    moved += std::memcmp(&a.meshes[i].vertices[v], &b.meshes[i].vertices[v], sizeof(gt3r::scene::Vertex)) != 0;
+            std::printf("  mazd0013: %zu vertices moved by wheel 1's flap\n", moved);
+            CHECK(moved > 0);
+        }
+        // The survey: the race bodies whose programs call the flap callbacks, and the wheels.
+        std::string list;
+        size_t bodies = 0;
+        for (const std::string& name : disc->volume().list_dir("car/lod/")) {
+            if (name.find('.') != std::string::npos) continue;
+            const gt3r::Volume::Entry* entry = disc->volume().find("car/lod/" + name);
+            if (!entry) continue;
+            const Bytes f = disc->volume().read(*entry);
+            const std::vector<size_t> sets = mdls::find_model_sets(f);
+            if (sets.empty()) continue;
+            mdls::RegisterReads r;
+            try {
+                r = mdls::register_reads(ByteSpan(f).subspan(sets[0]), 0);
+            } catch (const std::exception&) {
+                continue;
+            }
+            std::string wheels;
+            for (u16 c : r.weights)
+                if (mdls::is_wheel_flap_cell(c)) wheels += char('0' + (c - mdls::kWheelFlapCell));
+            if (wheels.empty()) continue;
+            ++bodies, list += " " + name + "(" + wheels + ")";
+        }
+        std::printf("  %zu race bodies weigh shapes by a wheel's flap:%s\n", bodies, list.c_str());
+        CHECK(bodies > 0);
+        ran = true;
+    }
+    if (!ran) SKIP("no Gran Turismo 4 US disc");
+}
+
+// The parts that rise with speed (docs/formats/model.md "The car's callback", 6 and 42-45): the eight race bodies whose
+// programs call them are the eight cars with a speed part (sim_near_speed_part_params_and_damping_rows), and each slot's
+// weight moves the part's shapes.
+TEST(disc_car_speed_parts) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        std::string list;
+        for (const std::string& name : disc->volume().list_dir("car/lod/")) {
+            if (name.find('.') != std::string::npos) continue;
+            const gt3r::Volume::Entry* entry = disc->volume().find("car/lod/" + name);
+            if (!entry) continue;
+            const Bytes f = disc->volume().read(*entry);
+            const std::vector<size_t> sets = mdls::find_model_sets(f);
+            if (sets.empty()) continue;
+            const ByteSpan body = ByteSpan(f).subspan(sets[0]);
+            mdls::RegisterReads r;
+            try {
+                r = mdls::register_reads(body, 0);
+            } catch (const std::exception&) {
+                continue;
+            }
+            std::string slots;
+            for (u16 c : r.weights) {
+                if (!mdls::is_speed_part_cell(c)) continue;
+                mdls::Options o;
+                o.model = 0, o.textures = false;
+                const auto a = mdls::build_model(body, o);
+                o.scene.morph_weights[c] = 1.0f;
+                const auto b = mdls::build_model(body, o);
+                size_t moved = 0;
+                for (size_t i = 0; i < a.meshes.size() && i < b.meshes.size(); ++i)
+                    for (size_t v = 0; v < a.meshes[i].vertices.size() && v < b.meshes[i].vertices.size(); ++v)
+                        moved += std::memcmp(&a.meshes[i].vertices[v], &b.meshes[i].vertices[v], sizeof(gt3r::scene::Vertex)) != 0;
+                CHECK(moved > 0);
+                slots += " " + std::to_string(c - mdls::kSpeedPartCell) + ":" + std::to_string(moved);
+            }
+            if (!slots.empty()) list += " " + name + "(" + slots.substr(1) + ")";
+        }
+        std::printf("  race bodies with parts that rise (slot:vertices moved):%s\n", list.c_str());
+        CHECK(list == " audi0013(0:160) cadi0001(0:90) chry0002(0:156) mbnz0018(0:132) mits0012(0:38 1:38 2:88 3:90) nike0001(0:294) "
+                      "niss0089(0:104) vw__0008(0:72)");
+        ran = true;
+    }
+    if (!ran) SKIP("no Gran Turismo 4 US disc");
+}
+
+// The steering wheels and levers (docs/formats/model.md "The car's callback", 8 and 9): the race bodies whose programs turn
+// shapes by them, and the triangles of each part (Scene::turned with car_turns), level 0.
+TEST(disc_car_steering_wheels_and_levers) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        std::string wheels, levers;
+        for (const std::string& name : disc->volume().list_dir("car/lod/")) {
+            if (name.find('.') != std::string::npos) continue;
+            const gt3r::Volume::Entry* entry = disc->volume().find("car/lod/" + name);
+            if (!entry) continue;
+            const Bytes f = disc->volume().read(*entry);
+            const std::vector<size_t> sets = mdls::find_model_sets(f);
+            if (sets.empty()) continue;
+            const ByteSpan body = ByteSpan(f).subspan(sets[0]);
+            mdls::RegisterReads r;
+            try {
+                r = mdls::register_reads(body, 0, true);
+            } catch (const std::exception&) {
+                continue;
+            }
+            for (const mdls::RegisterTurn& t : r.turns) {
+                if (t.op != 0x06) continue;
+                mdls::Options o;
+                o.model = 0, o.textures = false;
+                o.scene.resolve_callbacks = true;
+                o.scene.car_turns = true;
+                o.scene.turned = int(t.cell);
+                size_t triangles = 0;
+                for (const auto& mesh : mdls::build_model(body, o).meshes) triangles += mesh.indices.size() / 3;
+                (t.cell == mdls::kSteeringWheelTurn ? wheels : levers) += " " + name + "(" + std::to_string(triangles) + ")";
+            }
+        }
+        std::printf("  steering wheels (triangles):%s\n  levers:%s\n", wheels.c_str(), levers.c_str());
+        // (The Fairlady 2000's program pops the matrix right after its callback 8, before any draw: nothing turns.)
+        CHECK(wheels == " audi0015(2) auni0001(16) benz0001(58) bmw_0004(10) chap0002(40) chry0001(6) cthm0001(324) dmlr0001(60) jay_0001(28) "
+                        "niss0055(0) pscl0001(4) pscl0002(4) suzk0008(64) toyt0047(48)");
+        CHECK(levers == " benz0001(34) bmw_0004(9) chry0001(32) cthm0001(42) dmlr0001(12) jay_0001(8) pscl0001(2) pscl0002(2) toyt0047(26)");
+        ran = true;
+    }
+    if (!ran) SKIP("no Gran Turismo 4 US disc");
+}
+
 // Seattle Reverse's lit arrows over the barrier where the overpass ends (set 2's texture 36): their colors are animated
 // (docs/formats/course.md "Color animations"): they blink, shown and gone every half second, as in the original's race view
 // under the overpass.

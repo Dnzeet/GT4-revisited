@@ -752,7 +752,6 @@ public:
             }
         }
         if (results && hud_) {
-            const game_area::RaceDisplayStretch stretch(ui.renderer()); // ([video] stretch_images_to_16_9: the menus; the halves' displays not)
             std::vector<RaceHud::MovieExternal> ext;
             hud_->draw_movie(*result_movie_, *result_, &ext);
             std::vector<RaceWorld::Icon> icons;
@@ -764,10 +763,8 @@ public:
             race_->world().draw_icons(ui, RaceHud::canvas(), icons);
         }
         if (paused_) {
-            if (pause_ && hud_) {
-                const game_area::RaceDisplayStretch stretch(ui.renderer());
-                hud_->draw_movie(*pause_movie_, *pause_);
-            } else {
+            if (pause_ && hud_) hud_->draw_movie(*pause_movie_, *pause_);
+            else {
                 ui.fill(0, 0, whole.w, whole.h, Color{0, 0, 0, 120});
                 ui.text_center(Ui::kHeight / 2 - 10, "PAUSED", colors::kText);
                 ui.text_center(Ui::kHeight / 2 + 6, Ui::expand_prompts("{Start}: go on   {Triangle}: leave the race"), colors::kDim);

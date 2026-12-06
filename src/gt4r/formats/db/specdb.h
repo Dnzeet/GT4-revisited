@@ -113,6 +113,9 @@ public:
     // The row of table `table_id` among the parts a car has as sold (DEFAULT_PARTS, the row
     // labelled "df_pt_<car label>": pairs of u32 row id, u32 table id); nullopt when it has none.
     std::optional<u32> default_part(const std::string& car_label, u32 table_id);
+    // The number of a car's description (CAR_NAME_<language> +0x0C, the same in every language's table): its entry in the
+    // descriptions' pack and its narration on Japan's disc (audio/narration.h). 0 for a car without one or one the set lacks.
+    u32 description_id(const std::string& car_label);
     // A car's wheel layout from its chassis and tire rows (car_model.h Wheels); false when a row
     // is missing.
     struct WheelLayout {

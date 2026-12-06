@@ -48,7 +48,7 @@ tools/linux/build.sh --native                # or: cmake -S . -B build -G Ninja 
 
 `--native` builds into `build-linux-<arch>-<compiler>`. Distributions without an SDL 3.4 package
 (Ubuntu 24.04 and older) get SDL fetched and built with the rest (network access on the first
-configure); libchdr is always fetched.
+configure); libchdr and Speex are always fetched.
 
 ### In Docker (from macOS or Linux)
 
@@ -168,7 +168,7 @@ driver's OpenGL ES; without either the game runs its 2D screens only.
 ### With Visual Studio
 
 Needs Visual Studio 2022 or its Build Tools with the "Desktop development with C++" workload,
-CMake 3.21 or newer and Git (SDL3, zlib and libchdr are fetched and built the first time).
+CMake 3.21 or newer and Git (SDL3, zlib, libchdr and Speex are fetched and built the first time).
 
 ```bat
 git clone --recursive <this repository> gt4r

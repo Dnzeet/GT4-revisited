@@ -3,7 +3,7 @@
 Code: `src/gt4r/formats/sound/` (the files), `src/gt4r/audio/` (what plays them),
 `tools/gt4tool/cmd_sound.cpp` (`gt4tool sound`), `tools/gt4tool/cmd_sound_compare.cpp` (`gt4tool sound compare`),
 `tools/gt4tool/cmd_sound_players.cpp` (`gt4tool sound players`), `tests/test_sound.cpp`,
-`tests/test_sound_race.cpp`, `tests/test_sound_layers.cpp`, `tests/test_sound_compare.cpp`. Everything is
+`tests/test_sound_race.cpp`, `tests/test_sound_layers.cpp`, `tests/test_sound_compare.cpp`, `tests/test_narration.cpp`. Everything is
 played through the shared engine's SPU2 voice mixer and reverb
 ([engine/gt3r/docs/formats/sound.md](../../engine/gt3r/docs/formats/sound.md),
 [sound_sequencer.md](../../engine/gt3r/docs/specs/sound_sequencer.md)): sample data is
@@ -34,6 +34,7 @@ names `SDDRV::SqSequencer` and `SDDRV::SeSequencer`); [F] from the files; 🔎 i
 | The menus' sound object (`menu::MSound`) | `menu_sound.*` | Gran Turismo 4's; Prologue's music at its own level 1.0 (its level setter 0x421AB8 has no caller) |
 | Streams (`.ads`): reading, decoding, playing | `stream_voices.*`: a PS-ADPCM piece on the shared mixer's two spare voices (`VoiceMixer::key_on_spare`, the SPU2's last two, which the driver's 46 never take; its music bus), as the IOP's stream module plays it on core 1's voices 22 and 23; anything else (a mod's PCM `.ads`) through the shared `gt3r::AudioEngine` stream player | Gran Turismo 4's voices: the SPU2 pitch rate x 4096 / 48000 (3763 at 44.1 kHz), envelope 0x000F / 0x0000, no reverb, the level x 16384 on each voice's side, the piece from its start again when it repeats (the headers' loop fields are -1), the SPU2's interpolation. The stream module itself is not in `CORE.GT4` (its reading ahead is ours: two seconds at once, the rest on a thread that keeps four seconds ahead of the voices) |
 | The player's own race songs (ours, not the game's) | `your_music.*`; `RaceSound::play_racing` / `play_song` / `skip_song`; the app's Settings > Audio and the race's pause (`screen_race.cpp` `draw_song`) | the folder's scan, the tags, the decoders and the loudness meter are the shared engine's (`gt3r::race::MusicLibrary`, `audio/music_file`, `audio/loudness`), and so are the Both mix's draw (`pick_custom`) and the held skip's repeat (`SongSkipHold`); the player's list is GT4's play list (`RacePlaylist`: its order, shuffle and rounds) and follows the game's list's shuffle; the songs' level is matched to the game's list's pieces, capped by the mix table's stream level (0.3), not GT3's |
+| The cars' narrations (Japan's disc) | `narration.*` (`AppSound::narration()`): Speex's decoder (fetched at build time), each clip turned into PS-ADPCM as it plays on one voice of the shared mixer (its music bus) | the program's clips, rate, level and pause (below); its decoding and output path are not followed |
 | A mod's recording of the menus' music | `MenuSound` (`MusicRecordings`), `app_sound.cpp` `music_recordings` | ours: the recording on the shared engine's stream at the menus' stream level, in place of the sequence; a fade out stops it at once |
 | Pit sounds | `RaceSound::pit_effect`, `RaceSound::refueling`; the Drive world takes the stop's bit 0x200 | `jackdown` as Gran Turismo 4's pit scene plays it (0x35BE38, for the car shown 🔎), heard in the app's B-spec stop; the crew's (`wheelgun`, `dropnut`, `droptire`, `jackup`: their motions' channels), `oiltank` and the held `refueling` wait for the pit crews' scene (0x3CFA98, 0x3D03E0), which is to call these two |
 
@@ -53,6 +54,8 @@ names `SDDRV::SqSequencer` and `SDDRV::SeSequencer`); [F] from the files; 🔎 i
 | `bgm/<region>/*.adm` | `BMRK` | 100 (16,662 markers) | | a stream's markers |
 | `sound/sdvol.dat` | `SDVL` | 1 | | mix levels |
 | `bgm/`, `narration/` `*.ads` | `SShd` | | | streams: the shared engine's |
+| `narration/<region>/narration.inf` | `NARR` | 0 clips (Japan's disc: 493) | (a longer file: its own narrations' table) | the cars' narrations' count |
+| `narration/<region>/*.xsp` | `PXSP` | none (Japan's disc: 493) | | the cars' narrations: Speex frames |
 
 `<region>` is `us` on the US disc, `jp` on Prologue. Everything in the table reads on both
 discs (`sound_files_on_disc`, `sound_indexes_on_disc`).
@@ -846,6 +849,47 @@ the Doppler constant at 0x378B88) but other tables:
   with layout 7's motors (0x3BEE58) and a one-speed box (0x3CD378: the driveline's +0x12 = 3) as Gran Turismo 4's. A car
   whines when its byte at car + 0xC58 is set (❓ what sets it; ours: the gearbox's `GEAR` row, as on Gran Turismo 4's disc).
   `sound_state` reads them from the session's record (test `sound_race_prologue_whine_inputs`).
+
+## The car narrations (Japan's disc) [P] [F] (`audio/narration.*`)
+
+`narration/<region>/narration.inf` is 16 bytes: `"NARR"`, u32 1, u32 0, u32 the clips' count (0x460580; Japan's
+SCPS-17001 v1.05: 0x458DC8). Clips play only when the count is not 0: Japan's disc has 493, the US disc 0 and no clip
+files. (Prologue's file of that name has the same first 16 bytes with a count of 56 and goes on with a table of its own
+narrations; it is not read here.) A clip is `narration/<region>/%08d.xsp` (0x4606D0; Japan's 0x458F08), numbered by the
+car's description number: the +0x0C word of its row in the car names (table 39, `CAR_NAME_<language>`; 0x4408E8 over
+0x43C788; `SpecDb::description_id`, by the name table's labels, which have rows for three cars `GENERIC_CAR` lacks). On
+Japan's disc every non-zero description number of `CAR_NAME_japanese` has a clip (712 of its 714 cars;
+`pontiac_vibe_gt_02` and `ford_gt_no_stripe_05` have 0), cars of one description share a clip, and clips 439, 535 and 554
+belong to no car. A clip plays at its level × 0.6 (Japan's 0x458E48) and pauses and resumes in place (0x458F90).
+
+A clip (`PXSP`; the program's type name is `PlayStation2::CustomSpeexDecoder`) is a 44-byte header and a stream, little
+endian:
+
+| Offset | Size | What |
+|---|---|---|
+| 0x00 | 4 | `"PXSP"` |
+| 0x04 | 4 | the file's size after this word |
+| 0x08 | 4 | `"form"` |
+| 0x0C | 4 | 0x14, the form's size |
+| 0x10 | 4 | 48000 |
+| 0x14 | 2 × 6 | 16, 1, 2, 9, 10, 3 (🔎 16 bits, one channel, Speex's mode 2: ultra-wideband; ❓ the others) |
+| 0x20 | 4 | 2 ❓ |
+| 0x24 | 4 | `"bstm"` |
+| 0x28 | 4 | the stream's size (the file's size - 44) |
+| 0x2C | | packets: a u16 length and that many bytes |
+
+All 493 of Japan's clips have the same form. Each packet is one frame of Speex's ultra-wideband mode (bitstream version
+4; perceptual enhancement on: Japan's 0x55F3C8), 640 samples (0x55F4F8). The player plays them at 48,000 Hz mono: four
+frames per 53.333 ms (0x54FF40), the rate the form names. (Speex's own decoder calls the mode's rate 32,000 Hz; at
+48,000 Hz the speaking voice of clip 1 has a median fundamental of 106 Hz, at 32,000 Hz it would be 71 Hz.) Clip 1
+(the Audi S4 '98's) is 13,801 frames, 184.0 s; every packet decodes.
+
+Ours (`audio::Narration`, `AppSound::narration()`): `start(number)` reads the clip, decodes its first two seconds and
+starts a voice of the shared mixer on the music bus at the SPU2's pitch 0x1000 (48 kHz), the level × 0.6 × 16384 on both
+sides; the rest is decoded on a thread ahead of the voice. The decoded samples become the voice's PS-ADPCM frames (the
+last with the end flag, where the voice stops). `pause()` holds the voice where it is, silent (its pitch and level 0),
+`resume()` goes on; `playing()` is true while a clip sounds unpaused (the race's free-run duck). The voice played against
+the decoded samples: 42.7 dB (`disc_narration_japan`).
 
 ## Checked against the original
 

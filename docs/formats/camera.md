@@ -490,7 +490,13 @@ in mode 3): the map (bit 0x2), the place (0x40), the laps (0x20), the times (0x1
 (drawn after them); no REPLAY sign (its message is set up hidden, 0x39B6D4; ✔ the original's Tsukuba replay in Display: Position, Lap,
 the map, the lap clock, a section time with its gap, Best Lap, Last Lap and the meters, the plate "Display" over Position); the lap and section
 lines (the times event, 0x39FF78 under bit 0x10) as in the race, for the car followed;
-the small logo (0x1170) only when no part but the car's name (0x80) is on. The replay's word (RaceDisplay::vf56 0x3A2040, by a level
+the small logo (0x1170) only when no part but the car's name (0x80) is on. The car's name (the text line 0x23DC, 5 s with fades of
+0.25 s each time Up / Down changes the followed car) shows in Normal Replay and Display; with the meters at the middle over the gear bar
+(the panel's layout 1: 320, 430), without them at the bottom left (40, 441) (✔ the original's replays, both places). ✔ The original's
+Tsukuba replay: a car chosen before the music's caption is over (under the opening card at about 3.3 s, between the card and the caption
+at about 6.7 s, under the caption at about 16 s) has no name, neither then nor after; one chosen after the caption has; Dive's cuts to
+other cars show none.
+Here: `screen_race.cpp` `name_time_`, `race_hud.cpp` `draw_car_name`. The replay's word (RaceDisplay::vf56 0x3A2040, by a level
 +0x64): level 0 the options' word (save.md 0x1140) & 0x80, level 1 the options' word, level 2 0x800003FE (every part); the display
 starts at level `replay_display_enable` (0x39B5A8). So "Display" shows the parts the race options turn on, for the car followed (the
 display's car is the camera's target, RaceDisplay +0x2E), and "Normal Replay" the logo alone. 🔎 What sets level 2 (RaceDisplay::vf55

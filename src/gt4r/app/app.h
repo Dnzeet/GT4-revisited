@@ -122,6 +122,9 @@ public:
     bool renderer_needs_restart() const { return video_.gpu != video_started_; }
     bool fullscreen() const;
     double refresh_rate() const; // the display's, 0 when it is not known
+    // "Display: ..." in the log (the window, the display's rate and the [video] settings) when it differs from the last one written:
+    // at the start, after a setting changes and as a race starts (a window resized meanwhile).
+    void log_display();
     // The scale dynamic resolution has settled on now, null while it is off.
     const gt3r::render::DynamicScale* dynamic_scale() const { return dynamic_on_ ? &dynamic_ : nullptr; }
     // The menus' cars and prizes as the console draws them (640 x 448) while Settings says so: the fixed size of a 3D view over
@@ -326,6 +329,7 @@ private:
     settings::RunMode run_;
     bool scripted_ = false; // run_'s
     double frame_limit_ = 0;
+    std::string display_logged_; // (log_display's last)
     PerformanceHint performance_hint_;
     gt3r::render::DynamicScale dynamic_;
     bool dynamic_on_ = false;

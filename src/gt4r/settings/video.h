@@ -66,6 +66,10 @@ struct Video {
     void save(gt3r::IniDocument& config) const;
 };
 
+// The settings as config.ini's [video] words, for the log: "fullscreen off, vsync on, msaa 4, ... gpu auto" (show_fps and
+// loading_page left out: they do not change the 3D picture or its cost).
+std::string describe(const Video& v);
+
 // The game's picture in a window of pw x ph pixels: its width in UI units (360 tall, even). 640 at 16:9 and 480 at 4:3, letterboxed;
 // with fill the window's shape up to 4:1. `view`: a race's or replay's picture, which fill takes down to 1:1 (the 3D view and the
 // display fill a screen squarer than 4:3); else (the menus' pages) never narrower than 4:3, with bars above and below.

@@ -295,6 +295,7 @@ bool App::init(int argc, char** argv) {
     layout_ui(false);
     reset_dynamic_scale();
     apply_frame_limit();
+    log_display();
 
     input::register_extra_controls(); // (Nitrous: its default goes into the layouts the bindings are made from)
     input::register_original_race_copy();

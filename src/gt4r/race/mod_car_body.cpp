@@ -43,6 +43,7 @@ std::optional<ModCarBody> mod_car_body(db::SpecDb& db, const std::string& label,
             out.glb = std::make_shared<const Bytes>(std::move(*f));
             out.glb_path = path;
             out.lower = d->model_lower_mm * 0.001f;
+            out.lamps = d->lamps, out.lamp_size = d->lamp_size;
             if (!d->paints.empty()) {
                 const std::array<u8, 3>& c = d->paints[size_t(std::max(paint, 0)) % d->paints.size()].second;
                 out.paint = std::array<float, 3>{c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f};

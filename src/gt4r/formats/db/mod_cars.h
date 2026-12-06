@@ -74,6 +74,10 @@ struct ModCarDef {
     std::array<std::string, 3> model_time; // day, eve, night
     std::string wheel;
     float model_lower_mm = 0;
+    // [lamps] where a body of its own has its lamps (head, tail, brake): points in its glTF's frame (metres, origin on the
+    // ground, facing +z), each list in place of the body car's; their half sizes (m), none: the body car's lamps'.
+    std::array<std::vector<std::array<float, 3>>, 3> lamps;
+    std::array<std::optional<std::array<float, 2>>, 3> lamp_size;
     std::vector<std::pair<std::string, std::array<u8, 3>>> paints; // [paints] name = #RRGGBB, in order (a body of its own)
     // The mod's folder (the one cars/ is in), with its slash: the files the car names are under it.
     std::string folder() const;

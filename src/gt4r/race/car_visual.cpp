@@ -771,6 +771,40 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             }
         }
     }
+    // A body of its own's lamps ([lamps]): each list's points in place of the body car's, lit as its first lamp is (its color,
+    // axes, size, power and flashing; a lamp of a list the body car lacks is lit as one of its other lists). Points come in the
+    // glTF's frame, turned and moved down as own_body turns and moves the body; the point tested for being in sight keeps its
+    // place against the lamp.
+    if (mod && mod->glb) {
+        const float down = 0.5f * (spec.ride_height[0] + spec.ride_height[1]) + mod->lower;
+        std::vector<gt3r::race::CarLampRecord>* const lists[3] = {&lamps_.head, &lamps_.tail, &lamps_.brake};
+        for (size_t l = 0; l < 3; ++l) {
+            if (mod->lamps[l].empty()) continue;
+            size_t from = l;
+            if (lists[from]->empty()) from = l == 0 ? (lists[1]->empty() ? 2 : 1) : (lists[3 - l]->empty() ? 0 : 3 - l);
+            if (lists[from]->empty()) {
+                LOG_WARN("Car %s: [lamps] needs the body car to have lamps; its own are not drawn", name.c_str());
+                break;
+            }
+            const gt3r::race::CarLampRecord t = lists[from]->front();
+            const std::array<float, 3> rgb = lamp_colors_[from].front();
+            const float power = lamp_powers_[from].front();
+            const std::pair<int, float> flash = l == 0 && from == 0 ? lamp_flash_.front() : std::pair<int, float>{0, 0.0f};
+            lists[l]->clear(), lamp_colors_[l].clear(), lamp_powers_[l].clear();
+            if (l == 0) lamp_flash_.clear();
+            for (const std::array<float, 3>& q : mod->lamps[l]) {
+                gt3r::race::CarLampRecord r = t;
+                r.pos = {-q[0], q[1] - down, -q[2]};
+                r.test = {r.pos.x + t.test.x - t.pos.x, r.pos.y + t.test.y - t.pos.y, r.pos.z + t.test.z - t.pos.z};
+                if (mod->lamp_size[l]) r.a = (*mod->lamp_size[l])[0], r.b = (*mod->lamp_size[l])[1];
+                lists[l]->push_back(r);
+                lamp_colors_[l].push_back(rgb);
+                lamp_powers_[l].push_back(power);
+                if (l == 0) lamp_flash_.push_back(flash);
+            }
+            LOG_INFO("Car %s: [lamps] %zu %s lamps of its own", name.c_str(), lists[l]->size(), l == 0 ? "head" : l == 1 ? "tail" : "brake");
+        }
+    }
 }
 
 void CarVisual::build_driver(ByteSpan file, const Options& opt, const std::string& name) {

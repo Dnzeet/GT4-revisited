@@ -293,6 +293,10 @@ thumb = images/thumb.png     ; the car's icon (the car strips, Car database, sav
 file = models/my_coupe.glb   ; a body of its own (binary glTF, as GT3 Revisited's MODDING.md "Car models" says); also
                              ;   menu = (the dealers' and showrooms'), race =, day =, eve =, night = (a race's by the time
                              ;   of day), each falling back to the others; lower_mm = moves it down
+[lamps]                      ; a body of its own's lamp glows, in its glTF's frame (metres): x y z points, comma between
+head = 0.62 0.62 2.07, -0.62 0.62 2.07   ;   them; head =, tail = (lit at night), brake = (lit braking), each in place
+tail = 0.62 0.86 -2.08, -0.62 0.86 -2.08 ;   of the body car's list (lit as its first lamp is); head_size = 0.08 0.05
+brake = 0.62 0.86 -2.08, -0.62 0.86 -2.08 ;  (half width, half height, m) sizes a list's glows (default: the body car's)
 [paints]                     ; a body of its own's colors, in the menus' order: name = #RRGGBB
 Carmine Red = #9B1B24
 [opponent]
@@ -305,7 +309,7 @@ races = am_sunday_*          ; Gran Turismo mode's races whose opponents it may 
 The car is made of the donor's rows of the game's own database (docs/formats/database.md "Mod cars"), so it races,
 is sold, tuned, saved and replayed as the game's own cars are; it is drawn with its body car's model stretched to its
 length, wheelbase, width and height (the wheel arches over its wheels), or with a body of its own in that model's place
-(the body car's wheels, lamps, shadow, driver and camera places; glTF's metres, +Y up, the car facing +Z, the origin on
+(the body car's wheels, lamp glows unless `[lamps]` places them, shadow, driver and camera places; glTF's metres, +Y up, the car facing +Z, the origin on
 the ground at the wheelbase's middle; materials by name as GT3 Revisited reads them, the paint ones in the [paints]
 color chosen), and with its body car's pictures or the mod's. A mod car is at the end of its maker's dealer and of its maker's page in Arcade (always available
 there). The Mods page lists each mod's cars, and why one is not in the game; `gt4tool modcar <disc> <mods folder>

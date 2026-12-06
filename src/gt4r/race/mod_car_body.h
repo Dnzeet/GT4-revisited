@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace gt4r::db {
 class SpecDb;
@@ -24,6 +25,9 @@ struct ModCarBody {
     std::string glb_path;
     std::optional<std::array<float, 3>> paint;    // its paint materials' color (0..1): the paint chosen of [paints]
     float lower = 0;                              // m: [model] lower_mm
+    // [lamps]: the body of its own's head, tail and brake lamps (its glTF's frame), each list in place of the body car's
+    std::array<std::vector<std::array<float, 3>>, 3> lamps;
+    std::array<std::optional<std::array<float, 2>>, 3> lamp_size;
     // What tells two bodies apart (the race keeps one model of each).
     std::string key() const;
 };

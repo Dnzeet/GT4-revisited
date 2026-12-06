@@ -840,6 +840,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     for (int i = 0; i < 3; ++i) sh.rgb[i] = v.lights[0].sdw[i];
     sh.alpha = shadow_opacity >= 0 ? shadow_opacity : v.lights[0].sdw[3];
     sh.light_factor = 0; // (a car face asks for no thrown shadow, only the car's own under it: 0x451D18)
+    sh.lift = 0;         // on the floor: the showroom's sponsor's lift (virtual 16, 0x459D60) is 0
     if (stage_lights) sh = stage_shadow;
     // (set_shadow makes the shadows' models anew: only when the look changes; the light's
     // direction is set apart, every picture.)
@@ -925,9 +926,9 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     if (!stage_lights) {
         const size_t first = items_.size();
         c->visual->add_shadow_items(items_, lift > 0 ? rest_state(placed * render::translate({0, ride, 0}), c->spec) : state);
-        // Drawn before the car, as the showroom's draw does (0x451EE0): the shadow, lifted 2 cm and writing no depth, is then
-        // covered by the tires below its plane instead of laid over them after (the blended pass), which showed it hanging
-        // above the floor across their bottoms.
+        // Drawn before the car, as a car face's draw does (0x451A00 → 0x451D18, then the car): the shadow, writing no depth,
+        // is then covered by the tires instead of laid over them after (the blended pass), which showed it hanging above
+        // the floor across their bottoms.
         for (size_t i = first; i < items_.size(); ++i) items_[i].in_order = true;
     }
     else {

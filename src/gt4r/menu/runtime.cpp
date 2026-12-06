@@ -1211,6 +1211,13 @@ void Runtime::key(Key k, bool repeat) {
     last_input_frame_ = frame_;
 }
 
+bool Runtime::take_key(Key k) {
+    const auto it = std::find_if(events_.begin(), events_.end(), [k](const Event& e) { return e.kind == Event::Kind::Key && e.key == k && !e.release; });
+    if (it == events_.end()) return false;
+    events_.erase(it);
+    return true;
+}
+
 // A key press goes to the focused widget and then to each parent up to the page until one
 // deals with it (the program's 0x235A20). A widget's class sees it first (a select box moves
 // its index, 0x2DAD18), then its script (onKeyPress(context, event)). The page, last, turns

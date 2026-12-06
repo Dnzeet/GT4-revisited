@@ -184,6 +184,8 @@ public:
     unsigned directions_held = 0; // what the app's directions were last frame (bits: up, down, left, right): a press of one still held is a repeat
     // `repeat`: the key is held since an earlier press of it.
     void key(Key k, bool repeat = false);
+    // A press of `k` queued and not yet dealt with taken back: whether there was one.
+    bool take_key(Key k);
     bool key_repeated() const { return key_repeated_; } // of the key being dealt with
     // The pad as it is held now (the program's mask) and its sticks (-1 .. 1: right x, right y, left x, left y): once a
     // picture. What the scripts ask of it (getPadButtonState, getPadAnalogChannel); a button let go queues its key release.

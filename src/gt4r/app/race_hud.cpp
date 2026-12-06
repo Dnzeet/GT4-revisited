@@ -522,6 +522,8 @@ bool RaceHud::movie_button_at(const race::StrobePlayer& player, float x, float y
 
 bool RaceHud::event_line_at(const HudState& s, float& x, float& y) const {
     if (s.split) return false;
+    // A replay with its display off, or not yet shown, draws no event line (draw): its gap's car picture goes with it.
+    if (s.replay && (!s.replay_display || s.replay_shown <= 0)) return false;
     const race::DisplayLayout& l = s.bspec && !s.replay && impl_->mode1.valid() ? impl_->mode1 : s.total_display && impl_->total.valid() ? impl_->total : impl_->layout;
     const DisplayPlace* p = l.find(element::kEventLine);
     if (!p) return false;

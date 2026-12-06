@@ -3,6 +3,7 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/game_area.h"
 #include "gt4r/app/picture_shape.h"
+#include "gt4r/race/replay_effects.h"
 #include "gt4r/settings/pcsx2_pack.h"
 
 #include "audio/audio_engine.h"
@@ -147,6 +148,19 @@ void App::set_video(const settings::Video& v) {
     if (gpu_ && v.anisotropy != was.anisotropy) gpu_->set_anisotropy(v.anisotropy);
     if (v.render_scale != was.render_scale || v.dynamic_resolution != was.dynamic_resolution) reset_dynamic_scale();
     if (v.texture_packs != was.texture_packs) use_texture_packs();
+    log_display();
+}
+
+void App::log_display() {
+    int pw = 0, ph = 0;
+    if (window_) SDL_GetWindowSizeInPixels(window_, &pw, &ph);
+    char head[160];
+    std::snprintf(head, sizeof head, "window %dx%d pixels%s, %.0f Hz, 3D at %s of it%s", pw, ph, fullscreen() ? " (full screen)" : "", refresh_rate(),
+                  gpu_ ? settings::percent(gpu_->render_scale()).c_str() : "none", dynamic_on_ ? " (dynamic)" : "");
+    std::string line = std::string(head) + "; " + settings::describe(video_) + ", " + race::describe(race::ReplayEffectSettings::load(config_));
+    if (line == display_logged_) return;
+    LOG_INFO("Display: %s", line.c_str());
+    display_logged_ = std::move(line);
 }
 
 bool App::fullscreen() const { return window_ && (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN); }

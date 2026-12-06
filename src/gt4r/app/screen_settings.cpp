@@ -515,6 +515,7 @@ private:
         rows_.pick(label, options, now, [a, section, key](const std::string& v) {
             a->config().set(section, key, v);
             a->save_config();
+            a->log_display(); // (the replays' passes are among its settings)
         });
     }
 

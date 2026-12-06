@@ -107,6 +107,19 @@ void Video::save(gt3r::IniDocument& c) const {
     if (gpu != was.gpu) c.set(kSection, "gpu", gpu_value(gpu));
 }
 
+std::string describe(const Video& v) {
+    const auto on = [](bool b) { return b ? "on" : "off"; };
+    const char* stretch = v.stretch_16_9 == Stretch::On ? "on" : v.stretch_16_9 == Stretch::Off ? "off" : "auto";
+    char b[512];
+    std::snprintf(b, sizeof b,
+                  "fullscreen %s, vsync %s, limit_60fps %s, msaa %d, anisotropy %d, render_scale %s, dynamic_resolution %s, menu_models %s, "
+                  "texture_packs %s, showroom_wheels %s, aspect %s, stretch_images_to_16_9 %s, split_screen %s, gamma %s, gpu %s",
+                  on(v.fullscreen), on(v.vsync), on(v.limit_60fps), v.msaa, v.anisotropy, v.render_scale ? two_digits(*v.render_scale).c_str() : "auto",
+                  on(v.dynamic_resolution), v.sharp_menu_models ? "screen" : "console", on(v.texture_packs), on(v.showroom_wheels),
+                  gt3r::platform::aspect_value(v.aspect), stretch, v.split_side_by_side ? "side_by_side" : "stacked", two_digits(v.gamma).c_str(), gpu_value(v.gpu));
+    return b;
+}
+
 int picture_width(gt3r::platform::Aspect a, int pw, int ph, bool view) {
     using gt3r::platform::Aspect;
     if (a != Aspect::Fill || pw <= 0 || ph <= 0) return a == Aspect::Classic ? gt3r::platform::kClassicWidth : gt3r::platform::kWideWidth;

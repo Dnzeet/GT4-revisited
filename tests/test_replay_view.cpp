@@ -129,6 +129,7 @@ TEST(replay_effect_settings) {
     gt3r::IniDocument d;
     const race::ReplayEffectSettings s = race::ReplayEffectSettings::load(d);
     CHECK(!s.haze && s.vignette && s.trail && s.depth_of_field == race::ReplayEffectSettings::DepthOfField::High);
+    CHECK_EQ(race::describe(s), std::string("heat_haze off, replay_vignette on, replay_trail on, depth_of_field high"));
     d.set("video", "heat_haze", "on"), d.set("video", "replay_vignette", "off"), d.set("video", "depth_of_field", "standard");
     const race::ReplayEffectSettings t = race::ReplayEffectSettings::load(d);
     CHECK(t.haze && !t.vignette && t.depth_of_field == race::ReplayEffectSettings::DepthOfField::Standard);

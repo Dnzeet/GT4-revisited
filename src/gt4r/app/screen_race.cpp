@@ -5978,6 +5978,10 @@ private:
             g.last_sequence = sequence_;
             // The Replay Theater's play list: its next replay, unless the player ended this one (menu::play_list_next).
             if (sequence_ == "replay") menu::play_list_next(*menus_, false, replay_quit_ || !saved_replay_);
+            // A replay the Replay Theater played: the theater again (the load_replay sequence's loop, 0x10CA50), not the
+            // major menu project, which there is labomode on its first page, the photo album.
+            if (sequence_ == "replay" && g.next_menu_project.empty() && menus_->sequence() == "load_replay")
+                g.next_menu_project = "labomode", g.next_menu_arg = "ReplayTheaterRoot", g.card_action = 0;
             if (g.next_menu_project.empty()) g.next_menu_project = g.major_menu_project;
             if (!menus_->finished()) menus_->finish();
         }

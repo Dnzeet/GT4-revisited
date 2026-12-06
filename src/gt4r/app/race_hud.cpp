@@ -4,6 +4,7 @@
 #include "gt4r/app/kanji_cells.h"
 #include "gt4r/menu/kanji_font.h"
 #include "gt4r/app/game_area.h"
+#include "gt4r/app/touch_clear.h"
 #include "gt4r/menu/text_layout.h"
 
 #include "base/log.h"
@@ -76,24 +77,6 @@ struct EdgeScope {
     float was;
 };
 
-// Ours, touch screens: how far (UI units) the box `m` moves sideways (`dir` -1 left, 1 right) to keep 4 units from every control
-// that covers it, as the shared engine's race display moves its blocks; a control that only comes up under the box's bottom (its
-// top within 24 units of it) may overlap it. 0 when none covers it.
-float clear_sideways(const SDL_FRect& m, const std::vector<SDL_FRect>& controls, float dir) {
-    constexpr float kGap = 4, kUnderlap = 24;
-    float s = 0;
-    for (bool moved = true; moved;) {
-        moved = false;
-        for (const SDL_FRect& c : controls) {
-            if (c.y >= m.y + m.h - kUnderlap) continue;
-            const float x0 = m.x + dir * s - kGap, x1 = m.x + m.w + dir * s + kGap;
-            if (!(x0 < c.x + c.w && c.x < x1 && m.y - kGap < c.y + c.h && c.y < m.y + m.h + kGap)) continue;
-            s = dir < 0 ? m.x + m.w + kGap - c.x : c.x + c.w + kGap - m.x;
-            moved = true;
-        }
-    }
-    return s;
-}
 struct TouchShiftScope { // (the moves are the race display's only: the pages drawn after it keep the program's places)
     TouchShiftScope(float right, float left) { race::set_touch_shift(right, left); }
     ~TouchShiftScope() { race::set_touch_shift(0, 0); }

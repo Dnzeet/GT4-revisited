@@ -8,7 +8,7 @@
 // buttons are finger-sized on touch screens, and nothing needs a right click or a double click.
 
 #include "gt4r/app/app.h"
-#include "gt4r/app/mod_car_pictures.h"
+#include "gt4r/app/car_icon.h"
 #include "gt4r/formats/db/car_export.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/app/page.h"
@@ -35,52 +35,6 @@ using gt3r::HitList;
 using gt3r::PointerInput;
 using gt3r::UiRect;
 using menu::CarDatabase;
-
-// The car's picture of the disc (piece/car_pict/<label>.img; a mod car's own or its body car's), the last one drawn kept.
-class CarPicture {
-public:
-    ~CarPicture() {
-        if (texture_) SDL_DestroyTexture(texture_);
-    }
-    // Drawn into `r` (4:3); false when the disc has none.
-    bool draw(App& app, const std::string& label, const UiRect& r) {
-        if (label != label_) load(app, label);
-        if (!texture_) return false;
-        const SDL_FRect at{r.x, r.y, r.w, r.h};
-        SDL_RenderTexture(app.renderer(), texture_, nullptr, &at);
-        return true;
-    }
-
-private:
-    std::string label_;
-    SDL_Texture* texture_ = nullptr;
-    void load(App& app, const std::string& label) {
-        label_ = label;
-        if (texture_) SDL_DestroyTexture(texture_);
-        texture_ = nullptr;
-        auto decode = [&app](const std::string& path) -> std::optional<gt3r::Tex1::Image> {
-            try {
-                const std::optional<Bytes> data = app.vfs()->read(path);
-                if (!data || !gt3r::Tex1::is_tex1(*data)) return std::nullopt;
-                const gt3r::Tex1 set = gt3r::Tex1::parse(*data);
-                if (set.textures.empty()) return std::nullopt;
-                gt3r::GsMemory gs;
-                set.upload(*data, gs);
-                return set.decode(gs, 0);
-            } catch (const std::exception&) {
-                return std::nullopt; // (no picture)
-            }
-        };
-        const std::string path = "piece/car_pict/" + label + ".img";
-        std::optional<gt3r::Tex1::Image> img = decode(path);
-        if (!img) img = mod_car_picture(app, path, decode); // a mod car's: the mod's picture, else its body car's
-        if (!img || !img->width || !img->height) return;
-        texture_ = SDL_CreateTexture(app.renderer(), SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(img->width), int(img->height));
-        if (!texture_) return;
-        SDL_UpdateTexture(texture_, nullptr, img->rgba.data(), int(img->width) * 4);
-        SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_BLEND);
-    }
-};
 
 enum Hit { kCarRow = 1, kTab, kSort, kPanel, kList, kExportCar, kWheels };
 
@@ -192,7 +146,7 @@ private:
     float drag_from_ = -1, drag_list_first_ = 0;
     int drag_area_ = 0;
     HitList hits_;
-    CarPicture picture_;
+    CarIcon picture_;
     // What a car shows, worked out when first shown.
     struct Details {
         std::vector<CarDatabase::Row> specs;
@@ -207,7 +161,7 @@ private:
 
     static constexpr float kListX = 6, kListW = 232;
     static constexpr float kPanelX = 246, kPanelY = 24;
-    static constexpr float kButtonsY = kPanelY + 78; // the car's buttons, below the picture
+    static constexpr float kButtonsY = kPanelY + 62; // the car's buttons, below the name and figures
     static constexpr float kBottom = 340;            // above the footer
 
     float button_h() const { return touch_ ? 20 : 15; }
@@ -443,14 +397,17 @@ private:
         const float x = kPanelX, right = ui.width() - 8;
         ui.fill_round(x - 4, kPanelY, right - x + 8, kBottom - kPanelY, 4, colors::kPanel);
         if (in_panel_) ui.frame_round(x - 4, kPanelY, right - x + 8, kBottom - kPanelY, 4, 1, colors::kOutline);
-        // The picture at the right, the name and the figures beside it.
-        const UiRect pic{right - 96, kPanelY + 4, 96, 72};
-        const bool has_picture = picture_.draw(app, c.label, pic);
-        const float text_w = (has_picture ? pic.x - 8 : right) - x;
+        // The car's icon at the right, the name (two lines at most) and the figures beside it.
+        const float pic_w = picture_.width(app, c.label);
+        if (pic_w > 0) picture_.draw(app, c.label, right - pic_w, kPanelY + 6);
+        const float text_w = (pic_w > 0 ? right - pic_w - 8 : right) - x;
         float y = kPanelY + 6;
-        for (const std::string& line : Ui::wrap(c.name, text_w)) {
-            if (y > kPanelY + 30) break;
-            ui.text(x, y, line, colors::kAccent);
+        const std::vector<std::string> name = Ui::wrap(c.name, text_w);
+        for (size_t i = 0; i < name.size() && i < 2; ++i) {
+            std::string line = name[i];
+            if (i == 1)
+                for (size_t j = 2; j < name.size(); ++j) line += " " + name[j];
+            ui.text(x, y, Ui::clip(line, text_w), colors::kAccent);
             y += 12;
         }
         std::string sub = c.maker;

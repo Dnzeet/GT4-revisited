@@ -136,6 +136,20 @@ TEST(race_flow_crossing_time) {
     CHECK(started && rolling.steps_since_start() >= 0);
 }
 
+TEST(race_flow_mission_line_moments) {
+    // A mission with other cars keeps no lap times, but each lap's crossing of the line is still timed (its gaps' moments).
+    Field f({4.0f, 5.0f}, 2);
+    race::FlowSetup s;
+    s.start = race::StartType::None, s.laps = 2, s.lap_length = kLap, s.test_kind = 3, s.mission = true;
+    race::RaceFlow flow(s, f.cars);
+    for (int i = 0; i < 300 && flow.car(0).laps_done < 1; ++i) f.step(), flow.step(f.cars);
+    CHECK(flow.car(0).laps_done == 1 && flow.car(1).laps_done == 1);
+    CHECK(flow.car(0).last_lap_ms < 0 && flow.car(0).best_lap_ms < 0);
+    // 1002 m at 4 m a step and at 5 m: 250.5 and 200.4 steps.
+    CHECK(flow.car(0).line_ms == race::clock_ms(250 * race::kClockPerStep + race::kClockPerStep / 2));
+    CHECK(flow.car(1).line_ms == race::clock_ms(200 * race::kClockPerStep + race::kClockPerStep * 2 / 5));
+}
+
 TEST(race_flow_rolling_clock) {
     // A rolling start: the clock stands until the first car takes the line, then runs; the player's own
     // crossing is his start signal, later; his first lap is timed from the clock's start.

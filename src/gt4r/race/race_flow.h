@@ -115,6 +115,7 @@ public:
         s64 seen_units = -1;    // the race clock when it was seen to finish here (an online race's car finishes by its owner's)
         s64 base_ms = 0;        // F + 0x614: the moment its times count from (ms)
         s64 start_ms = 0;       // (FlowSetup::player_clock: its crossing of the line, the whole run's)
+        s64 line_ms = -1;       // the race clock at its last lap's crossing of the line (ms; -1 none): a test's too, whose base stays
         u8 mark = 0;            // F + 0x65B: 1 before the section's start, 2 past it
         u8 back = 0;            // F + 0x4B0: backward crossings of the line not yet taken back
         s64 last_lap_ms = -1, best_lap_ms = -1;

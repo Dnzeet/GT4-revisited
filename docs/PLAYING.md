@@ -101,8 +101,8 @@ Select, a click or a tap). It opens our Controls, which holds what those pages s
 from Vibration and Steering), at the wheel's rows from a wheel's page, the rumble from Vibration, the steering from
 Steering. Triangle there comes back to the page, and Triangle on the page back to the Options. *Screen* (Wide 4:3 / 16:9,
 the picture's place, 480p / 1080i) is the same with a **Display Settings** button: Settings > Display's **Aspect ratio**
-decides the shape of everything the game draws, the races' 3D view as much as its pages, and the game's own 16:9 option
-follows it. The race's options: the
+decides the shape of everything the game draws, the races' 3D view as much as its pages; the pages are drawn 4:3 at every
+shape, so the game's own 16:9 option stays at 4:3. The race's options: the
 gearbox for Gran Turismo mode's races, license tests and missions; Arcade asks on its own pages.
 
 **The home screen's Controls** (Select on the title, then Controls; player 2's in Settings > Controls; also the Options'

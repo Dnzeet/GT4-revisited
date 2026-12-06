@@ -73,11 +73,6 @@ std::string describe(const Video& v);
 // display fill a screen squarer than 4:3); else (the menus' pages) never narrower than 4:3, with bars above and below.
 int picture_width(gt3r::platform::Aspect a, int pw, int ph, bool view);
 constexpr int kNarrowestView = 360; // 1:1
-// Whether a picture `width` UI units wide (360 tall) is a wide screen to the game (its option `wide_mode`: 16:9 rather than 4:3):
-// nearer 16:9's width than 4:3's.
-constexpr bool wide_picture(int width) {
-    return width * 2 >= gt3r::platform::kWideWidth + gt3r::platform::kClassicWidth;
-}
 
 // The frames a second to draw on a display of `hz` with the limit: every second, third ... refresh, as near 60 as that comes from
 // above (144 Hz: 72, 120: 60, 90: 90). 0: every refresh.

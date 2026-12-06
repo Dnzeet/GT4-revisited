@@ -223,9 +223,6 @@ TEST(settings_picture_width) {
     CHECK_EQ(picture_width(Aspect::Wide, 2208, 1840, true), 640);
     CHECK_EQ(picture_width(Aspect::Classic, 2560, 1080, true), 480);
     CHECK_EQ(picture_width(Aspect::Fill, 0, 0, true), 640);
-    // The game's wide_mode: nearer 16:9 than 4:3 (16:10 is wide, 3:2 is not).
-    CHECK(wide_picture(640) && wide_picture(576) && wide_picture(560) && wide_picture(800));
-    CHECK(!wide_picture(480) && !wide_picture(540) && !wide_picture(558));
     // The view: wider than 4:3 shows more at the sides (the vertical angle stays), narrower keeps 4:3's width of the scene.
     race::ViewPose v;
     v.fov = 1.2f;

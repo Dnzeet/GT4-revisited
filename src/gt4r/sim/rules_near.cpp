@@ -272,6 +272,17 @@ bool braking_part(const ex::Car& c, NearExtra& x) {
 
 } // namespace
 
+F speed_part_value(u8 kind, F state, F state2, int part) {
+    const int parts = kind == 3 ? 2 : kind == 4 ? 4 : (kind >= 1 && kind <= 6) ? 1 : 0;
+    if (part < 0 || part >= parts) return -kOne;
+    if (kind != 4) return part == 0 ? state : state2;
+    const F back = k0 < state2 ? state2 : k0, ahead = state2 < k0 ? -state2 : k0;
+    if (part == 0) return ahead;
+    if (part == 1) return back;
+    const F v = state + (part == 2 ? ahead : back);
+    return kOne < v ? kOne : v;
+}
+
 void speed_part(ex::Car& c, NearExtra& x, u8 kind, F& state) {
     if (kind == 0) return;
     F target[2] = {k0, k0};

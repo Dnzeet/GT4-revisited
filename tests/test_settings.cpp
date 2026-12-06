@@ -38,35 +38,11 @@ using namespace gt4r::settings;
         if (!(cond)) return; \
     } while (0)
 
-// Stretch images to 16:9: the game's 4:3 pages and the race display drawn 4/3 wider at 16:9 and wider, as wide as the picture between
-// 4:3 and 16:9, never narrower; off, as they are. The page's left (stretched units) puts it in the picture's middle; the race
-// display is laid out on the picture narrower by the stretch (16:9: the 4:3 display, no push to the sides).
+// Stretch images to 16:9: Automatic unless the config says on or off.
 TEST(settings_stretch_images_to_16_9) {
     CHECK(Video{}.stretch_16_9 == Stretch::Automatic);
     CHECK(Video::load(gt3r::IniDocument::parse("[video]\nstretch_images_to_16_9 = on\n")).stretch_16_9 == Stretch::On);
     CHECK(Video::load(gt3r::IniDocument::parse("[video]\nstretch_images_to_16_9 = off\n")).stretch_16_9 == Stretch::Off);
-    const auto stretch = [](float width, bool on) {
-        game_area::set_width(width, on);
-        return game_area::stretch();
-    };
-    CHECK(std::fabs(stretch(640, true) - 4.0f / 3.0f) < 1e-6f);
-    CHECK(std::fabs(stretch(1440, true) - 4.0f / 3.0f) < 1e-6f);
-    CHECK(std::fabs(stretch(560, true) - 560.0f / 480.0f) < 1e-6f);
-    CHECK_EQ(stretch(480, true), 1.0f);
-    CHECK_EQ(stretch(640, false), 1.0f);
-    game_area::set_width(1440, true);
-    {
-        const game_area::MenuStretch s(nullptr);
-        CHECK(std::fabs(s.page_x() * s.k() - 400.0f) < 1e-3f); // (1440 - 640) / 2 on the screen
-    }
-    game_area::set_width(640, true);
-    {
-        const game_area::RaceDisplayStretch s(nullptr);
-        CHECK(std::fabs(game_area::width() - 480.0f) < 1e-3f);
-        CHECK(std::fabs(game_area::side()) < 1e-3f);
-    }
-    CHECK_EQ(game_area::width(), 640.0f);
-    game_area::set_width(640);
 }
 
 // A mod's pictures squeezed for a 16:9 TV: 4/3 wider in shape than the disc's textures their names give. Twenty or more and a
@@ -94,26 +70,28 @@ TEST(settings_mod_squeezed_for_16_9) {
     CHECK(!settings::squeezed_for_16_9(mixed)); // (20 of 230: under a tenth)
     std::filesystem::remove_all(dir);
 
-    // Under the stretch a picture keeps its shape: one squeezed stretches with the page, another (and a text line, about its
-    // anchor) is narrowed back; one a third of the page wide or more stretches.
+    // Widening, a squeezed picture is drawn 4/3 wider about its middle (a text line's glyphs about the line's anchor); one a
+    // third of the page wide or more, and every picture not squeezed, as it is.
     gt3r::Tex1::Image img;
     img.width = 256, img.height = 96, img.original_width = 64, img.original_height = 32;
     CHECK(std::fabs(shape::squeeze_of(img) - 4.0f / 3.0f) < 1e-6f);
     img.height = 128;
     CHECK_EQ(shape::squeeze_of(img), 1.0f);
+    const float k = 4.0f / 3.0f;
+    CHECK_EQ(shape::factor(nullptr, 40), 1.0f); // (not squeezed)
+    CHECK_EQ(shape::factor_of(k, 40), k);
+    CHECK_EQ(shape::factor_of(k, 200), 1.0f); // (a third of the page or more)
+    CHECK_EQ(shape::factor_of(1.0f, 40), 1.0f);
+    SDL_FRect r{100, 0, 30, 10};
+    shape::widen(shape::factor_of(k, r.w), r);
+    CHECK(std::fabs(r.x - 95) < 1e-4f && std::fabs(r.w - 40) < 1e-4f);
     {
-        const shape::Stretched on(4.0f / 3.0f, 480);
-        CHECK(std::fabs(shape::factor(nullptr, 40) - 0.75f) < 1e-6f);
-        CHECK_EQ(shape::factor(nullptr, 200), 1.0f);
-        SDL_FRect r{100, 0, 40, 10};
-        shape::fix(nullptr, r);
-        CHECK(std::fabs(r.x - 105) < 1e-4f && std::fabs(r.w - 30) < 1e-4f);
         const shape::Anchor line(100);
-        SDL_FRect g{140, 0, 20, 10};
-        shape::fix(nullptr, g);
-        CHECK(std::fabs(g.x - 130) < 1e-4f && std::fabs(g.w - 15) < 1e-4f);
+        CHECK_EQ(shape::factor_of(k, 200), k); // (a text line widens whole)
+        SDL_FRect g{130, 0, 15, 10};
+        shape::widen(shape::factor_of(k, g.w), g);
+        CHECK(std::fabs(g.x - 140) < 1e-4f && std::fabs(g.w - 20) < 1e-4f);
     }
-    CHECK_EQ(shape::factor(nullptr, 40), 1.0f);
 }
 
 TEST(settings_video_round_trip) {

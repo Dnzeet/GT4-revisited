@@ -247,17 +247,15 @@ private:
     }
     // A quad of the page, corners clockwise from the top left, through the transforms: a
     // picture's coordinates `uv` (0..1) and a colour at each corner.
-    // `glyph`: a text's, which keeps its shape under a stretch (picture_shape.h; the pages' pictures stretch, as a 16:9 TV shows
-    // them: a mod drawn for one squeezed those it wanted in their shape, and buttons and frames are pieces side by side).
-    void quad(SDL_Texture* t, const Rect& at, const SDL_FPoint uv[4], const SDL_FColor color[4], SDL_BlendMode blend, bool glyph = false) {
+    // A mod's picture drawn narrow for a 16:9 TV is drawn wider, at its shape (picture_shape.h).
+    void quad(SDL_Texture* t, const Rect& at, const SDL_FPoint uv[4], const SDL_FColor color[4], SDL_BlendMode blend) {
         const float xs[4] = {at.x, at.x + at.w, at.x + at.w, at.x}, ys[4] = {at.y, at.y, at.y + at.h, at.y + at.h};
         SDL_Vertex v[4];
         for (int i = 0; i < 4; ++i) v[i].position = to_screen(xs[i], ys[i]), v[i].color = color[i], v[i].tex_coord = uv[i];
         const int index[6] = {0, 1, 2, 0, 2, 3};
         if (t) SDL_SetTextureBlendMode(t, blend);
         else SDL_SetRenderDrawBlendMode(r_, blend);
-        if (glyph) shape::render_geometry(r_, t, v, 4, index, 6);
-        else SDL_RenderGeometry(r_, t, v, 4, index, 6);
+        shape::render_geometry(r_, t, v, 4, index, 6);
     }
     // A clip of the page (the stack's: each cut by the one before, 0x231A50) on the screen: the program's
     // scissor is in whole lines (menu::scissor; ❓ Prologue's is not read and kept as it is).
@@ -308,7 +306,7 @@ private:
             SDL_SetTextureAlphaMod(t, u8(std::clamp(tint.a * opacity, 0.0f, 255.0f)));
             SDL_SetTextureBlendMode(t, blend);
             const SDL_FRect dst = to_screen(at);
-            SDL_RenderTexture(r_, t, nullptr, &dst);
+            shape::render_texture(r_, t, nullptr, &dst);
             return;
         }
         static const SDL_FPoint whole[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
@@ -750,7 +748,9 @@ private:
 
     // An input's caret (0x2A8170): 4 wide and as high as a line where the next letter goes, in half the text's color, while the face
     // has the focus state, 15 pictures of 30 (0x2A8480).
-    void caret(const Widget& w, const std::string& s, float x, float y, float line, menu::TextStyle st, const Rgba& color, float opacity) {
+    // `anchor`, `widen`: the line's widening about where it is aligned (a font drawn narrow for a 16:9 TV: picture_shape.h).
+    void caret(const Widget& w, const std::string& s, float x, float y, float line, menu::TextStyle st, const Rgba& color, float opacity,
+               float anchor, float widen) {
         if (menu_frame % 30 >= 15) return;
         const size_t after = size_t(std::max(w.number("input_after"), 0.0f));
         size_t cut = s.size();
@@ -759,7 +759,7 @@ private:
         st.align = gt3r::text::HAlign::Left, st.valign = gt3r::text::VAlign::Top;
         const menu::TextLayout next = menu::layout_menu_text(s.substr(0, cut) + "M", st, 0, 0), alone = menu::layout_menu_text("M", st, 0, 0);
         const float pen = next.glyphs.empty() || alone.glyphs.empty() ? 0.0f : next.glyphs.back().x - alone.glyphs[0].x;
-        fill({x + pen, y, 4, line}, {Rgba{color.r, color.g, color.b, u8(color.a / 2)}}, opacity, false);
+        fill({anchor + (x + pen - anchor) * widen, y, 4, line}, {Rgba{color.r, color.g, color.b, u8(color.a / 2)}}, opacity, false);
     }
 
     // `id`: the live face (a tool tip's motion is kept by it).
@@ -840,8 +840,8 @@ private:
         if (spread) st.justify_width = at.w;
         const menu::TextLayout lay = menu::layout_menu_text(s, st, x, y);
 
-        // A pass of the glyphs; `shadow`: all in one colour, offset. Under a stretch the line keeps its shape about where its
-        // alignment holds it (picture_shape.h).
+        // A pass of the glyphs; `shadow`: all in one colour, offset. A font drawn narrow for a 16:9 TV widens the line about where
+        // its alignment holds it (picture_shape.h).
         auto pass = [&](const Rgba* shadow, float dx, float dy) {
             const shape::Anchor anchor(to_screen(x + dx, y + dy).x);
             for (const menu::PlacedGlyph& g : lay.glyphs) {
@@ -875,7 +875,7 @@ private:
                 const SDL_FColor fcs[4] = {fc, fc, fc, fc};
                 SDL_SetTextureColorMod(atlas, 255, 255, 255);
                 SDL_SetTextureAlphaMod(atlas, 255);
-                quad(atlas, {g.x + dx, g.y + dy, g.w, g.h}, uv, fcs, SDL_BLENDMODE_BLEND, true);
+                quad(atlas, {g.x + dx, g.y + dy, g.w, g.h}, uv, fcs, SDL_BLENDMODE_BLEND);
             }
         };
         if (tip_clip) set_clip(*tip_clip);
@@ -884,7 +884,10 @@ private:
             pass(&sc, shadow, shadow);
         }
         pass(nullptr, 0, 0);
-        if (typing) caret(w, empty ? std::string() : s, lay.x, lay.y, lay.height, st, base, opacity);
+        if (typing) {
+            SDL_Texture* atlas = st.font ? atlas_of(*st.font, variant) : nullptr;
+            caret(w, empty ? std::string() : s, lay.x, lay.y, lay.height, st, base, opacity, x, atlas ? shape::factor(atlas, 0) : 1.0f);
+        }
         if (tip_clip) set_clip(clip);
     }
 

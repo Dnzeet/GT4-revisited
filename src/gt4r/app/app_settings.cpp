@@ -2,6 +2,7 @@
 
 #include "gt4r/app/app.h"
 #include "gt4r/app/game_area.h"
+#include "gt4r/app/picture_shape.h"
 #include "gt4r/race/replay_effects.h"
 #include "gt4r/settings/pcsx2_pack.h"
 
@@ -223,7 +224,8 @@ void App::layout_ui(bool game, bool view) {
         SDL_SetRenderLogicalPresentation(renderer_, w, Ui::kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     if (ui_) ui_->set_layout(float(w), float(Ui::kHeight), {0, 0, float(w), float(Ui::kHeight)}, false);
     if (touch_ui_) touch_.controls().set_game_area(float(w), float(Ui::kHeight)); // (the on-screen controls lay out beside it)
-    game_area::set_width(float(w), stretches_16_9());
+    game_area::set_width(float(w));
+    shape::g_widen = stretches_16_9(); // (mods' pictures drawn narrow for a 16:9 TV drawn wider)
 }
 
 // The window clear of a phone's display cutout and rounded corners (window units): where the on-screen controls go. SDL's own safe

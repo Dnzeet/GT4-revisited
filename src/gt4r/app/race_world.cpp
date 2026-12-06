@@ -1522,16 +1522,6 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
     // draws (0x451110), the start's hold and the replays too.
     for (auto& [key, visual] : m.visuals_by_model)
         if (visual) visual->animate(kStep);
-    // Each car's moving parts by its values (RaceCarModel vf22 / vf31): the brake, the engine's speed as the race display
-    // shows it (int(F +0x738)), the pedals (0: the cockpits that give them, styles 1 and 3, run the driver's gear change and
-    // feet, not here).
-    for (size_t i = 0; i < m.motions.size() && i < cars.size() && i < car_visuals_.size(); ++i)
-        if (m.motions[i]) {
-            race::CarVisual::MotionInput in;
-            in.brake = cars[i].brake, in.brake_lamps = cars[i].brake_lamps;
-            in.engine_rpm = std::trunc(cars[i].engine_rpm);
-            car_visuals_[i]->step_motion(*m.motions[i], kStep, in);
-        }
     m.brake_ramps.resize(cars.size());
     for (size_t i = 0; i < cars.size(); ++i) m.brake_ramps[i] = Impl::ramp_step(m.brake_ramps[i], cars[i].brake_lamps);
     m.ghost_ramp = ghost_state_ ? Impl::ramp_step(m.ghost_ramp, ghost_state_->brake_lamps) : 0.0f;
@@ -1581,6 +1571,25 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
                 motion.gear = &d.gear;
             }
             d.state.step(d.cockpit, d.follow, dt, *hand_speeds_, &motion);
+        }
+    // Each car's moving parts by its values (RaceCarModel vf22 / vf31): the brake, the engine's speed as the race display
+    // shows it (int(F +0x738)), the pedals (0: the cockpits that give them, styles 1 and 3, run the driver's gear change and
+    // feet, not here).
+    for (size_t i = 0; i < m.motions.size() && i < cars.size() && i < car_visuals_.size(); ++i)
+        if (m.motions[i]) {
+            race::CarVisual::MotionInput in;
+            in.brake = cars[i].brake, in.brake_lamps = cars[i].brake_lamps;
+            in.engine_rpm = std::trunc(cars[i].engine_rpm);
+            for (size_t k = 0; k < 4; ++k) in.flaps[k] = cars[i].flaps[k], in.speed_parts[k] = cars[i].speed_parts[k];
+            // The driver's seat's steering wheel and lever (vf31: a car with a driver; the record as this step left it).
+            for (const Impl::MovingDriver& d : m.drivers)
+                if (d.car == i && !d.co_driver) {
+                    const race::posture::ModelBlock b = race::posture::model_block(d.cockpit, d.state.after, false);
+                    in.steering_wheel = -b.wheel_angle.host();
+                    if (b.lever)
+                        for (size_t k = 0; k < 16; ++k) in.lever[k] = b.lever_matrix[k].host();
+                }
+            car_visuals_[i]->step_motion(*m.motions[i], kStep, in);
         }
     if (!m.smoke.loaded()) return;
     const course::Runway& road = course_->road();

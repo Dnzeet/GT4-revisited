@@ -4,6 +4,7 @@
 #include "gt4r/app/kanji_cells.h"
 #include "gt4r/menu/kanji_font.h"
 #include "gt4r/app/game_area.h"
+#include "gt4r/app/touch_clear.h"
 #include "gt4r/menu/text_layout.h"
 
 #include "base/log.h"
@@ -76,24 +77,6 @@ struct EdgeScope {
     float was;
 };
 
-// Ours, touch screens: how far (UI units) the box `m` moves sideways (`dir` -1 left, 1 right) to keep 4 units from every control
-// that covers it, as the shared engine's race display moves its blocks; a control that only comes up under the box's bottom (its
-// top within 24 units of it) may overlap it. 0 when none covers it.
-float clear_sideways(const SDL_FRect& m, const std::vector<SDL_FRect>& controls, float dir) {
-    constexpr float kGap = 4, kUnderlap = 24;
-    float s = 0;
-    for (bool moved = true; moved;) {
-        moved = false;
-        for (const SDL_FRect& c : controls) {
-            if (c.y >= m.y + m.h - kUnderlap) continue;
-            const float x0 = m.x + dir * s - kGap, x1 = m.x + m.w + dir * s + kGap;
-            if (!(x0 < c.x + c.w && c.x < x1 && m.y - kGap < c.y + c.h && c.y < m.y + m.h + kGap)) continue;
-            s = dir < 0 ? m.x + m.w + kGap - c.x : c.x + c.w + kGap - m.x;
-            moved = true;
-        }
-    }
-    return s;
-}
 struct TouchShiftScope { // (the moves are the race display's only: the pages drawn after it keep the program's places)
     TouchShiftScope(float right, float left) { race::set_touch_shift(right, left); }
     ~TouchShiftScope() { race::set_touch_shift(0, 0); }
@@ -294,7 +277,7 @@ struct RaceHud::Impl {
         const race::TextStart at = race::text_start(fr, px, y + fr.shift_y, pen, lay.width * across, f.font->ascent, f.font->line_height, f.sy);
         const float left = race::frame_to_canvas_x(fr, at.x);
         const Rgba8 c = text_color(color, opacity);
-        // (under a stretch the line keeps its shape about where it is aligned: picture_shape.h)
+        // (a font drawn narrow for a 16:9 TV widens the line about where it is aligned: picture_shape.h)
         const int how = flags & 3;
         const shape::Anchor anchor(to_ui(left + (how == kEndsAtPen ? lay.width : how == kCentered ? lay.width * 0.5f : 0.0f), 0).x);
         menu::TextStyle kst; // (the layout's double-byte face)
@@ -504,26 +487,26 @@ SDL_FRect RaceHud::canvas(float edge) {
 
 bool RaceHud::point_movie(const App& app, race::StrobePlayer& player) {
     using Kind = gt3r::PointerInput::Action::Kind;
-    const game_area::RaceDisplayStretch stretch(nullptr); // (the movie where it was drawn: x over the stretch)
     const SDL_FRect c = canvas();
     if (c.w <= 0 || c.h <= 0) return false;
     bool tapped = false;
     for (const gt3r::PointerInput::Action& a : app.pointer()) {
         if (a.kind != Kind::Hover && a.kind != Kind::Click) continue;
         const bool tap = a.kind == Kind::Click;
-        if (player.point((a.x / stretch.k() - c.x) * 640.0f / c.w, (a.y - c.y) * 480.0f / c.h, tap) && tap) tapped = true;
+        if (player.point((a.x - c.x) * 640.0f / c.w, (a.y - c.y) * 480.0f / c.h, tap) && tap) tapped = true;
     }
     return tapped;
 }
 
 bool RaceHud::movie_button_at(const race::StrobePlayer& player, float x, float y) {
-    const game_area::RaceDisplayStretch stretch(nullptr);
     const SDL_FRect c = canvas();
-    return c.w > 0 && c.h > 0 && player.button_under((x / stretch.k() - c.x) * 640.0f / c.w, (y - c.y) * 480.0f / c.h);
+    return c.w > 0 && c.h > 0 && player.button_under((x - c.x) * 640.0f / c.w, (y - c.y) * 480.0f / c.h);
 }
 
 bool RaceHud::event_line_at(const HudState& s, float& x, float& y) const {
     if (s.split) return false;
+    // A replay with its display off, or not yet shown, draws no event line (draw): its gap's car picture goes with it.
+    if (s.replay && (!s.replay_display || s.replay_shown <= 0)) return false;
     const race::DisplayLayout& l = s.bspec && !s.replay && impl_->mode1.valid() ? impl_->mode1 : s.total_display && impl_->total.valid() ? impl_->total : impl_->layout;
     const DisplayPlace* p = l.find(element::kEventLine);
     if (!p) return false;
@@ -942,7 +925,7 @@ void RaceHud::Impl::draw_map(const HudState& s) {
     SDL_SetTextureColorMod(map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(map_texture, u8(255 * std::clamp(s.opacity, 0.0f, 1.0f)));
     const SDL_FRect dst = to_ui(at);
-    shape::render_texture(r, map_texture, nullptr, &dst);
+    SDL_RenderTexture(r, map_texture, nullptr, &dst); // (the map at its place: the cars are placed on it)
     for (size_t i = 1; i < s.cars.size(); ++i) marker(lettered ? letter(i) : rival, s.cars[i], kNeutral, s.opacity);
     if (lettered) {
         marker(letter(0), s.cars[0], 0x805EA8F2u, s.opacity);
@@ -961,7 +944,7 @@ void RaceHud::draw_map_on_screen(float x, float y, float k, std::span<const Mark
     SDL_SetTextureColorMod(m.map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(m.map_texture, u8(255 * std::clamp(opacity, 0.0f, 1.0f)));
     const SDL_FRect dst{x, y, w * k, h * k};
-    shape::render_texture(m.r, m.map_texture, nullptr, &dst);
+    SDL_RenderTexture(m.r, m.map_texture, nullptr, &dst); // (at its place: the cars are placed on it)
     for (const Mark& mk : marks) {
         const Impl::Picture& pic = m.picture(mk.rival ? "point_rival" : "point_target");
         if (!pic.texture) continue;
@@ -995,7 +978,7 @@ void RaceHud::draw_map_box(float cx, float cy, float size, std::span<const Lette
     SDL_SetTextureColorMod(m.map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(m.map_texture, 255);
     const SDL_FRect dst = to_ui(at);
-    shape::render_texture(m.r, m.map_texture, nullptr, &dst);
+    SDL_RenderTexture(m.r, m.map_texture, nullptr, &dst); // (at its place: the cars are placed on it)
     // The letters in the race's italic face (❓ the program places the movie's CARPOS_ letters).
     const auto f = m.font("hn_20R", 100, 1);
     for (size_t i = 0; i < cars.size(); ++i) {
@@ -1421,6 +1404,14 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         if (words.rfind("%FGaiji ", 0) == 0) words.erase(0, 8), face = "Gaiji";
         impl_->draw_menu_text(face, 1, at.x + at.w / 2, at.y + 13, gt3r::text::HAlign::Center, 0x80000000u, s.mode_opacity, words, at.w * 0.9f, 0.8f, 0.8f);
     };
+    // A replay's car name (the text line 0x23DC, hn_20R#1*90,90 in 0x80C8C8C8): at (40, 441) tied to the left and the bottom, moved
+    // by the panel's layout 1 (a replay showing the meters) to the middle at 430 (✔ the original's replays: the name at the
+    // bottom left without the display, over the gear bar with it).
+    const auto draw_car_name = [&](bool panel) {
+        if (!s.replay || !s.show_car_name || s.car_name_opacity <= 0 || s.car_name.empty()) return;
+        const DisplayPlace at = panel ? DisplayPlace{0, 320, 430, 240, 21, 2, 1} : DisplayPlace{0, 40, 441, 350, 21, 4, 1};
+        impl_->draw_text(impl_->font("hn_20R", 90, 1), race::place_x(at, true), float(at.y), panel ? kCentered : 0, kTextGray, s.opacity * std::min(s.car_name_opacity, 1.0f), s.car_name);
+    };
     if (s.replay_paused) {
         // SimplePause 0x3C3B08: a black strip to the bottom from 438 of 480 down, its line in the middle of 408 .. 448 of 448.
         const SDL_FRect c = canvas(1);
@@ -1438,6 +1429,7 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         // ❓ at about 60 % (judged from the original's replay; its draw colour is not read).
         const Impl::Picture& logo = impl_->picture("JP/gt_logo_mini");
         if (const float a = s.caption_title.empty() ? s.replay_shown : s.mini_logo; logo.w > 0 && a > 0) impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 1, 1}, logo.w, logo.h, true), kNeutral, s.opacity * 0.6f * a);
+        draw_car_name(false);
         return draw_plate();
     }
     if (s.replay && s.replay_shown <= 0) return draw_plate();
@@ -1449,6 +1441,7 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
     impl_->draw_top(s);
     draw_plate();
     edge.reset(), edge.emplace(1);
+    draw_car_name(s.show_meter);
     if (s.bspec && !s.replay) {
         impl_->draw_bspec(s, s.tooltip.empty() ? word("Tool Tip1") : s.tooltip);
         return;
@@ -1479,7 +1472,7 @@ void RaceHud::Impl::draw_menu_text(const char* font_name, int variant, float x, 
     const Rgba8 c = text_color(color, opacity);
     st.color = {c.r, c.g, c.b, c.a};
     const menu::TextLayout lay = menu::layout_menu_text(text, st, x, y);
-    const shape::Anchor anchor(to_ui(x, 0).x); // (the line keeps its shape about its pen under a stretch: picture_shape.h)
+    const shape::Anchor anchor(to_ui(x, 0).x); // (a font drawn narrow for a 16:9 TV widens the line about its pen: picture_shape.h)
     for (const menu::PlacedGlyph& g : lay.glyphs) {
         if (!g.sw || !g.sh) continue;
         SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};

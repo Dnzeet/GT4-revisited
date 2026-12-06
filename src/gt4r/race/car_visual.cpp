@@ -70,6 +70,7 @@ mdls::Scene body_scene(bool brake, int lamp_level, int spoiler = 0) {
     for (u16 id = 11; id <= 18; ++id) s.callback_values[id] = kSkip;
     for (u16 id = 20; id <= 39; ++id) s.callback_values[id] = kSkip;
     s.callback_values[47] = spoiler; // 0 as built, 1 a wing fitted, 2 the spoiler taken off
+    s.car_turns = true;              // (the steering wheel, 8, and the lever, 9: parts of their own)
     return s;
 }
 
@@ -426,7 +427,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     }
     mdls::RegisterReads reads;
     try {
-        reads = mdls::register_reads(body, 0);
+        reads = mdls::register_reads(body, 0, true);
     } catch (const std::exception&) {
     }
     // The wheels the body draws: each where its program calls callback 11 + wheel, in the program's matrix there (the
@@ -439,7 +440,12 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         wheel_drawn_[w] = it != reads.callbacks.end();
         if (wheel_drawn_[w]) wheel_program_[w] = Mat4::from(it->second); // (row vectors: the same order as Mat4's columns)
     }
-    if (script.empty()) reads.turns.clear(), reads.weights.clear();
+    // (Without a script only the car's own values move parts: the car value callbacks' weights (the 787B's wiper, mud flaps,
+    // rising spoilers) and the turning callbacks (steering wheels, levers).)
+    if (script.empty()) {
+        std::erase_if(reads.turns, [](const mdls::RegisterTurn& t) { return t.op != 0x06; });
+        std::erase_if(reads.weights, [](u16 c) { return !mdls::is_car_value_cell(c); });
+    }
     if (!reads.turns.empty() || !reads.weights.empty()) {
         moving_ = std::make_unique<Moving>();
         Moving& mv = *moving_;
@@ -532,10 +538,10 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
         to_gpu(body_[size_t(brake)], std::move(m));
     }
     if (moving_) {
-        // The parts at rest: the still registers' turns.
+        // The parts at rest: the still registers' turns (the steering wheel straight, the lever as made).
         mdls::ScriptState st(moving_->script);
         st.registers = still_registers[0];
-        moving_->still_turns = part_matrices(st);
+        moving_->still_turns = part_matrices(st, MotionInput{});
     }
     // The brake parts: the shapes the body's program draws in each wheel's frame.
     for (u16 w = 0; w < 4; ++w) {
@@ -904,7 +910,7 @@ void CarVisual::restart_motion(Motion& m) const {
 
 // Each turned part's matrix in the model's frame from the registers: the shapes as decoded stand where the program's matrix
 // put them without the turn; taken back into the frame the turn is made in (its matrix there), turned, and put back.
-std::vector<render::Mat4> CarVisual::part_matrices(const mdls::ScriptState& st) const {
+std::vector<render::Mat4> CarVisual::part_matrices(const mdls::ScriptState& st, const MotionInput& in) const {
     std::vector<render::Mat4> out;
     if (!moving_) return out;
     const auto f = [&](u32 cell) { return cell < st.registers.size() ? st.register_f(cell) : 0.0f; };
@@ -920,6 +926,10 @@ std::vector<render::Mat4> CarVisual::part_matrices(const mdls::ScriptState& st) 
         case 0x46: r[0] = f(c), r[5] = f(c + 1), r[10] = f(c + 2); break;
         case 0x44:
             for (u32 k = 0; k < 16; ++k) r[k] = f(c + k);
+            break;
+        case 0x06: // (callback 8: about z by CarModel +0x60 x 57.2958 degrees, 0x4A79D8; 9: CarModel +0x578, 0x4A7698)
+            if (c == mdls::kSteeringWheelTurn) r = mdls::register_turn(in.steering_wheel * 57.2958f, 0, 0, 1);
+            else if (c == mdls::kLeverTurn) r = in.lever;
             break;
         default: break;
         }
@@ -946,12 +956,18 @@ void CarVisual::step_motion(Motion& m, float seconds, const MotionInput& in) con
         if (e.tick >= 0) mdls::run_script(mv.script, e.tick, m.state);
     for (const mdls::Script::Entries& e : mv.script.models)
         if (e.draw >= 0) mdls::run_script(mv.script, e.draw, m.state);
-    if (!mv.parts.empty()) m.turns = part_matrices(m.state);
+    if (!mv.parts.empty()) m.turns = part_matrices(m.state, in);
     if (mv.weights.empty()) return;
     // The blended shapes, in a small model of this car's own drawn with the band's pictures, when a weight changes.
     bool changed = false;
     for (size_t k = 0; k < mv.weights.size(); ++k) {
-        const float w = std::clamp(m.state.register_f(mv.weights[k]), 0.0f, 1.0f);
+        // (A car value callback's, clamped (CarModel::Callback 0x453698, 0x456850): 1-4 0.5 + 0.5 x the slot's flap; 6 and
+        // 42-45 the speed part slot's value.)
+        const u16 cell = mv.weights[k];
+        const float raw = mdls::is_wheel_flap_cell(cell)   ? 0.5f + 0.5f * in.flaps[cell - mdls::kWheelFlapCell]
+                          : mdls::is_speed_part_cell(cell) ? in.speed_parts[cell - mdls::kSpeedPartCell]
+                                                           : m.state.register_f(cell);
+        const float w = std::clamp(raw, 0.0f, 1.0f);
         if (std::isfinite(w) && w != m.shown[k]) m.shown[k] = w, changed = true;
     }
     if (!changed) return;

@@ -132,6 +132,11 @@ F speed_part_share(const NearExtra& x, F v);
 // 2 km/h. The states (F + 0x594, ChassisExtra::speed_part_state, and kind 4's F + 0x598) move toward their targets at the
 // rate P + 0x1080 a second (the second at twice it).
 void speed_part(ex::Car& c, NearExtra& x, u8 kind, F& state);
+// 0x3F2E10 (RaceCarParamSponsor's virtual 26, for the car model's callbacks 6 and 42-45): how far part `part` is out, by the
+// kind's parts (1, 2, 5, 6: one; 3: two; 4: four; others none): -1 past them; kind 4 from the state s (F + 0x594) and the
+// second state s2 (F + 0x598, -1 .. 1): max(-s2, 0), max(s2, 0), min(s + max(-s2, 0), 1), min(s + max(s2, 0), 1); the
+// other kinds part 0 s, part 1 s2.
+F speed_part_value(u8 kind, F state, F state2, int part);
 
 // The damping rows of the part that changes with speed (0x622268, 0x20 bytes a row), built at the race's start (the
 // conductor's virtual 26, 0x3F2390) from the program's bytes at 0x622240 (8 a row): five rows.

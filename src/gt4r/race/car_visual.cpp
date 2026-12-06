@@ -8,6 +8,7 @@
 #include "formats/model/rim_light.h"
 #include "formats/model/wheel_model.h"
 #include "race/wheel_fx.h"
+#include "gt4r/race/car_lamps.h"
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/picture_scale.h"
@@ -736,75 +737,30 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     if (mod && mod->fit)
         for (ExhaustEnd& e : exhausts_) e.pos = fit_point(*mod->fit, e.pos);
     build_driver(file, opt, name);
-    // The lamps (info +0x18, +0x20, +0x28: count and offset from the file's start; 0x70 bytes
-    // each): a matrix whose rows are the lamp's axes and place (the third axis points into the
-    // car, against the light), its half sizes, the point tested for being in sight, and flags.
-    if (c.info && c.info + 0x30 <= file.size()) {
-        auto f = [&](size_t o) {
-            float v;
-            std::memcpy(&v, file.data() + o, 4);
-            return v;
-        };
-        std::vector<gt3r::race::CarLampRecord>* const lists[3] = {&lamps_.head, &lamps_.tail, &lamps_.brake};
-        for (size_t l = 0; l < 3; ++l) {
-            const u32 n = rd32(file, c.info + 0x18 + 8 * l), at = rd32(file, c.info + 0x1C + 8 * l);
-            for (u32 i = 0; i < n && i < 32 && at + 0x70 * size_t(i) + 0x70 <= file.size(); ++i) {
-                const size_t o = at + 0x70 * size_t(i);
-                gt3r::race::CarLampRecord r;
-                r.xaxis = {f(o), f(o + 4), f(o + 8)};
-                r.view_axis = {f(o + 0x20), f(o + 0x24), f(o + 0x28)};
-                r.pos = {f(o + 0x30), f(o + 0x34), f(o + 0x38)};
-                r.a = f(o + 0x40), r.b = f(o + 0x44);
-                r.test = {f(o + 0x48), f(o + 0x4C), f(o + 0x50)};
-                // The lamp's own color (+0x54: white ahead, red behind), which the course's lamp color and the list's strength
-                // multiply (0x3B8A7C); the power of its directional factor (+0x60, by the course's factor: set_lamp_type_factor).
-                r.rgb = {f(o + 0x54), f(o + 0x58), f(o + 0x5C)};
-                r.exponent = int(std::min(rd32(file, o + 0x60), 32u));
-                r.fade = (rd16(file, o + 0x64) & 1) != 0;
-                if ((rd16(file, o + 0x64) & 2) && spoiler != 0) continue; // a lamp of the stock spoiler, which a wing replaces
-                if (mod && mod->fit) r.pos = fit_point(*mod->fit, r.pos), r.test = fit_point(*mod->fit, r.test);
-                lists[l]->push_back(r);
-                lamp_colors_[l].push_back(r.rgb);
-                lamp_powers_[l].push_back(float(rd32(file, o + 0x60)));
-                // A lamp that flashes (+0x66: its pattern 1 or 2, +0x68: its phase in seconds; the lit list's, RaceCarModel::vf36).
-                if (l == 0) lamp_flash_.push_back({int(rd16(file, o + 0x66)), f(o + 0x68)});
-            }
-        }
+    // The lamps (info +0x18, +0x20, +0x28; car_lamps.h), a stretched body's moved as it is, a body of its own's
+    // where its [lamps] puts them (each list written in place of the model's: car_lamp_list.h), in the body's frame
+    // (own_body's drop). A lamp of the stock spoiler is out with a wing fitted.
+    gt3r::race::LampDefs lamps = read_car_lamps(file, c.info);
+    if (mod && mod->fit)
+        for (auto& list : lamps)
+            for (gt3r::race::LampDef& d : list) d.rec.pos = fit_point(*mod->fit, d.rec.pos), d.rec.test = fit_point(*mod->fit, d.rec.test);
+    if (own && mod->lamps.any()) {
+        std::vector<std::string> warnings;
+        lamps = gt3r::race::resolve_lamps(mod->lamps, lamps, 0.5f * (spec.ride_height[0] + spec.ride_height[1]) + mod->lower, &warnings);
+        for (const std::string& w : warnings) LOG_WARN("Car %s: %s", name.c_str(), w.c_str());
+        LOG_INFO("Car %s: [lamps] %zu head, %zu tail, %zu brake", name.c_str(), lamps[0].size(), lamps[1].size(), lamps[2].size());
     }
-    // A body of its own's lamps ([lamps]): each list's points in place of the body car's, lit as its first lamp is (its color,
-    // axes, size, power and flashing; a lamp of a list the body car lacks is lit as one of its other lists). Points come in the
-    // glTF's frame, turned and moved down as own_body turns and moves the body; the point tested for being in sight keeps its
-    // place against the lamp.
-    if (mod && mod->glb) {
-        const float down = 0.5f * (spec.ride_height[0] + spec.ride_height[1]) + mod->lower;
-        std::vector<gt3r::race::CarLampRecord>* const lists[3] = {&lamps_.head, &lamps_.tail, &lamps_.brake};
-        for (size_t l = 0; l < 3; ++l) {
-            if (mod->lamps[l].empty()) continue;
-            size_t from = l;
-            if (lists[from]->empty()) from = l == 0 ? (lists[1]->empty() ? 2 : 1) : (lists[3 - l]->empty() ? 0 : 3 - l);
-            if (lists[from]->empty()) {
-                LOG_WARN("Car %s: [lamps] needs the body car to have lamps; its own are not drawn", name.c_str());
-                break;
-            }
-            const gt3r::race::CarLampRecord t = lists[from]->front();
-            const std::array<float, 3> rgb = lamp_colors_[from].front();
-            const float power = lamp_powers_[from].front();
-            const std::pair<int, float> flash = l == 0 && from == 0 ? lamp_flash_.front() : std::pair<int, float>{0, 0.0f};
-            lists[l]->clear(), lamp_colors_[l].clear(), lamp_powers_[l].clear();
-            if (l == 0) lamp_flash_.clear();
-            for (const std::array<float, 3>& q : mod->lamps[l]) {
-                gt3r::race::CarLampRecord r = t;
-                r.pos = {-q[0], q[1] - down, -q[2]};
-                r.test = {r.pos.x + t.test.x - t.pos.x, r.pos.y + t.test.y - t.pos.y, r.pos.z + t.test.z - t.pos.z};
-                if (mod->lamp_size[l]) r.a = (*mod->lamp_size[l])[0], r.b = (*mod->lamp_size[l])[1];
-                lists[l]->push_back(r);
-                lamp_colors_[l].push_back(rgb);
-                lamp_powers_[l].push_back(power);
-                if (l == 0) lamp_flash_.push_back(flash);
-            }
-            LOG_INFO("Car %s: [lamps] %zu %s lamps of its own", name.c_str(), lists[l]->size(), l == 0 ? "head" : l == 1 ? "tail" : "brake");
+    std::vector<gt3r::race::CarLampRecord>* const lists[3] = {&lamps_.head, &lamps_.tail, &lamps_.brake};
+    for (size_t l = 0; l < 3; ++l)
+        for (const gt3r::race::LampDef& d : lamps[l]) {
+            if (d.spoiler && spoiler != 0) continue;
+            gt3r::race::CarLampRecord r = d.rec;
+            r.exponent = std::min(r.exponent, 32);
+            lists[l]->push_back(r);
+            lamp_colors_[l].push_back(r.rgb);
+            lamp_powers_[l].push_back(float(d.rec.exponent));
+            if (l == 0) lamp_flash_.push_back({d.flash, d.flash_phase});
         }
-    }
 }
 
 void CarVisual::build_driver(ByteSpan file, const Options& opt, const std::string& name) {

@@ -293,10 +293,9 @@ thumb = images/thumb.png     ; the car's icon (the car strips, Car database, sav
 file = models/my_coupe.glb   ; a body of its own (binary glTF, as GT3 Revisited's MODDING.md "Car models" says); also
                              ;   menu = (the dealers' and showrooms'), race =, day =, eve =, night = (a race's by the time
                              ;   of day), each falling back to the others; lower_mm = moves it down
-[lamps]                      ; a body of its own's lamp glows, in its glTF's frame (metres): x y z points, comma between
-head = 0.62 0.62 2.07, -0.62 0.62 2.07   ;   them; head =, tail = (lit at night), brake = (lit braking), each in place
-tail = 0.62 0.86 -2.08, -0.62 0.86 -2.08 ;   of the body car's list (lit as its first lamp is); head_size = 0.08 0.05
-brake = 0.62 0.86 -2.08, -0.62 0.86 -2.08 ;  (half width, half height, m) sizes a list's glows (default: the body car's)
+[lamps]                      ; a body of its own's lamp glows (below)
+head = 0.62 0.62 2.07, -0.62 0.62 2.07
+tail = 0.62 0.86 -2.08, -0.62 0.86 -2.08
 [paints]                     ; a body of its own's colors, in the menus' order: name = #RRGGBB
 Carmine Red = #9B1B24
 [opponent]
@@ -311,7 +310,21 @@ is sold, tuned, saved and replayed as the game's own cars are; it is drawn with 
 length, wheelbase, width and height (the wheel arches over its wheels), or with a body of its own in that model's place
 (the body car's wheels, lamp glows unless `[lamps]` places them, shadow, driver and camera places; glTF's metres, +Y up, the car facing +Z, the origin on
 the ground at the wheelbase's middle; materials by name as GT3 Revisited reads them, the paint ones in the [paints]
-color chosen), and with its body car's pictures or the mod's. A mod car is at the end of its maker's dealer and of its maker's page in Arcade (always available
+color chosen), and with its body car's pictures or the mod's.
+
+`[lamps]` is the same section as GT3 Revisited's (its MODDING.md "Lamps"): `head =` (every lamp lit with the lights on,
+markers and a racing car's rear light too), `tail =` (the rear lamps lit with the lights on) and `brake =` (lit while
+braking) list the glows' points, x y z in the body's glTF frame with a comma between them, each list in place of the body
+car's. A list left out keeps the body car's, but `brake` takes `tail`'s points; a list written empty (`brake =`) is none.
+A glow is lit as the body car's nearest lamp of its list, turned to its side of the car (its color, beam, size, flashing).
+`head_scale =`, `tail_scale =` and `brake_scale =` size a list's glows against the course's lamp (1 = normal; two numbers:
+a bar, wide and high). After its point a lamp can set any of `faces x y z` (the way it shines), `across x y z` (a bar's
+long side), `scale a [b]`, `test x y z` (the point tested for being in sight, on or just outside the lens),
+`color r g b` (0 to 1), `power n` (its beam's narrowness, 0 to 32: 16 a headlamp's, 4 a tail lamp's), `fade 0|1` (a
+brake lamp lit only while braking, or fading with the brake), `flash n phase` (pattern 1 or 2; a pace car's beacons) and
+`spoiler 0|1` (out with a wing fitted). A lamp giving `faces`, `color` and `power` takes nothing from the body car.
+`gt4tool car-lamps <disc> <car label>` prints a disc car's lamps so, every field set, for a body standing where that car
+does: the same lamps read back. A mod car is at the end of its maker's dealer and of its maker's page in Arcade (always available
 there). The Mods page lists each mod's cars, and why one is not in the game; `gt4tool modcar <disc> <mods folder>
 [disc:<label> ...]` does the same and prints the weight, power, gears and tires the race builds of each, next to its donor's. A save keeps the car by a code its label
 gives: with its mod removed (or switched off) the garage leaves the car out and the save keeps it as it was, the car driven

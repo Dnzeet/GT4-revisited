@@ -323,31 +323,12 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                     if (const auto n = num()) d.model_lower_mm = float(*n);
                 } else known = false;
             } else if (sn == "lamps") {
-                static const char* const names[3] = {"head", "tail", "brake"};
-                int l = -1;
-                bool size = false;
-                for (int i = 0; i < 3; ++i) {
-                    if (key == names[i]) l = i;
-                    else if (key == std::string(names[i]) + "_size") l = i, size = true;
-                }
-                if (l < 0) known = false;
-                else {
-                    std::vector<float> ns;
-                    for (const std::string& w : words(v)) {
-                        const auto n = number(w);
-                        if (!n || std::fabs(*n) > 20) return fail("[lamps] " + key + ": bad number '" + w + "' (metres)");
-                        ns.push_back(float(*n));
-                    }
-                    if (size) {
-                        if (ns.size() != 2 || ns[0] <= 0 || ns[1] <= 0) return fail("[lamps] " + key + ": two half sizes in metres");
-                        d.lamp_size[size_t(l)] = std::array<float, 2>{ns[0], ns[1]};
-                    } else {
-                        if (ns.empty() || ns.size() % 3 || ns.size() > 3 * 32)
-                            return fail("[lamps] " + key + ": points x y z (metres), 1 to 32 of them");
-                        d.lamps[size_t(l)].clear();
-                        for (size_t i = 0; i < ns.size(); i += 3) d.lamps[size_t(l)].push_back({ns[i], ns[i + 1], ns[i + 2]});
-                    }
-                }
+                std::string e;
+                const int r = gt3r::race::parse_lamps_key(d.lamps, key, v, &e);
+                if (r < 0) return fail(e);
+                if (r == 0 && key.size() > 5 && key.compare(key.size() - 5, 5, "_size") == 0)
+                    warn("[lamps] " + key + ": now " + key.substr(0, key.size() - 5) + "_scale, a size against the course's lamp (1 = normal), not metres");
+                else known = r > 0;
             } else if (sn == "paints") {
                 std::string hex = v;
                 if (!hex.empty() && hex[0] == '#') hex = hex.substr(1);

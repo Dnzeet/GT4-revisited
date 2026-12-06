@@ -294,7 +294,7 @@ struct RaceHud::Impl {
         const race::TextStart at = race::text_start(fr, px, y + fr.shift_y, pen, lay.width * across, f.font->ascent, f.font->line_height, f.sy);
         const float left = race::frame_to_canvas_x(fr, at.x);
         const Rgba8 c = text_color(color, opacity);
-        // (under a stretch the line keeps its shape about where it is aligned: picture_shape.h)
+        // (a font drawn narrow for a 16:9 TV widens the line about where it is aligned: picture_shape.h)
         const int how = flags & 3;
         const shape::Anchor anchor(to_ui(left + (how == kEndsAtPen ? lay.width : how == kCentered ? lay.width * 0.5f : 0.0f), 0).x);
         menu::TextStyle kst; // (the layout's double-byte face)
@@ -504,22 +504,20 @@ SDL_FRect RaceHud::canvas(float edge) {
 
 bool RaceHud::point_movie(const App& app, race::StrobePlayer& player) {
     using Kind = gt3r::PointerInput::Action::Kind;
-    const game_area::RaceDisplayStretch stretch(nullptr); // (the movie where it was drawn: x over the stretch)
     const SDL_FRect c = canvas();
     if (c.w <= 0 || c.h <= 0) return false;
     bool tapped = false;
     for (const gt3r::PointerInput::Action& a : app.pointer()) {
         if (a.kind != Kind::Hover && a.kind != Kind::Click) continue;
         const bool tap = a.kind == Kind::Click;
-        if (player.point((a.x / stretch.k() - c.x) * 640.0f / c.w, (a.y - c.y) * 480.0f / c.h, tap) && tap) tapped = true;
+        if (player.point((a.x - c.x) * 640.0f / c.w, (a.y - c.y) * 480.0f / c.h, tap) && tap) tapped = true;
     }
     return tapped;
 }
 
 bool RaceHud::movie_button_at(const race::StrobePlayer& player, float x, float y) {
-    const game_area::RaceDisplayStretch stretch(nullptr);
     const SDL_FRect c = canvas();
-    return c.w > 0 && c.h > 0 && player.button_under((x / stretch.k() - c.x) * 640.0f / c.w, (y - c.y) * 480.0f / c.h);
+    return c.w > 0 && c.h > 0 && player.button_under((x - c.x) * 640.0f / c.w, (y - c.y) * 480.0f / c.h);
 }
 
 bool RaceHud::event_line_at(const HudState& s, float& x, float& y) const {
@@ -942,7 +940,7 @@ void RaceHud::Impl::draw_map(const HudState& s) {
     SDL_SetTextureColorMod(map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(map_texture, u8(255 * std::clamp(s.opacity, 0.0f, 1.0f)));
     const SDL_FRect dst = to_ui(at);
-    shape::render_texture(r, map_texture, nullptr, &dst);
+    SDL_RenderTexture(r, map_texture, nullptr, &dst); // (the map at its place: the cars are placed on it)
     for (size_t i = 1; i < s.cars.size(); ++i) marker(lettered ? letter(i) : rival, s.cars[i], kNeutral, s.opacity);
     if (lettered) {
         marker(letter(0), s.cars[0], 0x805EA8F2u, s.opacity);
@@ -961,7 +959,7 @@ void RaceHud::draw_map_on_screen(float x, float y, float k, std::span<const Mark
     SDL_SetTextureColorMod(m.map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(m.map_texture, u8(255 * std::clamp(opacity, 0.0f, 1.0f)));
     const SDL_FRect dst{x, y, w * k, h * k};
-    shape::render_texture(m.r, m.map_texture, nullptr, &dst);
+    SDL_RenderTexture(m.r, m.map_texture, nullptr, &dst); // (at its place: the cars are placed on it)
     for (const Mark& mk : marks) {
         const Impl::Picture& pic = m.picture(mk.rival ? "point_rival" : "point_target");
         if (!pic.texture) continue;
@@ -995,7 +993,7 @@ void RaceHud::draw_map_box(float cx, float cy, float size, std::span<const Lette
     SDL_SetTextureColorMod(m.map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(m.map_texture, 255);
     const SDL_FRect dst = to_ui(at);
-    shape::render_texture(m.r, m.map_texture, nullptr, &dst);
+    SDL_RenderTexture(m.r, m.map_texture, nullptr, &dst); // (at its place: the cars are placed on it)
     // The letters in the race's italic face (❓ the program places the movie's CARPOS_ letters).
     const auto f = m.font("hn_20R", 100, 1);
     for (size_t i = 0; i < cars.size(); ++i) {
@@ -1479,7 +1477,7 @@ void RaceHud::Impl::draw_menu_text(const char* font_name, int variant, float x, 
     const Rgba8 c = text_color(color, opacity);
     st.color = {c.r, c.g, c.b, c.a};
     const menu::TextLayout lay = menu::layout_menu_text(text, st, x, y);
-    const shape::Anchor anchor(to_ui(x, 0).x); // (the line keeps its shape about its pen under a stretch: picture_shape.h)
+    const shape::Anchor anchor(to_ui(x, 0).x); // (a font drawn narrow for a 16:9 TV widens the line about its pen: picture_shape.h)
     for (const menu::PlacedGlyph& g : lay.glyphs) {
         if (!g.sw || !g.sh) continue;
         SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};

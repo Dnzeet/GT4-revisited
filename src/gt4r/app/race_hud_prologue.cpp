@@ -225,7 +225,7 @@ struct PrologueHud::Impl {
         const Rgba8 c = gs(color, opacity);
         SDL_SetTextureColorMod(atlas, c.r, c.g, c.b);
         SDL_SetTextureAlphaMod(atlas, c.a);
-        const shape::Anchor anchor(to_ui(Box{x, 0, 0, 0}).x); // (the line keeps its shape about its pen: picture_shape.h)
+        const shape::Anchor anchor(to_ui(Box{x, 0, 0, 0}).x); // (a font drawn narrow for a 16:9 TV widens the line about its pen: picture_shape.h)
         for (const gt3r::text::GlyphQuad& q : lay.quads) {
             if (q.kanji || !q.sw || !q.sh) continue;
             SDL_FRect src{q.sx * k[0], q.sy * k[1], q.sw * k[0], q.sh * k[1]};
@@ -497,7 +497,7 @@ void PrologueHud::Impl::draw_map(const hr::HudRow& row, const HudState& s, float
     SDL_SetTextureColorMod(map_texture, 255, 255, 255);
     SDL_SetTextureAlphaMod(map_texture, u8(255 * std::clamp(opacity, 0.0f, 1.0f)));
     const SDL_FRect dst = to_ui(at);
-    shape::render_texture(r, map_texture, nullptr, &dst);
+    SDL_RenderTexture(r, map_texture, nullptr, &dst); // (the map at its place: the cars are placed on it)
     const Picture& point = picture("GT4_meter_texture_point");
     const auto mark = [&](const HudState::Dot& d, float size, u32 tint, float a) {
         float mx, my;
@@ -787,7 +787,7 @@ void PrologueHud::Impl::draw_simple(const HudState& s, const Extra& e, float opa
             SDL_SetTextureColorMod(p.texture, k.r, k.g, k.b);
             SDL_SetTextureAlphaMod(p.texture, k.a);
             const SDL_FRect src{0, 0, p.w * f, p.h}, dst = to_ui({b.x, b.y, b.w * f, b.h});
-            const shape::Anchor from_left(to_ui(b).x); // (the bar grows from its left edge, at its shape)
+            const shape::Anchor from_left(to_ui(b).x); // (the bar grows from its left edge: picture_shape.h)
             shape::render_texture(r, p.texture, &src, &dst);
         };
         part(std::clamp(share * 56, 4.0f, 64.0f) / 64, kRed);

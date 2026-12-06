@@ -399,6 +399,9 @@ public:
     // menus' screen holds it until the next page has been drawn once out of sight (its models, pictures and movies
     // read), as the program comes in only once the page is built.
     std::function<bool()> transition_ready;
+    // Whether the pages have been drawn since a transition started going out; none: at once. A cross or block transition
+    // holds the picture of the page it leaves, so the next page (startPage waits for the out half) opens only after it.
+    std::function<bool()> transition_shown;
 };
 
 } // namespace gt4r::menu

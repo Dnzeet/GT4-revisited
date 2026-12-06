@@ -516,8 +516,10 @@ struct Transition : Object {
             } else timers.clear();
         }
     }
-    // may_come_in: whether, covered and waiting, the page is ready (Runtime::transition_ready).
-    void step(bool may_come_in) {
+    // may_come_in: whether, covered and waiting, the page is ready (Runtime::transition_ready). shown: whether the pages
+    // have been drawn since it started (Runtime::transition_shown); the cross and block ones hold that picture, so they
+    // are not out before it.
+    void step(bool may_come_in, bool shown) {
         if (!active) return;
         if (kind == kColor) {
             if (state == 0) {
@@ -533,7 +535,7 @@ struct Transition : Object {
             return;
         }
         if (state == 0) {
-            state = 1;
+            if (shown) state = 1;
         } else if (state == 1) {
             if (mode == kOut) active = false, state = 3;
             else if (may_come_in) state = 2;
@@ -635,8 +637,8 @@ void transition_page_opened(const Value& transition) {
         if (t->mode == Transition::kOut && t->state != 0) t->active = false, t->state = 3, t->cover = 0;
 }
 
-void step_transition(const Value& transition, bool may_come_in) {
-    if (const auto t = transition.as<Transition>()) t->step(may_come_in);
+void step_transition(const Value& transition, bool may_come_in, bool shown) {
+    if (const auto t = transition.as<Transition>()) t->step(may_come_in, shown);
 }
 
 void install_actor_natives(Runtime& rt, script::Module& menu) {

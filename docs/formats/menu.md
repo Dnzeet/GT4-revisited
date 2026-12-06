@@ -547,7 +547,8 @@ A widget's `actor` is stepped each picture.
   frozen trail is read back a quarter page pixel aside by turns and blacked at the recording's
   pace (❓ the menus' pictures a second while it runs are not read; 0.1 a picture would be that
   pace at 30), and the transition waits one second at least, so the frozen page has reached black
-  before the next comes in, as it always does in the recording. While it waits covered nothing on
+  before the next comes in, as it always does in the recording. The page it leaves is drawn once before the
+  out half is done, however many steps a slow picture catches up with, so the next page is never the one held. While it waits covered nothing on
   the pages moves (their actors and widgets stand still), and while the transition runs the focus's
   events (onFocusEnter, onEnter and their leaves) wait: in a recording of the original's course
   pages (CourseEntryRoot), what the page starts itself (its course logos rising) moves as it comes

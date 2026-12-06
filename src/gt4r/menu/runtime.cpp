@@ -950,7 +950,7 @@ void Runtime::step_frame_objects() {
         if (!held) step_actor(*actor);
         ++i;
     }
-    step_transition(transition, ready);
+    step_transition(transition, ready, !transition_shown || transition_shown());
     for (const auto& page : pages_) {
         if (!held) step_widgets(*this, *page);
         pack_page(*page);

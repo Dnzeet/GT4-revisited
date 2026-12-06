@@ -1425,10 +1425,10 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
             impl_->draw_text(impl_->font("hn_20R"), race::place_x(*p, true), float(p->y), kCentered, kTextGray, s.event_opacity, s.event);
     if (s.replay && !s.replay_display) {
         // A replay with its display off (the Replay options' Screen Display: Off, the original's
-        // default): the small Gran Turismo 4 logo, its right bottom at (604, 441) (member 0x1170),
-        // ❓ at about 60 % (judged from the original's replay; its draw colour is not read).
+        // default): the small Gran Turismo 4 logo, its right bottom at (604, 441) (member 0x1170), tied to the screen's right
+        // side on a wide screen, ❓ at about 60 % (judged from the original's replay; its draw colour is not read).
         const Impl::Picture& logo = impl_->picture("JP/gt_logo_mini");
-        if (const float a = s.caption_title.empty() ? s.replay_shown : s.mini_logo; logo.w > 0 && a > 0) impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 1, 1}, logo.w, logo.h, true), kNeutral, s.opacity * 0.6f * a);
+        if (const float a = s.caption_title.empty() ? s.replay_shown : s.mini_logo; logo.w > 0 && a > 0) impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 13, 1}, logo.w, logo.h, true), kNeutral, s.opacity * 0.6f * a);
         draw_car_name(false);
         return draw_plate();
     }

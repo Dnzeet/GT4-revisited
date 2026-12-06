@@ -820,6 +820,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         stage_shadow.alpha = std::round(bottom * 64) / 64;
         stage_shadow.light_factor = 1 / stage_shadow.alpha; // (the thrown shape whole: its layers weigh it)
         stage_shadow.depth_pass = true, stage_shadow.height_drop = kStageShadowDrop;
+        stage_shadow.lift = 0; // (on the floor, at the wheels' contact points)
         stage_dark = dark, stage_blur = std::max(light_motion_->named_at("shadowBlur0", stage_time_, 0.0f), 0.0f);
     }
     menu_face3d::light(lit, o);
@@ -891,8 +892,18 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         // drawn twice a frame would show its last picture twice.
         if (!mirror_view_) mirror_view_ = std::make_unique<render::View3D>(*app_.gpu());
         SDL_Renderer* r = app_.renderer();
-        // (At the size the face has once a growing page is in: set_page_scale.)
-        const int tw = std::max(1, int(page_rect.w / page_scale_ + 0.5f)), th = std::max(1, int(page_rect.h / page_scale_ + 0.5f));
+        // At the screen's pixels (drawn straight to the window the page's units are the logical 640 x 480's, stretched; into
+        // the pages' own picture, a fading car's, they are pixels already), and at the size the face has once a growing page
+        // is in (set_page_scale).
+        float px = 1, py = 1;
+        {
+            int lw = 0, lh = 0;
+            SDL_RendererLogicalPresentation mode;
+            SDL_FRect lr;
+            if (SDL_GetRenderLogicalPresentation(r, &lw, &lh, &mode) && lw > 0 && lh > 0 && SDL_GetRenderLogicalPresentationRect(r, &lr))
+                px = std::max(lr.w / float(lw), 1.0f), py = std::max(lr.h / float(lh), 1.0f);
+        }
+        const int tw = std::max(1, int(page_rect.w / page_scale_ * px + 0.5f)), th = std::max(1, int(page_rect.h / page_scale_ * py + 0.5f));
         SDL_Texture*& target = mirror_target_;
         if (target && (target->w != tw || target->h != th)) SDL_DestroyTexture(target), target = nullptr;
         if (!target) target = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, tw, th);
@@ -909,7 +920,16 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         }
     }
     items_.insert(items_.end(), sets.begin(), sets.end());
-    if (!stage_lights) c->visual->add_shadow_items(items_, state);
+    // (On a jack the shadow stays on the floor: it lies on the plane through the tires' lowest points, which the wheels
+    // leave once the lift exceeds their travel, so it is placed by the car standing on its wheels.)
+    if (!stage_lights) {
+        const size_t first = items_.size();
+        c->visual->add_shadow_items(items_, lift > 0 ? rest_state(placed * render::translate({0, ride, 0}), c->spec) : state);
+        // Drawn before the car, as the showroom's draw does (0x451EE0): the shadow, lifted 2 cm and writing no depth, is then
+        // covered by the tires below its plane instead of laid over them after (the blended pass), which showed it hanging
+        // above the floor across their bottoms.
+        for (size_t i = first; i < items_.size(); ++i) items_[i].in_order = true;
+    }
     else {
         // The stage's shadow (0x1D6378, 0x1D6968): per sample, five throws of the shape along the
         // light tilted sideways by the blur, weighing 1/2, 1/4 .. 1/32 (the alpha bits they
@@ -960,7 +980,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
                             tire.alpha = one[0].alpha, tire.in_order = true;
                             tires.push_back(tire);
                         }
-                        one[0].transform = render::translate({0, height - 0.02f, 0}) * one[0].transform;
+                        one[0].transform = render::translate({0, height, 0}) * one[0].transform;
                     }
                     // The layer's depth: its shapes' top surfaces (the tires', a hair above the body's, where they cover).
                     if (const render::GpuModel* body_depth = c->visual->shadow_depth_model(); body_depth && stage_tire_depth_) {
@@ -977,7 +997,14 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
                     items_.push_back(one[0]);
                     before += w;
                 }
-            items_.insert(items_.end(), thrown.begin() + 1, thrown.end());
+            // The shape under the car, on the floor with the throws: drawn after them over a cleared depth (the throws' depth
+            // writes, a hair above the floor, would hide it), then the car over it.
+            if (layer > 0 && items_.back().in_order) items_.back().depth_reset = true;
+            for (auto it = thrown.begin() + 1; it != thrown.end(); ++it) {
+                render::DrawItem d = *it;
+                d.in_order = true;
+                items_.push_back(d);
+            }
         }
     }
     c->visual->add_items(items_, state, eye);
@@ -1003,6 +1030,15 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         SDL_SetTextureBlendMode(behind_, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaModFloat(behind_, 1 - car_alpha);
         SDL_RenderTexture(r2d, behind_, nullptr, &back);
+        // The strips the offset leaves bare along the picture's left and top edges take the copy's edge pixels, so the car
+        // does not show there at full strength while it fades in.
+        const float bw = float(behind_->w), bh = float(behind_->h);
+        const SDL_FRect left_src{0, 0, 1, bh}, left_dst{0, back.y, back.x, bh};
+        const SDL_FRect top_src{0, 0, bw, 1}, top_dst{back.x, 0, bw, back.y};
+        const SDL_FRect corner_src{0, 0, 1, 1}, corner_dst{0, 0, back.x, back.y};
+        SDL_RenderTexture(r2d, behind_, &left_src, &left_dst);
+        SDL_RenderTexture(r2d, behind_, &top_src, &top_dst);
+        SDL_RenderTexture(r2d, behind_, &corner_src, &corner_dst);
     }
 }
 

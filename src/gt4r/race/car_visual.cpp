@@ -1278,8 +1278,8 @@ bool CarVisual::add_mirror_items(std::vector<render::DrawItem>& items, const Car
     return true;
 }
 
-bool CarVisual::ground_matrix(const CarState& s, Mat4& out) const {
-    // On the road under the car: the plane through the ground under the four wheels, lifted 2 cm.
+bool CarVisual::ground_matrix(const CarState& s, Mat4& out, float lift) const {
+    // On the road under the car: the plane through the ground under the four wheels, lifted `lift`.
     render::Vec3 contact{0, 0, 0};
     render::Vec3 c[4];
     wheel_ground(s, spec_.tire_radius, road_, c);
@@ -1290,7 +1290,7 @@ bool CarVisual::ground_matrix(const CarState& s, Mat4& out) const {
     if (!(render::length(ahead) > 0.5f) || !(render::length(side) > 0.5f) || !(normal.y > 0.2f)) return false;
     side = render::cross(ahead, normal);
     const render::Vec3 back = ahead * -1.0f;
-    out = basis(side, normal, back, contact + normal * 0.02f);
+    out = basis(side, normal, back, contact + normal * lift);
     return true;
 }
 
@@ -1299,7 +1299,7 @@ void CarVisual::add_shadow_items(std::vector<render::DrawItem>& items, const Car
     if (!shadow_[0] && !shadow_[1] && !shadow_[2]) return;
     const size_t first = items.size();
     Mat4 ground;
-    if (!ground_matrix(s, ground)) return;
+    if (!ground_matrix(s, ground, shadow_look_.lift)) return;
     const render::Vec3 side{ground.at(0, 0), ground.at(1, 0), ground.at(2, 0)}, back{ground.at(0, 2), ground.at(1, 2), ground.at(2, 2)};
     if (shadow_[0]) {
         // The body's shape flattened onto the road along the light: a point y above the road

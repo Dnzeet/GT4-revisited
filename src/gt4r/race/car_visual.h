@@ -107,6 +107,9 @@ public:
         // How much lower the thrown shape lies per meter of the body's height (0: flat). With a depth-only pass first, the
         // body's highest surface over each point of the floor is then the one drawn there.
         float height_drop = 0;
+        // How far above the plane through the ground under the wheels the shadows lie (metres): the race's and the showroom's
+        // 2 cm (0x451D18, 0x451EE0); the car-selection stage lays its at the wheels' contact points (0).
+        float lift = 0.02f;
     };
     void set_shadow(const Shadow& s);
     // Where the light throws the shadow (Shadow::shear), without making the shadows anew (a light
@@ -188,9 +191,9 @@ public:
 
     // The model's frame in course space for a state: the body as drawn.
     render::Mat4 body_matrix(const CarState& s) const;
-    // The body's axes on the road under it (the plane through the ground under the four wheels: set_road), lifted 2 cm:
-    // where the shadows and the exhaust flames' glow are drawn. False when the car is not over a road.
-    bool ground_matrix(const CarState& s, render::Mat4& out) const;
+    // The body's axes on the road under it (the plane through the ground under the four wheels: set_road), lifted `lift`
+    // (the shadows': Shadow::lift): where the shadows and the exhaust flames' glow are drawn. False when the car is not over a road.
+    bool ground_matrix(const CarState& s, render::Mat4& out, float lift = 0.02f) const;
     // The car's exhaust ends (info +0x38), in the model's frame.
     const std::vector<ExhaustEnd>& exhaust_ends() const { return exhausts_; }
     // The still figures' skeletons (the driver's, a co-driver's: in the figure's frame), and one set in place of a seat's

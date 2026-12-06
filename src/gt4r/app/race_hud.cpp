@@ -1421,6 +1421,14 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         if (words.rfind("%FGaiji ", 0) == 0) words.erase(0, 8), face = "Gaiji";
         impl_->draw_menu_text(face, 1, at.x + at.w / 2, at.y + 13, gt3r::text::HAlign::Center, 0x80000000u, s.mode_opacity, words, at.w * 0.9f, 0.8f, 0.8f);
     };
+    // A replay's car name (the text line 0x23DC, hn_20R#1*90,90 in 0x80C8C8C8): at (40, 441) tied to the left and the bottom, moved
+    // by the panel's layout 1 (a replay showing the meters) to the middle at 430 (✔ the original's replays: the name at the
+    // bottom left without the display, over the gear bar with it).
+    const auto draw_car_name = [&](bool panel) {
+        if (!s.replay || !s.show_car_name || s.car_name_opacity <= 0 || s.car_name.empty()) return;
+        const DisplayPlace at = panel ? DisplayPlace{0, 320, 430, 240, 21, 2, 1} : DisplayPlace{0, 40, 441, 350, 21, 4, 1};
+        impl_->draw_text(impl_->font("hn_20R", 90, 1), race::place_x(at, true), float(at.y), panel ? kCentered : 0, kTextGray, s.opacity * std::min(s.car_name_opacity, 1.0f), s.car_name);
+    };
     if (s.replay_paused) {
         // SimplePause 0x3C3B08: a black strip to the bottom from 438 of 480 down, its line in the middle of 408 .. 448 of 448.
         const SDL_FRect c = canvas(1);
@@ -1438,6 +1446,7 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         // ❓ at about 60 % (judged from the original's replay; its draw colour is not read).
         const Impl::Picture& logo = impl_->picture("JP/gt_logo_mini");
         if (const float a = s.caption_title.empty() ? s.replay_shown : s.mini_logo; logo.w > 0 && a > 0) impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 1, 1}, logo.w, logo.h, true), kNeutral, s.opacity * 0.6f * a);
+        draw_car_name(false);
         return draw_plate();
     }
     if (s.replay && s.replay_shown <= 0) return draw_plate();
@@ -1449,6 +1458,7 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
     impl_->draw_top(s);
     draw_plate();
     edge.reset(), edge.emplace(1);
+    draw_car_name(s.show_meter);
     if (s.bspec && !s.replay) {
         impl_->draw_bspec(s, s.tooltip.empty() ? word("Tool Tip1") : s.tooltip);
         return;

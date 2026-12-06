@@ -2073,7 +2073,7 @@ public:
     void begin_view() {
         view_.begin(replay_style_);
         if (replay_style_ == race::ReplayStyle::Dive) begin_dive();
-        replay_focus_ = 0, view_pad_ = {}, mode_time_ = -1, music_off_ = false, view_time_ = 0;
+        replay_focus_ = 0, view_pad_ = {}, mode_time_ = -1, music_off_ = false, view_time_ = 0, name_time_ = -1;
         replay_camera_.set_zoom(1);
     }
     // The pad's keys for the next step (the ones that go down are kept until it).
@@ -2086,6 +2086,7 @@ public:
     void step_view(std::span<const race::CarState> cars) {
         view_time_ += kStep / float(view_.speed());
         if (mode_time_ >= 0) mode_time_ += kStep / float(view_.speed());
+        if (name_time_ >= 0) name_time_ += kStep / float(view_.speed());
         const race::ReplayView::Events e = view_.step(view_pad_);
         view_pad_ = {false, false, false, false, false, false, false, false, false, false, view_pad_.left_held, view_pad_.right_held, view_pad_.triangle_held};
         auto say = [&](const char* word) { mode_word_ = word, mode_time_ = 0; };
@@ -2104,6 +2105,9 @@ public:
         dive_asked_ = e.director || (e.style && view_.style() == race::ReplayStyle::Dive);
         if (e.style && view_.style() == race::ReplayStyle::Dive) begin_dive();
     }
+    // The music's caption shows (a replay, from 7.2 s to 17.6).
+    static constexpr float kCaptionStart = 7.2f, kCaptionEnd = 17.6f;
+    bool caption_up() const { return replaying_ && view_time_ > kCaptionStart && view_time_ < kCaptionEnd; }
     bool diving() const { return viewing() && view_.style() == race::ReplayStyle::Dive && dive_loaded_ && !start_camera_.active(); }
     void begin_dive() {
         if (!dive_tried_) dive_tried_ = true, dive_loaded_ = world_->load_dive(dive_);
@@ -2143,6 +2147,7 @@ public:
         }
         if (dive_.is_cut()) {
             view_cut_ = true;
+            // (✔ the original's Dive: no car name as its cuts go to another car.)
             if (dive_.car() != replay_focus_) replay_focus_ = dive_.car(), camera_.reset(cars[replay_focus_]), camera_prev_ = camera_;
         }
         step_dissolve();
@@ -2158,7 +2163,10 @@ public:
         for (size_t k = 0; k < order.size(); ++k)
             if (order[k] == focus()) at = k;
         replay_focus_ = order[(at + order.size() + size_t(dir > 0 ? 1 : order.size() - 1)) % order.size()];
-        event_steps_ = split_steps_ = lead_gap_steps_ = -1; // (the display set up for another car: its lines cleared, vf54)
+        event_steps_ = split_steps_ = lead_gap_steps_ = -1; // (the display set up for another car: its lines cleared, vf54, its name shown)
+        // (✔ the original's replay: a car chosen before the music's caption is over, under the opening card, between it and the
+        // caption or under the caption, has no name, then or after.)
+        name_time_ = replaying_ && view_time_ < kCaptionEnd ? -1 : 0;
         camera_.reset(cars[replay_focus_]);
         camera_prev_ = camera_;
         replay_camera_.reset();
@@ -2359,6 +2367,13 @@ public:
             h.strip_name_opacity = std::clamp(std::min(t / 0.2f, (5.2f - t) / 0.2f), 0.0f, 1.0f);
             if (h.strip_name_opacity > 0) h.strip_name = world_->car_name(target);
         }
+        // A replay's car name (0x39CFD8 on the text line 0x23DC: 5 s with fades of 0.25 s, as the display is set up for another car),
+        // a part of the display of its own (race_display_car_name), in either replay mode (the replay's word, level 0: 0x80).
+        h.car_name.clear(), h.car_name_opacity = 0;
+        if (viewing() && name_time_ >= 0 && !menu_scene_) {
+            h.car_name_opacity = std::clamp(std::min(name_time_ / 0.25f, (5.0f - name_time_) / 0.25f), 0.0f, 1.0f);
+            if (h.car_name_opacity > 0) h.car_name = world_->car_name(shown_car);
+        }
         // A window of a line or message: full for `hold` seconds, then fading out.
         auto window = [](int steps, float hold, float fade) {
             const float t = float(steps) / 60;
@@ -2400,9 +2415,9 @@ public:
         // from the original's replay; the program's times are not read).
         h.logo_opacity = replaying_ || demo ? h.card_opacity : opening_logo();
         h.caption_opacity = 0;
-        if (replaying_) {
+        if (caption_up()) {
             // (✔ the original's replay: from 7.2 s to 17.6, the small logo after it.)
-            h.caption_opacity = std::clamp(std::min(view_time_ - 7.2f, 17.6f - view_time_) / 0.25f, 0.0f, 1.0f);
+            h.caption_opacity = std::clamp(std::min(view_time_ - kCaptionStart, kCaptionEnd - view_time_) / 0.25f, 0.0f, 1.0f);
         }
         if (replaying_ || demo) {
         } else if (flow_.player_finished() && is_license(setup_.sequence) && !gt3_road_) {
@@ -3438,6 +3453,7 @@ private:
     float music_time_ = 0, music_before_ = 0;
     bool dive_tried_ = false, dive_loaded_ = false, dive_asked_ = false;
     size_t replay_focus_ = 0;
+    float name_time_ = -1; // a replay: seconds since its display was set up for another car (its name), -1 none
     std::string mode_word_; // the playback mode's plate, and its seconds shown (-1 none); the seconds watched
     float mode_time_ = -1, view_time_ = 0;
     bool music_off_ = false;
@@ -4312,7 +4328,7 @@ public:
                 // The display's parts the options switch off; a replay's display as they say.
                 const menu::GameSettings::Display& d = settings_.display;
                 hud_state_.show_map = d.map, hud_state_.show_time = d.time, hud_state_.show_lap = d.lap;
-                hud_state_.show_position = d.position, hud_state_.show_meter = d.meter;
+                hud_state_.show_position = d.position, hud_state_.show_meter = d.meter, hud_state_.show_car_name = d.car_name;
                 hud_state_.replay_display = race_->viewing() && race_->view().style() == race::ReplayStyle::Display;
                 hud_state_.replay_paused = replay_paused_;
                 hud_state_.touch_controls = app.touch_control_bounds(); // (the meters clear of them)

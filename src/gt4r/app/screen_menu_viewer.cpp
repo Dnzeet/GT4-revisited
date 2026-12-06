@@ -192,7 +192,7 @@ public:
             if (start_run_ && project_) run(app, false);
         }
         if (runtime_) {
-            sync_wide_mode(app);
+            sync_wide_mode();
             return update_running(app, m);
         }
         if (player_) { // the menus left (or failed to start: the error shown until a key)
@@ -812,7 +812,7 @@ private:
     // controls (keyboard, touch, triggers, wheels' own buttons), so the page shows only the way to ours, as GT3 Revisited's Key
     // Configuration page does. The Options' Screen page (ScreenRoot: 16:9, the picture's place, 480p / 1080i) is the same with
     // Display Settings: the app makes the picture, so its shape and size are Settings > Display's (the game's `wide_mode`
-    // follows it: sync_wide_mode).
+    // stays 4:3: sync_wide_mode).
     enum class Way { None, Menu, Keys, Display };
     Way way() const {
         const auto [project, page] = page_id();
@@ -823,15 +823,12 @@ private:
         default: return Way::None;
         }
     }
-    // The game's `wide_mode` (the Screen page's 16:9) as Settings > Display makes the game's picture: the game's scripts and a
-    // save taken to the console see the shape the player does.
-    void sync_wide_mode(App& app) {
+    // The game's `wide_mode` (the Screen page's 16:9) stays 4:3: the pages are drawn 4:3 at every shape and never stretched, and
+    // the scripts lay them out for a picture a 16:9 TV would stretch when it is on (the title narrows its two logos to 3/4).
+    void sync_wide_mode() {
         if (!player_) return;
-        int pw = 0, ph = 0;
-        SDL_GetRenderOutputSize(app.renderer(), &pw, &ph);
-        const s32 wide = settings::wide_picture(settings::picture_width(app.video().aspect, pw, ph, false)) ? 1 : 0;
         menu::GameState& g = runtime_->game();
-        if (g.option_int("wide_mode", -1) != wide) g.options["wide_mode"] = wide;
+        if (g.option_int("wide_mode", -1) != 0) g.options["wide_mode"] = 0;
     }
     // A page whose table the button stands in place of.
     bool table_hidden() const {

@@ -22,6 +22,8 @@
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/app/menu_painter.h"
+#include "gt4r/app/game_options.h"
+#include "gt4r/app/options_tiles.h"
 #include "gt4r/app/replay_picture.h"
 #include "gt4r/app/race_common.h"
 #include "gt4r/app/race_hud.h"
@@ -5541,10 +5543,16 @@ private:
 
     void update_quick(App& app, const MenuInput& m, double dt) {
         try {
+            // The Options (app/options_tiles.h): Screen and Settings ask, OK opens ours over the race.
+            options_tiles_.tidy(*menus_);
             send_menu_keys(*menus_, m);
             if (painter_) painter_->pointer(app, *menus_); // (taps and drags on the pages, as on the menus' own screen)
+            options_tiles_.take_accept(*menus_);
             menus_->set_pad(menu_runtime_pad(app.menu_pad())); // (the pad as the pages read it: the Analyzer's sticks)
             menus_->update();
+            options_tiles_.tidy(*menus_); // (drawn as ours after the page's own changes this picture)
+            if (const OptionsTiles::Tile tile = options_tiles_.take_wanted(); tile == OptionsTiles::Tile::Screen) return app.push(make_settings_screen(app, kDisplayPage));
+            else if (tile == OptionsTiles::Tile::Controller) return app.push(make_controls_screen(app, 0, true, ControlsSection::Top, running_game_options(menus_->game())));
         } catch (const std::exception& e) {
             menus_->note(std::string("stopped: ") + e.what());
             return leave_to_menus(app);
@@ -6612,6 +6620,7 @@ private:
         }
     }
     menu::Runtime* menus_ = nullptr;    // the race's menus run on these (from the menus that asked)
+    OptionsTiles options_tiles_;        // the Options' Screen and Settings tiles there
     std::unique_ptr<menu::Runtime> own_menus_; // a scripted run's
     std::string sequence_;              // the race sequence ("single_race")
     std::unique_ptr<MenuPainter> painter_;

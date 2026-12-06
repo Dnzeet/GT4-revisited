@@ -26,6 +26,7 @@
 #include "gt4r/app/menu_pointer.h"
 #include "gt4r/app/menu_slides.h"
 #include "gt4r/app/online.h"
+#include "gt4r/app/options_tiles.h"
 #include "gt4r/app/photo_faces.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/net/lobby.h"
@@ -488,7 +489,7 @@ private:
             if (player_ && keys_on && m.pressed(PadButton::Select) && select_is_ours()) return use_button(app);
             // A button configuration or the Screen page: its table is hidden (hide_key_table); Cross is the button in its place,
             // Triangle (and Square) the page's Cancel, back to the Options; nothing else reaches the page.
-            if (player_) tidy_options();
+            if (player_) options_tiles_.tidy(*runtime_);
             const bool key_page = player_ && table_hidden();
             if (key_page) {
                 hide_key_table();
@@ -513,11 +514,10 @@ private:
             if (keys_on && typing_on_) typing_.step(*runtime_);
             // The mouse and fingers on the shown page (app/menu_pointer.h), where it was drawn last.
             if (keys_on && !key_page && live_drawer_) menu_pointer_frame(app, *runtime_, boxes_, drag_, page_x_, page_scale_, page_stretch_);
-            // The Options' Screen and Controller: the game's own question over the Options in place of their pages, OK ours.
-            if (player_ && keys_on)
-                if (const OurTile tile = focused_tile(); tile != OurTile::None && runtime_->take_key(menu::Key::Accept)) ask_for(tile);
-            if (const OurTile tile = std::exchange(tile_wanted_, OurTile::None); tile == OurTile::Screen) return app.push(make_settings_screen(app, kDisplayPage));
-            else if (tile == OurTile::Controller) return cover(app, make_controls_screen(app, 0, true, ControlsSection::Top, running_game_options(runtime_->game())));
+            // The Options' Screen and Settings: the game's own question over the Options in place of their pages, OK ours.
+            if (player_ && keys_on) options_tiles_.take_accept(*runtime_);
+            if (const OptionsTiles::Tile tile = options_tiles_.take_wanted(); tile == OptionsTiles::Tile::Screen) return app.push(make_settings_screen(app, kDisplayPage));
+            else if (tile == OptionsTiles::Tile::Controller) return cover(app, make_controls_screen(app, 0, true, ControlsSection::Top, running_game_options(runtime_->game())));
             // The menus run at the program's 60 pictures a second, whatever the display's rate.
             const int steps = take_sixtieths(step_time_);
             const Uint64 u0 = SDL_GetTicksNS();
@@ -668,7 +668,7 @@ private:
         const float scale = float(Ui::kHeight) / 480.0f;
         ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
         if (player_ && table_hidden()) hide_key_table(); // (from the page's first picture)
-        if (player_) tidy_options();
+        if (player_) options_tiles_.tidy(*runtime_);
         const Uint64 t0 = SDL_GetTicksNS();
         // The page (stretched across with [video] stretch_images_to_16_9: x in the stretched units), then what goes beside it.
         std::optional<game_area::MenuStretch> stretch(std::in_place, app_->renderer());
@@ -869,112 +869,6 @@ private:
             if (device.kind == script::Kind::String && device.as_string() != "DUALSHOCK 2") section = ControlsSection::Wheel;
         }
         cover(app, make_controls_screen(app, player, true, section, running_game_options(runtime_->game())));
-    }
-    // The Options' top page (OptionRoot), nothing over it.
-    LiveWidget* options_page() const {
-        if (!runtime_ || runtime_->finished() || page_id().first != "option") return nullptr;
-        LiveWidget* page = runtime_->current_page();
-        return page && page->name == "OptionRoot" ? page : nullptr;
-    }
-    // An Options tile's picture ("image/option/Screen.png"): the tiles are Item, Item0, ..., told apart by it.
-    static std::string tile_picture(const LiveWidget& tile) {
-        const std::shared_ptr<LiveWidget> picture = tile.child("bg");
-        return picture ? picture->data.text("image_path") : std::string();
-    }
-    static bool ends_with(const std::string& s, std::string_view end) { return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0; }
-    // The Options' tiles that are ours: Screen (Display Settings) and Vibration, shown as Settings (Controller Settings).
-    enum class OurTile { None, Screen, Controller };
-    static OurTile our_tile(const std::string& picture) {
-        if (picture == "image/option/Screen.png") return OurTile::Screen;
-        if (ends_with(picture, "/Controller.png")) return OurTile::Controller; // (image/option/JP/Controller.png)
-        return OurTile::None;
-    }
-    // The controller tiles the Controller tile stands for: the button configurations' (DUALSHOCK 2's and each wheel's, by
-    // port) and Steering.
-    static bool folded_tile(const std::string& picture) {
-        const std::string_view name = std::string_view(picture).substr(picture.rfind('/') + 1);
-        return name == "Steering.png" || name.rfind("DS2_port", 0) == 0 || name.rfind("CTR_port", 0) == 0 || name.rfind("CGR_port", 0) == 0 ||
-               name.rfind("JGR_port", 0) == 0;
-    }
-    OurTile focused_tile() const {
-        const LiveWidget* page = options_page();
-        const LiveWidget* f = page ? runtime_->focused() : nullptr;
-        return f ? our_tile(tile_picture(*f)) : OurTile::None;
-    }
-    // The Options' tiles as GT4 Revisited has them: the controller tiles folded into one, Controller (the Vibration tile), and
-    // the tiles under them moved up into the room left. The page lays its sections out once (a header 30 high, then rows of
-    // five tiles 104 apart, 95 down), each widget in its own place: they are placed again the same way, the hidden ones left out.
-    void tidy_options() {
-        LiveWidget* page = options_page();
-        const std::shared_ptr<LiveWidget> scroll = page ? page->child("ScrollWindow") : nullptr;
-        const std::shared_ptr<LiveWidget> clip = scroll ? scroll->child("clip") : nullptr;
-        const std::shared_ptr<LiveWidget> space = clip ? clip->child("space") : nullptr;
-        if (!space) return;
-        const auto set = [](LiveWidget& w, const char* what, float v) {
-            const std::optional<menu::Rect> r = w.data.rect("geometry");
-            const float now = !r ? -1e9f : what[0] == 'x' ? r->x : what[0] == 'y' ? r->y : r->h;
-            if (now != v) w.set_property(what, script::Value::number(v));
-        };
-        // (the page as it laid itself out: how far the space reaches past its last tile)
-        if (tidied_page_ != page) {
-            tidied_page_ = page, space_h_ = 0, space_end_ = 0;
-            if (const std::optional<menu::Rect> r = space->data.rect("geometry")) space_h_ = r->h;
-            for (const std::shared_ptr<LiveWidget>& w : space->children)
-                if (const std::optional<menu::Rect> r = w->data.rect("geometry"); r && w->visible())
-                    space_end_ = std::max(space_end_, r->y + (tile_picture(*w).empty() ? r->h : 95.0f));
-        }
-        float y = 0, row = -1; // the next header's place; the row being filled (-1: none yet in this section)
-        int column = 0;
-        for (const std::shared_ptr<LiveWidget>& w : space->children) {
-            const std::string picture = tile_picture(*w);
-            if (folded_tile(picture) && w->visible()) w->set_property("visible", script::Value::integer(0));
-            if (our_tile(picture) == OurTile::Controller) {
-                if (const std::shared_ptr<LiveWidget> label = w->child("label"); label && label->data.text("text") != "Settings")
-                    label->set_property("text", script::Value::string("Settings"));
-            }
-            if (!w->visible()) continue;
-            const std::optional<menu::Rect> r = w->data.rect("geometry");
-            if (!r) continue;
-            if (picture.empty()) { // a section's header (Group, Group0, ...)
-                set(*w, "y", y);
-                y += r->h, row = -1;
-            } else {
-                if (row < 0) row = y, column = 0;
-                else if (column == 5) row += 95, column = 0;
-                set(*w, "x", float(column++) * 104), set(*w, "y", row);
-                y = row + 95;
-            }
-        }
-        // The space as far past its last tile as before.
-        if (space_h_ > 0) set(*space, "h", space_h_ - (space_end_ - y));
-        // Our tiles' help lines under the page (the page's script puts the game's there as a tile takes the focus).
-        const OurTile focused = focused_tile();
-        const std::shared_ptr<LiveWidget> tips = focused != OurTile::None ? page->child("ToolTip") : nullptr;
-        if (const std::shared_ptr<LiveWidget> tip = tips ? tips->child("tip") : nullptr) {
-            const std::string help = focused == OurTile::Screen ? "Screen Settings: Configure the display's aspect ratio and various options"
-                                                                : "Controller Settings: Set up controllers, wheels and vibration";
-            if (tip->data.text("value") != help) tip->set_property("value", script::Value::string(help));
-        }
-    }
-    // The game's question (the project's openConfirmDialog, its Cancel and OK) over the Options: OK opens ours (Settings >
-    // Display for Screen, Controller Settings for Controller).
-    void ask_for(OurTile tile) {
-        script::Vm& vm = runtime_->vm();
-        const script::Value open = vm.attribute(runtime_->project_value(), "openConfirmDialog");
-        if (open.kind != script::Kind::Function) return;
-        std::weak_ptr<int> life = life_;
-        const std::string text = tile == OurTile::Screen ? "The picture's shape and size are set in Display Settings.\nOpen Display Settings?"
-                                                         : "Controllers, wheels and vibration are set in Controller Settings.\nOpen Controller Settings?";
-        const script::Value ask = script::Vm::native("OurQuestion.ask", [this, open, life, tile, text](script::Vm& vm, const script::Value&, script::Args) {
-            // (type 1: Cancel and OK, the answer OK's 1; 2 is a notice with OK alone)
-            const std::vector<script::Value> args{runtime_->context(), script::Value::integer(1), script::Value::string(text)};
-            vm.then_call(open, args, [this, life, tile](script::Vm&, const script::Value& answer) {
-                if (life.lock() && answer.truthy()) tile_wanted_ = tile;
-                return script::Value{};
-            });
-            return script::Value{};
-        });
-        runtime_->queue_function(ask, {}, "the question over the Options");
     }
     // The page's table, its buttons (Cancel, Default, OK) and its tool tip hidden: the page's frame and title stay.
     void hide_key_table() {
@@ -1225,9 +1119,7 @@ private:
     u64 gate_start_ = 0, drawn_frame_ = 0, darkened_frame_ = 0;
     int project_sel_ = 0, page_sel_ = 0, state_ = 0;
     bool player_ = false; // the game itself
-    OurTile tile_wanted_ = OurTile::None;   // the question over the Options answered OK: what it opens
-    const LiveWidget* tidied_page_ = nullptr; // tidy_options: the Options page it read, its space's height and reach
-    float space_h_ = 0, space_end_ = 0;
+    OptionsTiles options_tiles_; // the Options' Screen and Settings tiles
     bool full_ = false, start_run_ = false, start_boot_ = false;
     std::string start_photo_, start_car_;
     std::unique_ptr<PhotoFaces> photos_; // a photo's preview (Photo Lab)

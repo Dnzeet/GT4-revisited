@@ -751,18 +751,22 @@ void widget_focus_entered(Runtime& rt, LiveWidget& w) {
 }
 
 // A select box (MSelectBox, MSelectBar): its rows one after the other along its direction, all
-// the size of the first, the chosen one `magnify_ratio` larger and `active`. The row chosen is
+// the size of the first, the chosen one `magnify_ratio` larger. While a select bar has the focus
+// its chosen row is `active` and the others are not; without the focus it leaves them as they are
+// (the row chosen last stays active). A select box leaves its rows' `active` to the scripts (a
+// favorite's mark). The row chosen is
 // kept in the middle of the box while the rows are longer than the box (0.3 of a row may show
 // past either end when `alignment` is 0); fewer rows are centered (alignment 0), start a
 // `spacing` in (1) or at the start. The rows slide: each frame 0.2 of what is left, and a jump
 // of more than a row (the list wrapping around) starts a row away on the far side.
-// Read from the program: 0x2DA2B0 (where the chosen row puts the list), 0x2DA5D0 (sizes and
-// the active row), 0x2DA6F0 (the slide), 0x2DAA10 (the rows' places).
+// Read from the program: 0x2DA2B0 (where the chosen row puts the list), 0x2DA5D0 (sizes, and the
+// chosen row the one that can have the focus), 0x2DA6F0 (the slide), 0x2DAA10 (the rows' places);
+// a select bar's active row 0x2D6B40, 0x2D73C8.
 void select_box_layout(LiveWidget& box, bool warp) {
     const std::vector<W> rows = rows_of(box);
     const std::optional<Rect> g = box.data.rect("geometry");
     if (rows.empty() || !g) return;
-    const bool vertical = box.data.number("direction") != 0;
+    const bool vertical = box.data.number("direction") != 0, bar = box.is("SelectBar");
     const float magnify = box.data.has("magnify_ratio") ? box.data.number("magnify_ratio") : 1.0f;
     const float spacing = box.data.number("spacing"), border = box.data.number("border_width");
     const int alignment = int(box.data.number("alignment"));
@@ -793,7 +797,7 @@ void select_box_layout(LiveWidget& box, bool warp) {
         const float scale = i == index ? magnify : 1.0f;
         row.set_property("w", Value::number(box.item_w * scale));
         row.set_property("h", Value::number(box.item_h * scale));
-        row.set_state(kActive, i == index);
+        if (bar && (box.state & kFocus)) row.set_state(kActive, i == index);
         if (vertical) {
             row.set_property("x", Value::number(border));
             row.set_property("y", Value::number(at));

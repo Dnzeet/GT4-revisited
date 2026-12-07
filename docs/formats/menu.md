@@ -351,8 +351,15 @@ child appended gives the rows their size (0x2DB8B8); rows lie along `direction` 
 ratio each picture (0x2DA2B0, 0x2DA6F0). A key along the box moves the index and is
 "filtered"; at an end without `repeat` the box's `onValueDisabled` is called and the key goes
 on (0x2DAD18). A change plays the sound and calls `onValueChanged(context, index)`
-(0x2DAB50). `clearChildren` puts the index back to 0, with no rows to move over (0x2DB870, the
-box's own form of the composite's 0x208210): Arcade's car list, filled again for another maker,
+(0x2DAB50). A select bar makes its chosen row active, and the others not, only while it has the focus: laying
+the rows out (0x2D6B40) and moving the index (0x2D73C8) both ask the bar's focus bit, and a bar that never had the
+focus has no active row. ❓ Whether 0x2D6B40 runs again when the focus leaves (it would clear them) is not pinned down:
+here the rows are left as they are, so the row chosen last stays active (in Prologue's Options the category whose pane
+is open keeps its icon base, a face shown while active). A select box
+only makes its chosen row the one that can have the focus (0x2DA5D0) and leaves the rows' `active` to the
+scripts: the mark of a favorite in the Japanese disc's Arcade car list and in Options' favorite courses (the US
+disc's Arcade car list is a list box, whose chosen row is active). `clearChildren` puts the index back to 0, with no rows to move over
+(0x2DB870, the box's own form of the composite's 0x208210): Arcade's car list, filled again for another maker,
 starts at that maker's first car. Layout: `magnify_ratio`, `alignment`, `repeat`. Functions: `index`, `incIndex`,
 `decIndex`, `moveIndex`, `getItem`, `getFocusedWidget`, `Count`, `callFocus`, `outFocus`,
 `insertSortChild`, `sort`, `makeDisableList`.

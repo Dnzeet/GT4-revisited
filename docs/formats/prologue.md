@@ -186,7 +186,7 @@ race wheel's colors are not laid over them as they are over Gran Turismo 4's (`r
 153. The brake parts are moved in behind a rim deeper than the race's (`brake_record_behind_rim`). `toyt0030`'s showroom file
 has no wheels: it keeps the race's.
 **Camera mounts** ✔: the info block's +0x68 count and +0x6C offset, 0x40 bytes each (20 on every car looked at), their first 0x20
-bytes Gran Turismo 4's mount record (the place with x to the left (so mount 6 looks at the car), y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
+bytes Gran Turismo 4's mount record (the place with x to the left (so mount 6 looks at the car; Gran Turismo 4's the same, [camera.md](camera.md)), y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
 flags: mount 0 the in-car view 0xD, 1 the chase view 0xA, 2 unused, 3 .. the replay's on-board places 0xF); the program's
 camera system reads them so (0x3D2BF8: a mount chosen by its flags, bit 1 the car drawn; CameraOnBoard 0x3D24D8: the place of
 mount n from mount 3 on, else its own table 0x572078). The x is to the car's left: the program moves the view by the place as

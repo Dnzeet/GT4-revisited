@@ -228,8 +228,11 @@ A page's layout properties (mRootWindow, 0x232E00 for the defaults): `navigate_c
 visible condition against its state, 0x265DC8), can take the focus (`can_focus`) and is not
 insensitive is a candidate, and **what is inside it is not searched**. Any other composite is
 searched into when it is shown and not insensitive; a list box never is. In a direction
-search the candidates are cut to the clips they are under (a composite with `clip`), and one
-cut away entirely is no candidate; the scroll window's `space` that holds the focus is pushed
+search the candidates are cut to the clips they are under (a composite whose `clip` is on: the
+layout's, else its class's, the 0x1A8 slot, field 0xAC), starting with the page itself (a root
+window clips: its constructor, 0x232E00, sets it), and one cut away entirely is no candidate
+but is searched into as any other composite. So a widget slid off the page cannot take the
+focus: a showroom's car row once a car is chosen. The scroll window's `space` that holds the focus is pushed
 as a clip of its own and its widgets are group 1 (searched first), so inside a scroll window
 every place counts, also those scrolled out of view.
 

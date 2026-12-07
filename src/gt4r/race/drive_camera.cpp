@@ -176,7 +176,7 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
     const bool far_chase = mount == kFarChase, in_car_view = in_car(mount);
     if (far_chase) mount = kChase;
     if (in_car_view) mount = kInCar;
-    p.heard_in_car = mount != kChase && mount != 20;
+    p.heard_in_car = mount != kChase && mount != kHighChase;
     if (prologue_ && mount == kHighChase) {
         // Prologue's third view (0x2F9460 in SCAJ-20066): 7 m behind the car and 2.7 m above it, level but for 15 degrees down,
         // turning with the car's own heading at once.

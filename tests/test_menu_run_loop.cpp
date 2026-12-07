@@ -720,7 +720,8 @@ TEST(disc_gt_mode_photo_travel) {
     for (int i = 0; i < 60; ++i) f.rt->update();
     f.press({menu::Key::Accept});
     const std::optional<menu::RaceRequest> r = f.rt->race_request();
-    CHECK(r && r->sequence == "photo_shoot" && !r->course.empty() && r->car == f.rt->game().garage[0].car);
+    // (the garage car itself: its parts, a fitted wheel among them)
+    CHECK(r && r->sequence == "photo_shoot" && !r->course.empty() && r->car == f.rt->game().garage[0].car && r->garage_slot == f.rt->game().riding_car);
     if (r) std::printf("  photo travel asks for %s at %s with %s\n", r->sequence.c_str(), r->course.c_str(), r->car.c_str());
     CHECK(f.clean());
 }

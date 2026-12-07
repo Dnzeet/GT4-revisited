@@ -1507,9 +1507,13 @@ void complete_race_request(Runtime& rt, RaceRequest& r) {
     // Whose car: the garage's driven car in Gran Turismo mode's sequences (0x10F948: the event's 0x113B48, the championship's
     // 0x118EF0, the free run's 0x116E20, practice's 0x1181C8, the machine test's 0x115A90, photo drive's 0x11ABE0), the event's
     // own in a license test and a mission (0x10F880, 0x10F8E0), the scripts' car_code in Arcade's (0x10F7D8): a code left by
-    // another mode is not taken. ❓ The photo shoot's and Preview's are not read: the scripts' car when they set one.
+    // another mode is not taken. ❓ The photo shoot's and Preview's are not read: the scripts' car when they set one (the photo
+    // shoot's the driven car when they name it, below).
     static const std::set<std::string> garage_sequences = {"solo_event", "championship", "freerun", "practice", "machinetest", "photo_drive"};
     if (test || garage_sequences.count(r.sequence)) r.car.clear();
+    // Photo Travel's scripts name the driven car: the photo shoot takes that garage car, its parts (a fitted wheel) and paint.
+    const bool riding = s.riding_car >= 0 && size_t(s.riding_car) < s.garage.size() && s.garage[size_t(s.riding_car)].used;
+    if (r.sequence == "photo_shoot" && riding && r.car == s.garage[size_t(s.riding_car)].car) r.car.clear();
     if (!r.car.empty()) return;
     if (test) {
         // A test's grid is its event's (RACE +0x3E: 1 on the license tests).
@@ -1522,7 +1526,7 @@ void complete_race_request(Runtime& rt, RaceRequest& r) {
         }
         return;
     }
-    if (s.riding_car >= 0 && size_t(s.riding_car) < s.garage.size() && s.garage[size_t(s.riding_car)].used) {
+    if (riding) {
         GarageEntry& e = s.garage[size_t(s.riding_car)];
         // The riding car always has its record (0x435388 makes one for a car never driven: as sold, with its odometer), so
         // the race starts from its condition block and gives it back.

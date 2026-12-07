@@ -1057,7 +1057,7 @@ public:
         pace_lists_.reset(int(splits_.size()) + 1), pace_prev_.clear();
         lap_first_.clear(), laps_seen_.clear(), lap_through_.clear(), event_gap_ms_ = 0, event_gap_car_ = -1, event_to_best_ = false, split_to_best_ = false;
         lead_gap_steps_ = gap_line_steps_ = -1;
-        distance_ = 0, bspec_distance_ = 0, shown_steps_ = 0;
+        distance_ = 0, bspec_distance_ = 0, shown_steps_ = 0, hand_over_step_ = -1;
         replaying_ = page_replay_ = false, over_ = false;
         event_steps_ = -1, license_line_ms_ = -1, machine_line_.clear(), machine_speed_ = gt3r::ee::F();
         release_past_line();
@@ -1292,10 +1292,16 @@ public:
             ++replay_at_;
             note_shown_step();
             if (!rerun_) world_->animate_on(1, history_[replay_at_]); // (a race run again animates them in its steps)
-            step_replay_lines(replay_flow_.step(history_[replay_at_]));
+            const bool replay_hold = replay_flow_.holding();
+            // (A free run's hand-over again at the run's step of it: the replay's START, its sound and the free run's plate.)
+            if (hand_over_step_ >= 0 && replay_at_ + 1 == size_t(hand_over_step_)) replay_flow_.signal_start();
+            const race::RaceFlow::Events replay_ev = replay_flow_.step(history_[replay_at_]);
+            step_replay_lines(replay_ev);
             step_behind();
             start_camera_.step();
             step_view(history_[replay_at_]);
+            if (replay_ev.start) free_run_start();
+
             const size_t car = focus();
             camera_.step(history_[replay_at_][car], kStep);
             step_gear(history_[replay_at_][car]);
@@ -1303,7 +1309,12 @@ public:
             else step_tv(history_[replay_at_][car], car);
             // The music ducked under the course's replay-script shots (the designer's cameras).
             if (page_replay_) return;
-            if (audio::RaceSound* sound = world_->sound()) sound->set_replay_shot(tv_valid_ && !start_camera_.active());
+            if (audio::RaceSound* sound = world_->sound()) {
+                sound->set_replay_shot(tv_valid_ && !start_camera_.active());
+                // The start's count heard again from the replay's own (RaceSound::replay: a run started from a hold).
+                if (replay_hold) sound->count(replay_flow_.hold_left());
+                if (replay_ev.start) sound->start();
+            }
             hear(history_[replay_at_], false);
             return;
         }
@@ -1405,7 +1416,7 @@ public:
             }
         // (A rolling start's clock stands until the first car takes the line: RaceFlow.)
         // A free run's hand-over, 3 s from the set-up (DynamicsConductorFreeRun::vf14).
-        if (!hold && world_->count_rolling(0)) world_->release_start(0), flow_.signal_start();
+        if (!hold && world_->count_rolling(0)) world_->release_start(0), flow_.signal_start(), hand_over_step_ = shown_steps_;
         const race::RaceFlow::Events ev = flow_.step(world_->cars());
         // (`pit=1`: the command taken once the race lets the car ask, after its first crossing)
         if (pit_pending_ && !hold) world_->pit_command(0, true), pit_pending_ = !world_->pit_requested(0);
@@ -1443,6 +1454,7 @@ public:
             else if (ev.start) sound->start(); // (a standing start: the last held step is let go, so not counted above)
             if (ev.player_finished && !is_license(setup_.sequence)) sound->finish();
         }
+        if (ev.start && demonstrating()) free_run_start();
         if (ev.clock_started) LOG_INFO("Drive: the rolling start's clock starts (the first car takes the line); the player %.1f m from it", double(to_line_raw()));
         if (opening_was_ && !opening_tv()) LOG_INFO("Drive: the opening shots end %.1f m from the line, %.2f s on the clock", double(to_line_raw()), double(flow_.time_ms()) / 1000);
         opening_was_ = opening_tv();
@@ -2095,12 +2107,25 @@ public:
         replay_focus_ = 0, view_pad_ = {}, mode_time_ = -1, music_off_ = false, view_time_ = 0, name_time_ = -1;
         replay_camera_.set_zoom(1);
         quiet_narration();
-        narration_asked_ = narration_option_;
+        narration_asked_ = false; // (asked at the run's START: free_run_start)
+    }
+    // A free run's START in its replay or its Demonstration (RaceFreeRun::vf79 0x3BA740: the race's modes 2 to 4, with the option
+    // Narration on): the narration on where the disc has clips (0x3BA938), the music on again if it was off (vf128, vf129), and
+    // the plate saying which (RaceFreeRun::vf130 0x3BAA58: "Narration" while a clip plays, else "BGM ON"). ✔ Gran Turismo mode's
+    // Practice replay at Tsukuba shows "BGM ON" by itself; a race's replay shows the plate only for the keys.
+    void free_run_start() {
+        if (!viewing() || menu_scene_ || page_replay_ || !free_run(setup_.sequence) || !narration_option_) return;
+        if (narrates()) narration_on();
+        if (music_off_) {
+            music_off_ = false;
+            if (audio::RaceSound* sound = world_->sound()) sound->set_music_on(true);
+        }
+        mode_word_ = narrating_ ? "ReplayModeNarration" : "ReplayModeBGMOn", mode_time_ = 0;
     }
 
     // The car narrations (sound.md "The car narrations"): a disc with clips plays car 0's description over the time trial's and
-    // the free run's replays and their Demonstration (RaceFreeRun's modes 2 .. 4). The option Narration on turns it on as the
-    // run is shown (vf79 0x3BA740); Circle goes round the music and the narration (vf129 0x3BA7F8); while the clip plays the
+    // the free run's replays and their Demonstration (RaceFreeRun's modes 2 .. 4). The option Narration on turns it on at the
+    // run's START (vf79 0x3BA740, free_run_start); Circle goes round the music and the narration (vf129 0x3BA7F8); while the clip plays the
     // race's sound is down to 0.2 (vf7 0x3BA6A0).
     void set_narration_option(bool on) { narration_option_ = on; }
     audio::Narration* narration() const {
@@ -3583,6 +3608,7 @@ private:
     race::ResultBoard board_;
     float distance_ = 0, bspec_distance_ = 0;
     int shown_steps_ = 0; // since the run began, its hold included
+    int hand_over_step_ = -1; // the run's step of a free run's hand-over (its START), for its replay; -1 none
     bool built_ = false, last_race_ = false, license_sounded_ = false; // (the race's music: a series' last race, a test's result heard)
     int tire_index_ = 4;   // the race's tires (the scripts' index: 4 sports medium)
     std::string race_word_ = "ARCADE_SINGLE_RACE"; // the race's name in the race's words
@@ -3604,7 +3630,7 @@ private:
     size_t focus_ = 0; // B-spec: the car the views follow
     std::optional<sim::ai::DemoRun> demo_run_; // a demonstration's recording
     bool live_demo_ = false;                   // the time trial's and free run's Demonstration (begin_run's `shown`)
-    bool narration_option_ = false, narration_asked_ = false, narrating_ = false; // the car narration: the option, to turn on, on
+    bool narration_option_ = true, narration_asked_ = false, narrating_ = false; // the car narration: the option (a new game's on without the menus), to turn on, on
     size_t run_steps_ = 0, lens_steps_ = 0;
     bool demo_bspec_ = false;                  // of a B-spec run: its car by its driver
     int cones_met_ = 0;

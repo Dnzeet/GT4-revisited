@@ -121,7 +121,8 @@ void MenuCars::end_frame() {
         else ++it;
 }
 
-MenuCars::Car* MenuCars::car(const std::string& code, int color, const std::string& wing, const std::string& wheel) {
+MenuCars::Car* MenuCars::car(const std::string& code, int color, const std::string& wing, const std::string& fitted_wheel) {
+    const std::string wheel = app_.db() ? race::mod_car_wheel(*app_.db(), code, fitted_wheel) : fitted_wheel;
     const std::string key = code + "#" + std::to_string(color) + "#" + wing + "#" + wheel;
     std::unique_ptr<Car>& c = cars_[key];
     if (c) {

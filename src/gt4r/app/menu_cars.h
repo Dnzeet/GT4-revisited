@@ -99,7 +99,7 @@ private:
         mdls::SkinTable skin;
         int skinned_model = -1; // the model drawn with the bones (symbol SKINNING)
     };
-    // `wing`: a fitted wing's WING label, "" none; `wheel`: a fitted wheel's WHEEL label, "" the car's own.
+    // `wing`: a fitted wing's WING label, "" none; `wheel`: a fitted wheel's WHEEL label, "" the mod's default rim or the car's own.
     Car* car(const std::string& code, int color, const std::string& wing, const std::string& wheel);
     // The face's camera and lights by its model stream; false: it has none.
     bool stream_view(const menu::LiveWidget& face, menu::CarFaceSettings& s);

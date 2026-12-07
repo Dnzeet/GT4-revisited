@@ -362,7 +362,6 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
         d.paints.clear();
     }
     if (d.paints.size() > 64) return fail("[paints]: at most 64");
-    if (!d.wheel.empty()) warn("[model] wheel: not in this game yet; the body car's wheels are kept");
     if (!valid_label(d.label)) return fail("[car] label is 1 to 40 characters of a-z, 0-9 and _");
     if (d.name.empty()) return fail("[car] name is needed");
     if (d.donor.empty()) return fail("[car] donor is needed (a car of the disc its other parts are taken from)");

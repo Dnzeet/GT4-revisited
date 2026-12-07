@@ -300,7 +300,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 if (const db::Labels* l = app.db()->labels("WING"))
                     if (const std::string* name = l->label(db::part_row_id(part))) wing = *name;
         }
-        // A fitted wheel: the entry's, else its equipment's WHEEL part (record +0xF0, table 29); none: the car's own.
+        // A fitted wheel: the entry's, else its equipment's WHEEL part (record +0xF0, table 29); none: a mod car's `[model] wheel`, else the car's own.
         std::string wheel = e.wheel;
         if (wheel.empty() && e.equipment) {
             const db::PartId part = e.equipment->part(0xF0);
@@ -308,6 +308,8 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                 if (const db::Labels* l = app.db()->labels("WHEEL"))
                     if (const std::string* name = l->label(db::part_row_id(part))) wheel = *name;
         }
+        // A mod car's default rim, unless this entry or its equipment fits another.
+        wheel = race::mod_car_wheel(*app.db(), entry->label, wheel);
         // The car's lamp level (RaceBase::vf38 0x3882F8, through RaceCarModel::vf43): the course's night flag, but the pace car
         // (the program's name for it, 0x68D018) always lit: its glows and lit lenses in a daytime race too.
         const int lamp_level = night_ || entry->label == kPaceCar ? 1 : 0;

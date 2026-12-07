@@ -296,6 +296,7 @@ thumb = images/thumb.png     ; the car's icon (the car strips, Car database, sav
 file = models/my_coupe.glb   ; a body of its own (binary glTF, as GT3 Revisited's MODDING.md "Car models" says); also
                              ;   menu = (the dealers' and showrooms'), race =, day =, eve =, night = (a race's by the time
                              ;   of day), each falling back to the others; lower_mm = moves it down
+wheel = my_rim               ; optional: default rim, a disc wheel or enabled wheel pack label
 [lamps]                      ; a body of its own's lamp glows (below)
 head = 0.62 0.62 2.07, -0.62 0.62 2.07
 tail = 0.62 0.86 -2.08, -0.62 0.86 -2.08
@@ -311,9 +312,15 @@ races = am_sunday_*          ; Gran Turismo mode's races whose opponents it may 
 The car is made of the donor's rows of the game's own database (docs/formats/database.md "Mod cars"), so it races,
 is sold, tuned, saved and replayed as the game's own cars are; it is drawn with its body car's model stretched to its
 length, wheelbase, width and height (the wheel arches over its wheels), or with a body of its own in that model's place
-(the body car's wheels, lamp glows unless `[lamps]` places them, shadow, driver and camera places; glTF's metres, +Y up, the car facing +Z, the origin on
-the ground at the wheelbase's middle; materials by name as GT3 Revisited reads them, the paint ones in the [paints]
-color chosen), and with its body car's pictures or the mod's.
+(the body car's wheels unless `[model] wheel` chooses a rim, lamp glows unless `[lamps]` places them, shadow, driver and
+camera places; glTF's meters, +Y up, the car facing +Z, the origin on the ground at the wheelbase's middle; materials
+by name as GT3 Revisited reads them, the paint ones in the [paints] color chosen), and with its body car's pictures or
+the mod's.
+
+A mod car can choose its default rim with `[model] wheel = <label>`: a wheel from the disc or an enabled wheel pack.
+The menus and races use it when no other wheel is fitted; a wheel selected in GT Auto or for a race entry takes
+precedence. Without this setting the body car's wheels are kept. The wheel pack must also be installed and enabled.
+A missing rim falls back to the body car's wheels, with a warning in the log.
 
 `[lamps]` is the same section as GT3 Revisited's (its MODDING.md "Lamps"): `head =` (every lamp lit with the lights on,
 markers and a racing car's rear light too), `tail =` (the rear lamps lit with the lights on) and `brake =` (lit while
@@ -358,8 +365,7 @@ logo = images/voltra_logo.png       ; the dealer page's logo, 378 x 135 (also it
 ```
 
 A maker the game has already is not a new one: its cars name it in `[car] maker`. The dealer page's moving picture at its top
-is left empty. Not yet: another rim for a body of its own
-(`[model] wheel`). A file with `type = electric` is not loaded: the game has no drive without an engine (its motors,
+is left empty. A file with `type = electric` is not loaded: the game has no drive without an engine (its motors,
 the Priuses', the Insight's and the DN-X's, each work beside one; a car made from one of them keeps it), and a drive of
 ours would behave as no car of the game does; one gear and a curve of your own come closest.
 

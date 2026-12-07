@@ -129,7 +129,7 @@ console's card and its dialogs instead, as the original shows them: `GT4R_MENU c
   A game that cannot be read is told once, then the boot goes on as with no game: the name entry, and the new game in a folder
   of its own (the unreadable one is kept as it is). The program's own boot goes to the project
   the game was saved in (`endBoot`): Gran Turismo mode's map for a game saved there.
-- Prologue's `memcard` project is not run: its boot loads the game there and the title comes; its save and load items are the saved
+- Prologue's `memcard` project runs for its list of replays alone (prologue.md "The Replay Theater"): its boot loads the game there and the title comes; its save and load items are the saved
   games' page. It has no new game's page: its first change makes the game.
 - Saving by itself (`autosave`): at each page opened or closed, with no script running, when the bytes a save would write differ
   from those last saved or loaded (where the menus stand left out); Gran Turismo 4's option Autosave is kept (off: only the

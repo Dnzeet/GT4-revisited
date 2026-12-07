@@ -5731,7 +5731,7 @@ private:
             // Save Replay (Prologue's Save Ghost too): the program's project labomode on its save page (MODE_SAVE_FULL_REPLAY: "Create new file" or over
             // one there, a title typed), here into the data folder's replays; then the menus again.
             pend_replay(app);
-            if (menus_->is_prologue()) { // (no labomode there: its memcard project's page is not run, the file is written at once)
+            if (menus_->is_prologue()) { // (no labomode there: its memcard project's save page is not run, the file is written at once)
                 menus_->game().pending_replay->save("", "");
                 menus_->game().pending_replay.reset();
                 enter_quick(w.get("canReplay"), !session_over);
@@ -6103,7 +6103,7 @@ private:
             // A replay the Replay Theater played: the theater again (the load_replay sequence's loop, 0x10CA50), not the
             // major menu project, which there is labomode on its first page, the photo album.
             if (sequence_ == "replay" && g.next_menu_project.empty() && menus_->sequence() == "load_replay")
-                g.next_menu_project = "labomode", g.next_menu_arg = "ReplayTheaterRoot", g.card_action = 0;
+                menus_->ask_replay_theater();
             if (g.next_menu_project.empty()) g.next_menu_project = g.major_menu_project;
             if (!menus_->finished()) menus_->finish();
         }

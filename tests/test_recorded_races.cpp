@@ -8,6 +8,7 @@
 #include "gt4r/race/recorded_race.h"
 #include "gt4r/race/replay_file.h"
 #include "gt4r/save/codec.h"
+#include "gt4r/sim/ai/drivers.h"
 #include "gt4r/sim/program.h"
 #include "gt4r/sim/record_image.h"
 
@@ -130,4 +131,49 @@ TEST(a_recorders_car_record_written_back) {
     std::copy(blank.begin(), blank.end(), made.streams[0].state.begin() + 0x54);
     const std::optional<replay::Demonstration> back = replay::Demonstration::parse(made.encode(program), program);
     CHECK(back && back->streams.size() == 1 && back->streams[0].frames == d->streams[0].frames && back->streams[0].state.size() == 0x14F4);
+}
+
+// A loaded best lap's ghost: the file's car alone (race::recorded_lap_car) with a driver of its own that takes the plan the file keeps,
+// given the line's crossing as the race gives it, follows the recorded race in every bit; on the disc's
+// free run (Rdemo9).
+TEST(a_recorded_laps_copy_follows_it) {
+    Disc* disc = nullptr;
+    for (Disc* d : test::reference_discs())
+        if (d->info().game == Game::GT4 && sim::Program::load(*d).known()) disc = d;
+    if (!disc) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
+    gt3r::Volume* vol = &disc->volume();
+    const sim::Program program = sim::Program::load(*disc);
+    db::SpecDb sdb(
+        [vol](const std::string& path) -> std::optional<Bytes> {
+            const gt3r::Volume::Entry* e = vol->find(path);
+            return e ? std::optional<Bytes>(vol->read(*e)) : std::nullopt;
+        },
+        [vol](const std::string& dir) { return vol->list_dir(dir); }, "american");
+    const gt3r::Volume::Entry* e = vol->find("replay/Rdemo9/Rdemo9");
+    std::optional<sim::ai::DemoRun> run = e ? sim::ai::DemoRun::load_replay(vol->read(*e), program, "Rdemo9") : std::nullopt;
+    CHECK(run && run->demo.race_class == "RaceFreeRun");
+    if (!run || run->demo.streams.empty()) return;
+    const std::optional<replay::RecorderState> st = replay::recorder_state(run->demo.streams[0]);
+    CHECK(st.has_value());
+    if (!st) return;
+    race::RecordedRace race(*disc, sdb, *run);
+    const std::vector<size_t> one{0};
+    const std::unique_ptr<sim::Session> car = race::recorded_lap_car(*disc, sdb, run->demo);
+    const std::unique_ptr<sim::ai::Field> driver = sim::ai::Field::open(*disc, race.course(), *car, one);
+    driver->set_shadow(0), driver->load_plan(0, st->car);
+    int apart = -1, flags_apart = -1;
+    for (int k = 0; k < 6000 && !race.over(); ++k) {
+        if (flags_apart < 0 && race.session().given(0).pit_flags != race::recorded_lap_flags(size_t(k))) flags_apart = k;
+        car->set_pit_flags(0, race::recorded_lap_flags(size_t(k)));
+        const race::PadRecord f{run->demo.streams[0].frames[size_t(k)].bytes};
+        race::CarInput in = sim::ai::pad_input(run->demo.streams[0].frames[size_t(k)]);
+        in.pad = &f;
+        driver->step(*car, {&in, 1}, -1, 0);
+        race.step();
+        const race::CarState &a = car->cars()[0], &b = race.session().cars()[0];
+        if (apart < 0 && (a.position.x != b.position.x || a.position.y != b.position.y || a.position.z != b.position.z)) apart = k;
+    }
+    std::printf("  first apart at %d, the flags at %d\n", apart, flags_apart);
+    CHECK(apart < 0);
+    CHECK(flags_apart < 0);
 }

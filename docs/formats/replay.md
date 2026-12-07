@@ -136,6 +136,11 @@ argument; +0x10 the pit menu's choice (0x35BFE8: 1 the choice, 2 the refuelling 
 while the stop asks (F +0x4B8 bit 0x10). A pit command before the first crossing or on the last lap is not taken.
 **A free run's** (RaceFreeRun's virtual 158 loads its one recorder, its virtual 38 asks 0x359D40): no hold, no run-up; the car put at the
 recorder's moment, its crossings 2, the clock at 100 units, its times from (100 - units + the remainder - 1) / 3 ms, whole.
+The moment is the car's whole record (0x35AB08 writes its 0x10A0 bytes, 0x35ABA8 takes them back), its driver object at +0x14 too: the
+plan of the player's own driver, whose line and mode the pad's active steering follows. A run from another plan leaves the lap after
+some corners. Ours: `Field::store_plan` / `load_plan` beside `sim::store_car_record` / `load_car_record`, the plan taken once the car
+stands at the moment's place; a file without one (the next speed, driver +0x28, 0) has the driver plan from there. ✔ Test
+`best_lap_replay_follows_its_lap`: equal in every bit.
 +0x148 is the music's play list (0x810 bytes) 🔎. The European disc's own (`p`) run at 50 steps a second.
 
 **They come out as recorded.** ✔ Through the program's own race step (`gt4r_diff <disc> floats replays <name> run`) the twelve races, A-spec and

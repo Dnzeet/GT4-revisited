@@ -1686,9 +1686,11 @@ public:
         s64 ms = -1;                              // the lap's time
         std::vector<s64> sections;                // its time at each split point (-1 not passed): the recorder's +0x928 ..
         replay::RecorderState moment{};           // the recorder header's clock fields (units, remainder, share)
+        Bytes record;                             // the car's record then as the program lays it out, its driver's plan in it
         // What the race gave the car each step besides its frame (its driver's line, the pit flow's flags): the ghost's car,
         // alone, is given the same (the original's ghost entry has a driver of its own). Empty for a lap from a file.
         std::vector<sim::Session::Given> given;
+        bool from_line = false; // a file's lap from the line (a free run's): the pit flow's flags by race::recorded_lap_flags
         // The record after which the race let the car go from its start's pace (-1: never held in the lap). A license test's
         // lap begins as its hold ends, with the car still held on its moving start until it takes the line (RaceFlow::start_car,
         // RaceWorld::release_start); its copy is let go after the same record.
@@ -1711,6 +1713,7 @@ public:
             const std::vector<size_t> one{0};
             r.planner = sim::ai::Field::open(*disc_, setup_.course, *r.car, one);
             r.planner->set_shadow(0);
+            r.planner->load_plan(0, lap.record);
         } catch (const std::exception& e) {
             LOG_WARN("Drive: the lap's car runs without a driver of its own: %s", e.what());
         }
@@ -1719,6 +1722,7 @@ public:
     // A lap's step `k` on `run`: what the race gave the car then (or its own driver's plan), its controller's record.
     static void step_lap(LapRun& run, const GhostLap& lap, size_t k) {
         if (k < lap.given.size()) run.car->give(0, lap.given[k]);
+        else if (lap.from_line) run.car->set_pit_flags(0, race::recorded_lap_flags(k));
         const race::PadRecord& f = lap.frames[k];
         race::CarInput in = k < lap.held.size() ? lap.held[k] : sim::ai::pad_input(replay::PadRecord{f.bytes});
         in.pad = &f;
@@ -1766,7 +1770,7 @@ public:
     void keep_ghost(s64 ms) {
         if (!ghost_seed_ || !ghost_pads_ || ghost_frames_.empty() || ms <= 0 || (ghost_best_ && ms >= ghost_best_->ms)) return;
         auto lap = std::make_shared<GhostLap>();
-        lap->seed = std::move(ghost_seed_), lap->frames = std::move(ghost_frames_), lap->ms = ms, lap->moment = ghost_moment_;
+        lap->seed = std::move(ghost_seed_), lap->frames = std::move(ghost_frames_), lap->ms = ms, lap->moment = ghost_moment_, lap->record = std::move(ghost_record_);
         lap->sections = ghost_sections_, lap->given = std::move(ghost_given_), lap->release_at = ghost_release_at_, lap->held = std::move(ghost_held_inputs_);
         ghost_best_ = std::move(lap);
         ghost_frames_.clear();
@@ -1816,7 +1820,7 @@ public:
             // The recorder's moment (0x35AB08): the player's car alone as it stands now; the lap's records from the next step.
             ghost_given_.clear();
             ghost_seed_ = world_->session()->solo(0), ghost_frames_.clear(), ghost_sections_.clear(), ghost_lap_open_ = ghost_seed_ != nullptr, ghost_pads_ = true;
-            ghost_moment_ = crossing_moment();
+            ghost_moment_ = crossing_moment(), ghost_record_ = world_->car_record();
             ghost_held_ = world_->rolling(0), ghost_release_at_ = -1, ghost_held_inputs_.clear();
             // The ghost's entry put at the best lap's moment, its playback from the start (0x3C08C0, 0x35ABA8).
             ghost_run_ = ghost_best_ ? lap_run(*ghost_best_) : LapRun{}, ghost_at_ = 0;
@@ -1864,15 +1868,14 @@ public:
         std::memcpy(&h[0xC], &ghost_best_->moment.share, 4);
         const u32 ms = u32(ghost_best_->ms);
         std::memcpy(&h[0x10], &ms, 4);
-        sim::Record r;
-        r.car = ghost_best_->seed->record(0), r.x = ghost_best_->seed->gt4_record(0), r.layout = ghost_best_->seed->wheel_layout(0);
-        sim::store_car_record(r, std::span<u8>(h.data() + 0x54, 0x10A0));
+        std::copy_n(ghost_best_->record.begin(), std::min<size_t>(ghost_best_->record.size(), 0x10A0), h.begin() + 0x54);
         d.streams[0].state = std::move(h);
         return d.encode(sim::Program::load(*disc_));
     }
     // A best lap's GhostData loaded (Load Best Lap Replay, 0x11CEF8; RaceBase::vf63 0x3894C0, RaceSolitaire::vf64 0x3EAE40):
     // the ghost's car put at its recorder's moment (as RaceWorld::resume puts a recorded free run's), its records the lap.
-    // ❓ The program makes the file's entry the ghost's (its own car): here the lap of the player's own car alone is taken.
+    // The file's entry is the ghost's (its own car: its settings, gearbox and aids), here for a free run's lap; a license test's is run
+    // with the player's own car, the test's.
     bool load_ghost(const replay::Demonstration& d) {
         std::shared_ptr<GhostLap> lap = ghost_from(d);
         if (!lap) return false;
@@ -1880,19 +1883,28 @@ public:
         ghost_best_ = std::move(lap);
         return true;
     }
-    // A GhostData file's lap: the race's car put at the recorder's moment, its records the lap.
+    // A GhostData file's lap: its car put at the recorder's moment, its records the lap.
     std::shared_ptr<GhostLap> ghost_from(const replay::Demonstration& d) const {
         if (d.streams.size() != 1 || d.time_ms <= 0 || !world_->session()) return nullptr;
         const std::optional<replay::RecorderState> st = replay::recorder_state(d.streams[0]);
         if (!st) return nullptr;
-        std::unique_ptr<sim::Session> seed = world_->session()->solo(0);
-        if (!seed) return nullptr;
-        sim::Record r;
-        r.car = seed->record(0), r.x = seed->gt4_record(0), r.layout = seed->wheel_layout(0);
-        sim::load_car_record(r, st->car);
-        seed->load_moment(0, r.car, r.x);
+        const bool from_line = d.race_class == "RaceFreeRun";
+        std::unique_ptr<sim::Session> seed;
+        if (from_line && disc_ && db_) try {
+                seed = race::recorded_lap_car(*disc_, *db_, d);
+            } catch (const std::exception& e) {
+                LOG_WARN("Drive: the lap's own car: %s", e.what());
+            }
+        if (!seed) {
+            if (!(seed = world_->session()->solo(0))) return nullptr;
+            sim::Record r;
+            r.car = seed->record(0), r.x = seed->gt4_record(0), r.layout = seed->wheel_layout(0);
+            sim::load_car_record(r, st->car);
+            seed->load_moment(0, r.car, r.x);
+        }
         auto lap = std::make_shared<GhostLap>();
-        lap->seed = std::move(seed), lap->ms = d.time_ms, lap->moment = *st;
+        lap->from_line = from_line;
+        lap->seed = std::move(seed), lap->ms = d.time_ms, lap->moment = *st, lap->record.assign(st->car.begin(), st->car.end());
         lap->moment.car = {}, lap->moment.body = {}; // (they point into the file)
         for (const replay::PadRecord& f : d.streams[0].frames) lap->frames.push_back(race::PadRecord{f.bytes});
         return lap;
@@ -3563,6 +3575,7 @@ private:
     std::unique_ptr<sim::Session> ghost_seed_;   // the lap being driven: the car at its crossing,
     std::vector<race::PadRecord> ghost_frames_;  // its records since
     replay::RecorderState ghost_moment_{};
+    Bytes ghost_record_; // and its record, its driver's plan in it (RaceWorld::car_record)
     bool ghost_held_ = false;    // the open lap's car held to its start's pace at the lap's moment
     s64 ghost_release_at_ = -1;  // the open lap's record after which it was let go (GhostLap::release_at)
     std::vector<race::CarInput> ghost_held_inputs_; // the open lap's inputs while held (GhostLap::held)

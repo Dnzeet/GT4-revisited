@@ -1380,9 +1380,10 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
     std::optional<EdgeScope> edge; // (the parts below at the top or the bottom of the picture)
     edge.emplace(1);
     draw_logo();
-    if (s.replay && s.caption_opacity > 0 && !s.caption_title.empty()) {
+    if (s.replay && !s.replay_display && s.caption_opacity > 0 && !s.caption_title.empty()) {
         // The music's caption at the bottom left: the piece's title, its artist smaller under
-        // it (❓ the fonts, places and colour judged from the original's replay).
+        // it (❓ the fonts, places and colour judged from the original's replay). Only with the display off (✔ the original's
+        // replay: with the display on, no caption over the meters).
         const float a = s.opacity * std::clamp(s.caption_opacity, 0.0f, 1.0f);
         // (The original's note before the title is not in these fonts: not drawn.)
         const float left = race::place_rect({0, 42, 432, 0, 0, 4, 0}, 1, 1, true).x; // (the left side's on a wide screen)

@@ -139,6 +139,10 @@ are over the road; every triangle is found in its cell; the first place faces al
 checkpoints on 55 courses (the three gymkhanas' and Laguna Seca's face against their order, Las
 Vegas's lies before the first checkpoint, two photo stages have 3 and 8 checkpoints).
 
+**The flags, people and color animations** are stepped by one routine (0x2CF920 in SCAJ-20066: the clock, then each set's colors
+and tick scripts), called by the race's step (0x2A4350) without asking about the start's hold: they run through
+the countdown, as Gran Turismo 4's ([course.md](course.md) "When they run").
+
 ## The drivers ✅
 
 No `.ad` files: the computer drivers read the course file's slot 31 (Gran Turismo 3's line

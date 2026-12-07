@@ -28,7 +28,8 @@ scripts, and the reference card with one photo (Times Square, a Ford GT). ❓ no
 `photo_shoot` (0x1C79A8): the course of the request loads, the project `photo_shoot` runs on its
 pages over the scene (the class `RacePhotoMode`), and the day of the diary is a course run of kind 5
 (travel) at the location: type 8, b3 5, b1 15, b2 14, no time. The car is the scripts' `car_code`
-when they set one, else the garage's driven car.
+when they set one, else the garage's driven car. Photo Travel's scripts name the driven car: ours takes that garage car,
+with its parts (a fitted wheel, its paint).
 
 ### The car
 

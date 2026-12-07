@@ -14,12 +14,14 @@
 #include "gt4r/race/dive_camera.h"
 #include "gt4r/race/license_rules.h"
 #include "gt4r/race/race_display.h"
+#include "gt4r/race/strobe.h"
 #include "gt4r/sim/ai/run.h"
 #include "gt4r/save/memory_card.h"
 #include "gt4r/sim/program.h"
 #include "gt4r/sim/program_prologue.h"
 
 #include <algorithm>
+#include <set>
 
 using namespace gt4r;
 
@@ -176,6 +178,7 @@ TEST(regions_font_files) {
     CHECK(menu::system_font_path("us") == "font/system.fnt" && menu::system_font_path("uk") == "font/system.fnt");
     CHECK(menu::system_font_path("jp") == "font/system.fnt" && menu::system_font_path("kr") == "font/kr_system.fnt");
     CHECK(menu::system_font_path("tw") == "font/tw_system.fnt" && menu::system_font_path("cn") == "font/cn_system.fnt");
+    CHECK(menu::system_font_path("tw", true) == "font/system.fnt" && menu::system_font_path("jp", true) == "font/system.fnt");
     CHECK(menu::race_kanji_font_path("us").empty() && menu::race_kanji_font_path("uk").empty());
     CHECK(menu::race_kanji_font_path("jp") == "font/jp_race.kf" && menu::race_kanji_font_path("kr") == "font/kr_race.kf");
     CHECK(menu::race_kanji_font_path("cn") == "font/cn_race.kf");
@@ -284,6 +287,20 @@ TEST(disc_regions_prologue_traditional_chinese) {
     CHECK(read("race/TW/display/display.imgs").has_value());
     for (const char* name : {"pause.strb", "result.strb"}) CHECK(read(race::race_movie_paths(name, i.language, true)[1]).has_value());
     CHECK(read(race::license_results_paths("", i.language, true)[0]).has_value());
+    // Every font its movies name is in the files the race loads (sw_20: the name entry's letters).
+    std::set<std::string> fonts;
+    for (const std::string& path : {menu::system_font_path(i.region, true), std::string("font/menu.fnt"), std::string("font/race.fnt")}) {
+        const std::optional<Bytes> file = read(path);
+        CHECK(file.has_value());
+        if (file)
+            for (const auto& f : menu::read_fonts(*file).fonts) fonts.insert(f.name);
+    }
+    for (const std::string& path : {race::race_movie_paths("pause.strb", i.language, true)[1], race::race_movie_paths("result.strb", i.language, true)[1],
+                                    race::license_results_paths("", i.language, true)[0]}) {
+        const std::optional<Bytes> file = read(path);
+        if (!file) continue;
+        for (const std::string& f : race::StrobeMovie::parse(*file).fonts) CHECK(fonts.count(f.substr(0, f.find_first_of("*#"))) == 1);
+    }
 }
 
 // Europe's options: Language, another language chosen and applied: the options end asking for no project and run again, in

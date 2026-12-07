@@ -1,7 +1,7 @@
 #pragma once
 
 // The driving views: the in-car view, the chase view and the roof view, each at one of the
-// car's camera places. docs/formats/camera.md "The driving views".
+// car's camera places. docs/formats/camera.md "The driving views"; Prologue's: docs/formats/prologue.md "The cameras of a race".
 
 #include <algorithm>
 #include <cmath>
@@ -75,16 +75,25 @@ public:
     // The views the change-view button steps through, as camera places of the car.
     static constexpr int kViews[3] = {0, 1, 6};
     static constexpr int kInCar = 0, kChase = 1, kRoof = 6;
+    // Prologue's (0x424BF8 in SCAJ-20066): its third is a chase view from higher up, at no place of the car's.
+    static constexpr int kPrologueViews[3] = {0, 1, 20};
+    static constexpr int kHighChase = 20;
     // Ours: the in-car view without the mirror, and a chase view from farther back.
     static constexpr int kInCarNoMirror = 100, kFarChase = 101;
     // The front bumper's place.
     static constexpr int kBumper = 5;
-    static bool chase(int view) { return view == kChase || view == kFarChase; }
+    static bool chase(int view) { return view == kChase || view == kFarChase || view == kHighChase; }
     static bool in_car(int view) { return view == kInCar || view == kInCarNoMirror; }
     // The options' view_type as a view (0x388D40: OVERLOOK the chase view, BONNET the roof view, else the in-car view), and a
     // view as view_type (0x388D80); ours as the game's view nearest them (the far chase view OVERLOOK, the others SUBJECTIVE).
     static int of_option(std::string_view option) { return option == "OVERLOOK" ? kChase : option == "BONNET" ? kRoof : kInCar; }
-    static const char* option(int view) { return chase(view) ? "OVERLOOK" : view == kRoof ? "BONNET" : "SUBJECTIVE"; }
+    // Prologue's program has no such option: its third view is kept as BONNET too (`prologue_view`).
+    static const char* option(int view) { return view == kRoof || view == kHighChase ? "BONNET" : chase(view) ? "OVERLOOK" : "SUBJECTIVE"; }
+    static int prologue_view(int view) { return view == kRoof ? kHighChase : view; }
+
+    // Prologue's cameras: the high chase view, the chase view's heading on a softer spring, the in-car view without the nod and
+    // the hits' jolt.
+    void set_prologue(bool on) { prologue_ = on; }
 
     // The start of a race, or a car placed anew.
     void reset(const CarState& car);
@@ -104,6 +113,7 @@ public:
 
 private:
     // The chase view's frame: the car's heading and pitch, each following through a spring.
+    bool prologue_ = false;
     float heading_ = 0, heading_rate_ = 0, heading_accel_ = 0;
     float pitch_ = 0, pitch_rate_ = 0;
     // The in-car view's nod: the body's pitch against the road's, on a spring.

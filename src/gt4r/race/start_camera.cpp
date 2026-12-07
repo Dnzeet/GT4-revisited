@@ -126,8 +126,8 @@ bool StartCamera::step() {
     return left_ > 0;
 }
 
-bool StartCamera::pose(ViewPose& out, const gt3r::render::Mat4* car_body) const {
-    if (prologue_.active()) return car_body && prologue_.pose(*car_body, out);
+bool StartCamera::pose(ViewPose& out, const gt3r::render::Mat4* car_body, int grid_place) const {
+    if (prologue_.active()) return car_body && prologue_.pose(*car_body, out, grid_place);
     if (!active() || clip_ < 0) return false;
     const MotionClip& clip = motion_->clips[size_t(clip_)];
     const MotionPose m = motion_pose(clip, t_);

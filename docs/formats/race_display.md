@@ -375,7 +375,8 @@ colors: `sign_asm` 0x80E3B896, the other two 0x800000C8. Draw order: plate, the 
 shadows, odometer, shift lamp, the two dials, boost gauge, gear, suggested gear, digital
 speed, tire wear, signs, unit, G meter, bars.
 
-The race display draws the signs, the shift lamp, the G meter and the odometer at these places
+The race display draws the signs, the shift lamp, the G meter, the odometer and the tire diagram (in a race that wears its
+tires, `draw_driver_panel`) at these places
 (`RaceHud::Impl::draw_small_parts`; in the driver's views the odometer and the shift lamp come before the dials,
 `draw_odometer` and `draw_shift_lamp`, so the speedometer's needle passes over the odometer); ❓ judged: the signs stay unlit (a third of their color: the
 simulation does not say when an aid works), the lamp lights past 97 % of the red line. The odometer shows the car's

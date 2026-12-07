@@ -16,7 +16,7 @@
 
 namespace gt4r::race {
 
-// One of a car's 25 camera places (CAR4 info +0x40), turned into the model's frame: x right,
+// One of a car's 25 camera places (CAR4 info +0x40, stored with x to the car's left), turned into the model's frame: x right,
 // y up, the front at -z; angles in degrees.
 struct CameraMount {
     gt3r::render::Vec3 pos;
@@ -75,7 +75,8 @@ public:
     // The views the change-view button steps through, as camera places of the car.
     static constexpr int kViews[3] = {0, 1, 6};
     static constexpr int kInCar = 0, kChase = 1, kRoof = 6;
-    // Prologue's (0x424BF8 in SCAJ-20066): its third is a chase view from higher up, at no place of the car's.
+    // Prologue's (0x424BF8 in SCAJ-20066): its third is a chase view from higher up, at no place of the car's: view 20, which
+    // Gran Turismo 4's replays put on too (its places 0x621200, 0x621228), each game with its own place and look down.
     static constexpr int kPrologueViews[3] = {0, 1, 20};
     static constexpr int kHighChase = 20;
     // Ours: the in-car view without the mirror, and a chase view from farther back.
@@ -91,8 +92,8 @@ public:
     static const char* option(int view) { return view == kRoof || view == kHighChase ? "BONNET" : chase(view) ? "OVERLOOK" : "SUBJECTIVE"; }
     static int prologue_view(int view) { return view == kRoof ? kHighChase : view; }
 
-    // Prologue's cameras: the high chase view, the chase view's heading on a softer spring, the in-car view without the nod and
-    // the hits' jolt.
+    // Prologue's cameras: its high chase view's place, the chase view's heading on a softer spring, the in-car view without the
+    // nod and the hits' jolt.
     void set_prologue(bool on) { prologue_ = on; }
 
     // The start of a race, or a car placed anew.

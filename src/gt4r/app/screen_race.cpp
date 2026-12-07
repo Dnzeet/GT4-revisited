@@ -3063,10 +3063,10 @@ public:
             int mount = view == kTvView ? race::DriveCamera::kChase : view;
             const std::vector<race::CameraMount>& mounts = world_->visual(f).mounts();
             const bool own = viewing() && view_.ride_on();
-            const bool high = gt3_road_ && mount == race::DriveCamera::kHighChase; // (Prologue's own, at no place of the car's)
+            const bool high = mount == race::DriveCamera::kHighChase; // (at no place of the car's)
             if (own && mount != race::DriveCamera::kChase && !high && (size_t(mount) >= mounts.size() || mounts[size_t(mount)].flags == 0)) mount = race::DriveCamera::kInCar; // (a place the car does not have)
             pose = camera_.pose(me, body, mounts, mount, own ? view_.look_back() : look_back || setup_.look_back);
-            if (!gt3_road_ && (mount == race::DriveCamera::kHighChase || (!race::DriveCamera::chase(mount) && !race::DriveCamera::in_car(mount)))) pose.fov = race::shown_angle(pose.fov);
+            if (!gt3_road_ && !race::DriveCamera::chase(mount) && !race::DriveCamera::in_car(mount)) pose.fov = race::shown_angle(pose.fov);
         }
         if (setup_.eye) {
             const std::array<float, 9>& e = *setup_.eye;

@@ -666,6 +666,27 @@ TEST(drive_camera_prologue) {
     CHECK(std::fabs(p.view.at(2, 1)) < 1e-4f && std::fabs(p.eye.y - seat.y) < 1e-3f);
 }
 
+// Gran Turismo 4's high chase view (view 20, which its replays put on): 6.5 m behind the car and 2.4 m above it, 9 degrees down,
+// the car drawn and heard from outside, the chase view's lens; looking back turns it half round.
+TEST(drive_camera_high_chase) {
+    race::CarSpec spec;
+    race::CarState s = standing_car(spec, false);
+    std::vector<race::CameraMount> mounts(25);
+    mounts[1] = {{0, 1.7f, 6.0f}, 8, 0, 0, 2.699f, 2};
+    race::DriveCamera cam;
+    cam.reset(s);
+    const gt3r::render::Mat4 body = race::body_matrix(s, spec);
+    const race::ViewPose p = cam.pose(s, body, mounts, race::DriveCamera::kHighChase, false);
+    CHECK(std::fabs(p.eye.x - (body.at(0, 3) + 6.5f)) < 1e-4f && std::fabs(p.eye.y - (body.at(1, 3) + 2.4f)) < 1e-4f);
+    CHECK(std::fabs(p.eye.z - body.at(2, 3)) < 1e-4f && !p.body_hidden && !p.heard_in_car);
+    CHECK(p.fov == cam.pose(s, body, mounts, race::DriveCamera::kChase, false).fov);
+    const float d9 = 9 * 3.14159265f / 180;
+    const gt3r::render::Vec3 down = p.view.transform_point({p.eye.x - 10 * std::cos(d9), p.eye.y - 10 * std::sin(d9), p.eye.z});
+    CHECK(std::fabs(down.x) < 1e-3f && std::fabs(down.y) < 1e-3f && std::fabs(down.z + 10) < 1e-3f);
+    const race::ViewPose b = cam.pose(s, body, mounts, race::DriveCamera::kHighChase, true);
+    CHECK(std::fabs(b.eye.x - (body.at(0, 3) - 6.5f)) < 1e-4f);
+}
+
 // Which body a race draws (car/open or car/lod): kind 2 always open; kind 1 open in a race of at most two cars on a course
 // that is not dirt, outside the split-screen battle; kind 0 never.
 TEST(race_open_body) {
@@ -729,6 +750,19 @@ TEST(car_spec_disc) {
         if (mounts.size() == 25) {
             CHECK(std::fabs(mounts[1].pos.y - 1.7f) < 1e-3f && std::fabs(mounts[1].pos.z - 6.0f) < 1e-3f && mounts[1].flags == 2);
             CHECK(mounts[0].flags == 5 && mounts[0].pos.y > 0.8f && mounts[0].pos.y < 1.3f && (mounts[6].flags & 2));
+            // The places beside the wheels look in at the car: 14 on its left turned right, 15 on its right turned left, so a
+            // point 5 m ahead on its centre line is near the middle of the picture (x is stored to the car's left).
+            CHECK(mounts[14].pos.x < -1 && mounts[14].yaw > 5 && mounts[15].pos.x > 1 && mounts[15].yaw < -5);
+            race::CarSpec spec;
+            const race::CarState s = standing_car(spec, false);
+            const gt3r::render::Mat4 body = race::body_matrix(s, spec);
+            race::DriveCamera cam;
+            cam.reset(s);
+            const gt3r::render::Vec3 ahead{body.at(0, 3) + s.forward.x * 5, body.at(1, 3), body.at(2, 3) + s.forward.z * 5};
+            for (int m : {14, 15}) {
+                const gt3r::render::Vec3 at = cam.pose(s, body, mounts, m, false).view.transform_point(ahead);
+                CHECK(at.z < -4 && std::fabs(at.x / at.z) < 0.05f);
+            }
         }
         ++ran;
     }

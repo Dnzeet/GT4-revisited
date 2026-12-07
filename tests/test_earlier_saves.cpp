@@ -224,6 +224,7 @@ struct StatusFlow : Flow {
     bool to_status() {
         map_focus("Home");
         press({menu::Key::Accept});
+        frames(30); // the buttons slide in from off the page
         press({menu::Key::Right, menu::Key::Accept});
         return page() == "StatusRoot";
     }

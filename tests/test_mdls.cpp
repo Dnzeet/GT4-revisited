@@ -1048,9 +1048,8 @@ TEST(disc_car_grille_holes_keep_all_or_nothing) {
 // Public issue 413. The Mazda 787B's headlamp covers are drawn blended with the frame alpha write-masked, their picture
 // clear (alpha 0) over the lamps 5 to 40 cm behind them; the reflection pass after them adds by the frame alpha. Through
 // the clear texels that alpha is what the lamps and their housing left (the original shows the covers' shine over the
-// lamps), not the cover's own 0, which left the lamps bare. Every reflection triangle over a cover (in front of the
-// lamps) that weighs by the cover's picture takes, in its clear texels, an alpha from behind; without
-// Options::masked_holes_behind none does.
+// lamps), not the cover's own 0, which left the lamps bare. Most reflection triangles over the covers (in front of the
+// lamps) weigh their clear texels by what lies behind (none did).
 TEST(disc_car_lamp_covers_reflect_what_lies_behind) {
     if (test::discs().empty()) SKIP("set GT4R_DISC");
     bool ran = false;
@@ -1062,13 +1061,12 @@ TEST(disc_car_lamp_covers_reflect_what_lies_behind) {
         const Bytes f = disc->volume().read(*fe);
         const car::CarFile c = car::CarFile::parse(f);
         const ByteSpan body = ByteSpan(f).subspan(c.body);
-        for (bool behind : {false, true}) {
+        {
             size_t over = 0, through = 0;
             for (int lod = 0; lod < 3; ++lod) {
                 gt3r::gtm1::Options o; // (as a race builds its cars)
                 o.program_alpha_test = true;
                 o.weighted_reflection = true;
-                o.masked_holes_behind = behind;
                 o.gs_mip_levels = true;
                 o.program_cull = true;
                 o.run.lod = lod;
@@ -1088,11 +1086,9 @@ TEST(disc_car_lamp_covers_reflect_what_lies_behind) {
                         }
                     }
             }
-            std::printf("  masked_holes_behind %d: %zu of %zu reflection triangles over the covers weigh their clear texels by what lies behind\n",
-                        int(behind), through, over);
+            std::printf("  %zu of %zu reflection triangles over the covers weigh their clear texels by what lies behind\n", through, over);
             CHECK(over > 0);
-            if (behind) CHECK(through * 2 > over);
-            else CHECK(through == 0);
+            CHECK(through * 2 > over);
         }
         ran = true;
     }

@@ -602,8 +602,9 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   behind it. Where a cover's picture is clear (texel alpha 0) the cover draws nothing at all: ✔ the Mazda 787B
   (`mazd0013`) draws its headlamp covers so, clear over the lamps and 5 to 40 cm in front of them, and the original
   (PCSX2) shows the covers' shine over the lamps. Here a reflection pass over a cover weighs its clear texels by the
-  surface drawn behind it (`gtm1::Options::masked_holes_behind`; 400 of the 807 race bodies have reflections over such clear texels), its
-  other texels by the cover's own alpha as before (`disc_car_lamp_covers_reflect_what_lies_behind`).
+  surface drawn behind it (the shared engine's `gtm1` reflection weights; 400 of the 807 race bodies have reflections
+  over such clear texels), its other texels by the cover's own alpha (`disc_car_lamp_covers_reflect_what_lies_behind`).
+  GT3's cars draw theirs the same way (its Altezza RS200's tail lamps, its own 787B's headlamps).
 - **Body**: the wing (callback 47's state 1), then model 0 with the callback above. The body's
   level of detail is the first 0x07 switch at the program's top level (size 3). `car/lod` is
   the race's file, `car/menu` the showroom's.

@@ -74,8 +74,8 @@ inline std::array<menu::TextColor, 4> program_button_colors(App& app) {
 class PageDrawer {
 public:
     explicit PageDrawer(App& app) : r_(app.renderer()), kanji_cells_(app.renderer()), vfs_(app.vfs()), app_(&app) {
-        // (the system font by the program's region: Korea's kr_system.fnt; Prologue's lesson pages: race.fnt's FC_16 ..)
-        const std::string system = menu::system_font_path(app.disc() ? app.disc()->info().region : std::string());
+        // (the system font by the program's region: Korea's kr_system.fnt; every Prologue's system.fnt, its lesson pages: race.fnt's FC_16 ..)
+        const std::string system = app.disc() ? menu::system_font_path(app.disc()->info().region, app.disc()->info().game == Game::Prologue) : menu::system_font_path({});
         for (const std::string& path : {system, std::string("font/menu.fnt"), std::string("font/race.fnt")}) {
             const std::optional<Bytes> file = app.vfs()->read(path);
             if (!file) continue;

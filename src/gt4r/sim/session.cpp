@@ -119,6 +119,7 @@ Session::Session(db::SpecDb& db, const Program& program, std::shared_ptr<const c
     if (!program.known()) notes_.push_back(program.issue()); // (Prologue's: none of the shared engine's, exact_bridge.h core_program)
     data_ = std::make_shared<ex::ProgramData>(core_program(program));
     japan_ = program.known() && program.release() == Release::Japan;
+    simplified_chinese_ = program.known() && program.release() == Release::SimplifiedChinese;
 
     // The start places that stand on the road, each at the road's height.
     std::vector<course::Runway::Place> places;
@@ -1014,7 +1015,7 @@ void Session::step_once(std::span<const race::CarInput> inputs, const Decider& d
         // changes with speed.
         std::vector<rules::NearCar> near(cars_.size());
         for (size_t i = 0; i < cars_.size(); ++i) near[i] = {&cars_[i], &gx_[i].near};
-        rules::proximity(near, pairs_, F(road_->length), 0, japan_);
+        rules::proximity(near, pairs_, F(road_->length), 0, japan_, simplified_chinese_);
         for (size_t i = 0; i < cars_.size(); ++i)
             if (!posed(i)) rules::speed_part(cars_[i], gx_[i].near, gx_[i].body.speed_part_kind, gx_[i].chassis.speed_part_state);
     } else if (prologue_)
@@ -1322,7 +1323,7 @@ std::unique_ptr<Session> Session::solo(size_t car) const {
     s->tables_ = tables_, s->start_tables_ = start_tables_;
     s->start_counters_ = {start_counters_[car]};
     s->pace_kmh_ = {pace_kmh_[car]};
-    s->gt4_ready_ = gt4_ready_, s->gt4_rules_ = gt4_rules_, s->japan_ = japan_, s->pit_rule_ = pit_rule_;
+    s->gt4_ready_ = gt4_ready_, s->gt4_rules_ = gt4_rules_, s->japan_ = japan_, s->simplified_chinese_ = simplified_chinese_, s->pit_rule_ = pit_rule_;
     s->specs_ = {specs_[car]}, s->equipment_ = {equipment_[car]}, s->blocks_ = {blocks_[car]};
     s->states_ = {states_[car]};
     s->rng_ = rng_, s->random_state_ = random_state_;

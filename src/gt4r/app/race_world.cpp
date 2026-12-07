@@ -492,22 +492,24 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         }
     }
     for (int i = 0; i < std::clamp(setup.players, 1, 2); ++i) m.views[size_t(i)].view = std::make_unique<render::View3D>(gpu);
-    // The sun, the lamps' glows (their meshes are the course's own, slot 37) and the billboards:
-    // the shared engine's layouts, read by its own code.
+    // The sun, the lamps' glows (their meshes are the course's own, slot 37; Prologue's, whose slot 37 is a driver set, the disc's
+    // race/flare.bin) and the billboards: the shared engine's layouts, read by its own code.
     const ByteSpan env0 = course_->section(course::kSlotEnv);
+    const Bytes flare_file = app.db()->prologue() ? app.vfs()->read("race/flare.bin").value_or(Bytes{}) : Bytes{};
+    const ByteSpan flare = app.db()->prologue() ? ByteSpan(flare_file) : course_->section(course::kSlotFlareShape);
     m.sun.load(*app.vfs(), app.renderer(), &gpu, env0);
     m.sun_disc.load(gpu, m.sun.params());
     effects_.setup(course_->env());
     m.lamps.load(app.renderer(), &gpu, course_->section(course::kSlotEffects), env0, course_->section(course::kSlotWorldVis),
-                 course_->section(course::kSlotFlareShape));
+                 flare);
     m.billboards.load(gpu, course_->section(course::kSlotBillboards), setup.course);
-    m.car_lamps.load(app.renderer(), &gpu, env0, course_->section(course::kSlotFlareShape));
+    m.car_lamps.load(app.renderer(), &gpu, env0, flare);
     // A daytime race's lit cars (the pace car): their glows by the same lamp type of the course (Env0 +0x9F0 ..), which every
     // course has; the shared glows read it at night only, so they are given the course's block with its night flag on.
     if (!night_ && env0.size() >= 0x14) {
         Bytes lit(env0.begin(), env0.end());
         lit[0x11] = u8(lit[0x11] | 0x80);
-        m.car_lamps_lit.load(app.renderer(), &gpu, lit, course_->section(course::kSlotFlareShape));
+        m.car_lamps_lit.load(app.renderer(), &gpu, lit, flare);
     }
     if (setup.reflection && !course_->reflection_course().empty()) m.wet.load(gpu, *app.vfs(), course_->reflection_course(), env0, !(app.db() && app.db()->prologue()));
     if (setup.smoke) m.smoke.load(gpu, env0, course_->section(course::kSlotSmoke));

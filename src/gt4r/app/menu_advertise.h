@@ -1,7 +1,8 @@
 #pragma once
 
-// The pictures before the first menus (advertise/us/main.img, GT4FIRSTADVERTISE): the copyright
-// notice (texture 0) and "Sony Computer Entertainment America Presents" (texture 2), each in the
+// The pictures before the first menus (advertise/us/main.img, the Simplified Chinese release's advertise/cn/main.img,
+// GT4FIRSTADVERTISE): the copyright notice (texture 0) and "Sony Computer Entertainment America
+// Presents" (texture 2; the Simplified Chinese release's "Sony Computer Entertainment Inc. Presents"), each in the
 // middle of the 640 x 448 frame buffer on black, brightened in, held and darkened out
 // (DisplayAdvertiseImage, 0x109048 / 0x109080: 15 steps in, the seconds given x 30 steps held,
 // 15 steps out, a step every other field). docs/formats/menu.md "Before the menus".
@@ -11,6 +12,7 @@
 #include "formats/pcsx2_textures.h"
 #include "formats/tex1.h"
 #include "gt4r/app/app.h"
+#include "gt4r/disc/disc.h"
 
 #include <SDL3/SDL_render.h>
 
@@ -23,7 +25,8 @@ class MenuAdvertise {
 public:
     explicit MenuAdvertise(App& app) : app_(app) {
         try {
-            if (const std::optional<Bytes> f = app.vfs()->read("advertise/us/main.img"); f && gt3r::Tex1::is_tex1(*f)) {
+            const bool simplified_chinese = app.disc() && app.disc()->info().region == "cn"; // (0x68FC08 in SCCS-60002)
+            if (const std::optional<Bytes> f = app.vfs()->read(simplified_chinese ? "advertise/cn/main.img" : "advertise/us/main.img"); f && gt3r::Tex1::is_tex1(*f)) {
                 const gt3r::Tex1 set = gt3r::Tex1::parse(*f);
                 gt3r::GsMemory gs;
                 set.upload(*f, gs);

@@ -1033,7 +1033,7 @@ and `<language>_StrDB` of the menus' language (Prologue, Japan: `japanese`, "フ
 Portuguese ❓ `british`).
 
 **The release's region and language** (`DiscInfo::region` / `language`): `MSystem::GetRegionCode` answers "us" on
-SCUS-97328, "uk" on SCES-51719, "jp" on SCPS-17001 and Prologue (each program's own string, 0x68BB20 in the US one). The
+SCUS-97328, "uk" on SCES-51719, "jp" on SCPS-17001 and Prologue, "cn" on SCCS-60002, "tw" on SCAJ-30007 (each program's own string, 0x68BB20 in the US one, 0x68E9A0 in the Simplified Chinese release's). The
 projects' language folders are the release's: US, JP, or Europe's GB, FR, DE, IT, ES (with PT and DB, the text's ids,
 which the game never offers). The boot project loads the game first (`LoadRoot`); on "uk", when there is no game to load
 (or it cannot be read), it opens `LanguageRoot` (its `start_next`), five buttons; the one chosen calls `MSystem::SetLanguage` with its code (0x436170: the language index by the
@@ -1056,12 +1056,28 @@ English km/h with BHP and kgf.m (Arcade's OptionPopup offers it, `LanguageForUni
 times a second. ✔ Checked: Europe's language page, French menus after choosing Français, the British English Gran
 Turismo mode map (Europe's dealers' places), Japan's menus in Japanese with its kanji font.
 
+**The Simplified Chinese release** (SCCS-60002 v1.00): its program's region is "cn", its language CN (`projects/*/CN`), its card folder "BC" +
+the product (0x68E978), its zone 6 "CN" (0x435260; the table 0x625A08 has one more name than v1.01's), so the scripts load
+`CN_carlist`. Its fonts are `cn_system.fnt`, `cn_menu.kf` and `cn_race.kf` (0x108CE0, 0x108DD8). The database's names are the
+tables `CAR_NAME_chinese`, `CAR_VARIATION_chinese` and `COURSE_NAME_chinese` (its program's languages: japanese, american, chinese,
+0x6261E8). Units and prices are as other regions' (km/h, PS, kgf.m; no hundredfold), dates have the year first for Simplified Chinese too
+(0x48E6A0). `MSystem::GetMusicRegionCode` (0x1AC5D8), which Arcade's script asks, is this program's alone and answers a "cn" of its
+own (0x68E920). A Prologue or Gran Turismo 3 save is looked for under the Japanese names, as for every region but "us", "uk"
+and "kr".
+
+**The Traditional Chinese release** (SCAJ-30007 v1.01): its program is another build of Japan's. Its region is "tw" (0x682420), its
+language TW (`projects/*/TW`, set at 0x102760), its card folder "BI" + the product, its zone 1 "JP" as Japan's (0x42E7A8). Its fonts
+are `tw_system.fnt`, `tw_menu.kf` and `tw_race.kf`. The database's names are the `big5` tables. Prices are not
+shown a hundredfold (0x426F60 does so for "jp" alone). A label is looked for as it is, under "tw", then under "jp" (0x19E570).
+The units follow `language_for_unit`, as on Japan's disc.
+
 **Before the menus** (`app/menu_advertise.h`; GT4FIRSTADVERTISE::DisplayAdvertiseImage,
 0x108F78): `advertise/us/main.img`'s pictures in the middle of the frame buffer on black, each
 brightened in over 15 steps, held the seconds given x 30 steps and darkened out over 15 (a step
 every other field: 0x109048, 0x109080); the program's list (0x618700) holds texture 2 ("Sony
 Computer Entertainment America Presents", 3 s). The copyright notice (texture 0) before it is
 shown here for 1 s (❓ judged from the reference: about 2 s on screen; not found in the list).
+The Simplified Chinese program reads `advertise/cn/main.img`, the same four pictures with its own notice.
 Texture 1 is the Polyphony Digital logo, texture 3 a demo disc's notice. Here they are
 not shown: the game starts at the boot project (the Polyphony Digital logo); `GT4R_MENU=advertise=1` shows them first. The
 opening movie's page (`MovieRoot`) skips on Start alone; here any button is Start on it.
@@ -1101,7 +1117,7 @@ still, and takes the screen at once (❓ the program fades the page out in 0.25 
 - a code from U+0300 on is a double-byte character: the font's cell (+0x10 size, +0x12 offset,
   one more across after a glyph) from the language's double-byte font, then the font's wide
   step (+0x14, the cell's width in every font of both discs). The font: Gran Turismo 4 loads
-  `jp_menu.kf`, `kr_menu.kf` or `tw_menu.kf` by its region and none for the US and Europe
+  `jp_menu.kf`, `kr_menu.kf` or `tw_menu.kf` by its region (the Simplified Chinese program `cn_menu.kf` too) and none for the US and Europe
   (0x108D80; its race display `jp_race.kf`, `kr_race.kf` or `tw_race.kf` by the same choice);
   its system font is `system.fnt`, or Korea's `kr_system.fnt` and Taiwan's `tw_system.fnt` in its
   place (0x108CB8: the same ten fonts, other glyph pictures; `menu::system_font_path`); Prologue `unicode.kf` (languages 0, 8, 9) or `big5.kf` (10) (0x4439D8). The cell

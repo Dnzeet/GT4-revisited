@@ -216,6 +216,15 @@ SpecDb::SpecDb(Reader read, const Lister& list, std::string language) : read_(st
             break;
         }
     if (folder_.empty()) throw FormatError("This disc has no car database (specdb/).");
+    // Prologue's Traditional Chinese release has Japan's set and its own, and its start-up script takes its own (config-prologue:
+    // region "tw"): known by its narration, the release's alone.
+    if (const std::string own = "GT4_PROLOGUE_TW1000/"; prologue::is_prologue_folder(folder_)) {
+        const auto has = [&](const std::string& folder, const std::string& name) {
+            const std::vector<std::string> names = list(folder);
+            return std::find(names.begin(), names.end(), name) != names.end();
+        };
+        if (has("specdb", own) && has("narration", "tw/") && !has("narration", "jp/")) folder_ = "specdb/" + own;
+    }
     prologue_ = prologue::is_prologue_folder(folder_);
     for (const std::string& name : list(folder_))
         if (name.size() > 4 && name.compare(name.size() - 4, 4, ".dbt") == 0) names_.push_back(name.substr(0, name.size() - 4));

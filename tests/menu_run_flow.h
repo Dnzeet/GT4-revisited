@@ -43,8 +43,8 @@ struct Flow {
         config.program = [&d] { return d.read_program(); };
         // The disc's region and product (the program's zone: its lists of cars, EU_carlist on the European disc), and its own
         // language where the one asked for is not on it (the European disc's GB, the Japanese disc's JP for "US"), as the app's
-        // (Prologue's tests keep the region they were written with).
-        if (d.info().game == Game::GT4) config.region = d.info().region, config.product = d.info().product;
+        // (Prologue's tests keep the region they were written with, but for the Traditional Chinese release's).
+        if (d.info().game == Game::GT4 || d.info().region == "tw") config.region = d.info().region, config.product = d.info().product;
         if (!region.empty()) config.region = region;
         if (const std::vector<std::string> langs = menu::project_languages(config.list, "boot"); !langs.empty() && std::find(langs.begin(), langs.end(), config.language) == langs.end())
             config.language = std::find(langs.begin(), langs.end(), d.info().language) != langs.end() ? d.info().language : langs[0];

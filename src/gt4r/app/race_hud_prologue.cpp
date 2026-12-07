@@ -88,7 +88,7 @@ std::string time_text(s64 ms) {
 } // namespace
 
 struct PrologueHud::Impl {
-    std::map<std::string, std::string> short_names; // a car's label -> CAR_NAME_japanese's short name (+0x0C: Prologue's own +0x04)
+    std::map<std::string, std::string> short_names; // a car's label -> CAR_NAME_<the disc's language>'s short name (+0x0C: Prologue's own +0x04)
     // The double-byte font of the disc's Japanese (unicode.kf), for kana and kanji in a text; one picture per cell (few are drawn).
     std::optional<menu::KanjiFont> kanji;
     std::map<std::string, menu::FontSpacing> spacing; // system.fnt's (the double-byte step)
@@ -325,11 +325,13 @@ PrologueHud::PrologueHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>
     if (!vfs || !app.disc()) return;
     Impl& m = *impl_;
     m.r = app.renderer();
-    // The replay's car names (0x4087A8: table 35's row by the car's id, its short name; 🔎 the language's table taken as the disc's,
-    // Japanese: every short name of CAR_NAME_american is " ").
+    // The replay's car names (0x4087A8: table 35's row by the car's id, its short name; 🔎 the language's table taken as the disc's:
+    // every short name of CAR_NAME_american is " ").
+    const bool chinese = app.disc()->info().region == "tw"; // (SCAJ-20066: "big5" 0x4804A0, race/TW, raceTW.rt2, big5.kf)
+    const std::string language = chinese ? "TW" : "JP";
     if (db::SpecDb* sdb = app.db()) try {
-            const db::Table* t = sdb->table("CAR_NAME_japanese");
-            const db::Strings* pool = sdb->strings("japanese_StrDB");
+            const db::Table* t = sdb->table(chinese ? "CAR_NAME_big5" : "CAR_NAME_japanese");
+            const db::Strings* pool = sdb->strings(chinese ? "big5_StrDB" : "japanese_StrDB");
             if (t && pool)
                 for (const db::CarEntry& c : sdb->cars())
                     if (const ByteSpan row = t->row(c.id); row.size() >= 16) m.short_names[c.label] = pool->at(rd32(row, 12));
@@ -338,8 +340,8 @@ PrologueHud::PrologueHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>
     try {
         const std::optional<Bytes> modes = vfs->read("database/racemode_e3.db"), rows = vfs->read("database/racedetail_e3.db");
         std::optional<Bytes> file;
-        for (const char* region : {"JP", "US", "BR"})
-            if (!file) file = vfs->read(std::string("race/") + region + "/display/display.imgs");
+        for (const std::string& region : {language, std::string("JP"), std::string("US"), std::string("BR")})
+            if (!file) file = vfs->read("race/" + region + "/display/display.imgs");
         if (!modes || !rows || !file || !gt3r::menu::Imgs::is_imgs(*file)) return;
         const gt3r::menu::Imgs imgs = gt3r::menu::Imgs::parse(*file);
         for (size_t i = 0; i < imgs.entries.size(); ++i) {
@@ -349,14 +351,14 @@ PrologueHud::PrologueHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>
         if (const int at = imgs.find("prius_monitor"); at >= 0) m.load_monitor(imgs.set(*file, size_t(at)));
         if (const std::optional<Bytes> f = vfs->read("font/race.fnt")) m.fonts = menu::read_fonts(*f);
         if (const std::optional<Bytes> f = vfs->read("font/system.fnt")) m.more_fonts = menu::read_fonts(*f), m.spacing = menu::read_font_spacing(*f); // (sw_*)
-        for (const std::string& path : menu::kanji_font_paths("JP"))
+        for (const std::string& path : menu::kanji_font_paths(language))
             if (const std::optional<Bytes> f = vfs->read(path); f && !m.kanji) try {
                     m.kanji = menu::KanjiFont::parse(*f);
                 } catch (const std::exception&) {
                 }
         for (const gt3r::text::FontFile* file : {&m.fonts, &m.more_fonts})
             for (const gt3r::text::LatinFont& f : file->fonts) m.font_by_name.emplace(f.name, &f);
-        if (const std::optional<Bytes> t = vfs->read("rtext/raceJP.rt2"); t && menu::TextTable::is_table(*t)) {
+        if (const std::optional<Bytes> t = vfs->read("rtext/race" + language + ".rt2"); t && menu::TextTable::is_table(*t)) {
             const menu::TextTable table = menu::TextTable::parse(*t);
             if (const auto* page = table.page("RaceDisplay"))
                 for (const auto& [key, word] : *page) m.words[key] = word;

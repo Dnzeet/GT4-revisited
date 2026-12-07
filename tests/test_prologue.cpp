@@ -22,6 +22,7 @@
 #include "gt4r/sim/session.h"
 
 #include "gt4r/race/gadgets.h"
+#include "race/lamp_glows.h"
 #include "gt4r/race/sections.h"
 #include "gt4r/race/strobe.h"
 #include "gt4r/sim/ai/demo_driver.h"
@@ -39,6 +40,13 @@ namespace {
 Disc* prologue_disc() {
     for (Disc* d : test::reference_discs())
         if (d->info().game == Game::Prologue) return d;
+    return nullptr;
+}
+
+// Japan's: the tests that run its program's own routines, at its addresses.
+Disc* prologue_program_disc() {
+    for (Disc* d : test::reference_discs())
+        if (d->info().serial == "SCPS_150.55") return d;
     return nullptr;
 }
 
@@ -115,13 +123,25 @@ TEST(prologue_plain_table) {
     CHECK(db::prologue::file_name("VARIATIONjapanese") == "VARIATION" && db::prologue::file_name("CHASSIS") == "CHASSIS");
 }
 
+// The lamps' glow meshes: the disc's race/flare.bin (the courses' slot 37, Gran Turismo 4's place for them, is a driver set).
+TEST(disc_prologue_lamp_glow_meshes) {
+    Disc* disc = prologue_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
+    const gt3r::Volume::Entry* e = disc->volume().find("race/flare.bin");
+    CHECK(e != nullptr);
+    if (!e) return;
+    const std::vector<gt3r::race::Flare::Mesh> m = gt3r::race::Flare::parse(disc->volume().read(*e));
+    CHECK(m.size() == 3 && m[0].verts.size() == 64 && m[1].verts.size() == 64 && m[2].verts.size() == 30);
+}
+
 // The database: every table, the cars with their models on the disc and their names, and the parts'
 // rows in Gran Turismo 4's columns, so a car's specification builds.
 TEST(disc_prologue_database) {
     Disc* disc = prologue_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
     db::SpecDb sdb = open_db(*disc);
-    CHECK(sdb.prologue() && sdb.folder() == "specdb/GT4_PROLOGUE1000/");
+    const bool chinese = disc->info().region == "tw"; // (SCAJ-20066: its own set, with the Chinese names' three tables more)
+    CHECK(sdb.prologue() && sdb.folder() == (chinese ? "specdb/GT4_PROLOGUE_TW1000/" : "specdb/GT4_PROLOGUE1000/"));
     size_t rows = 0;
     for (const std::string& n : sdb.table_names()) {
         const db::Table* t = sdb.table(n);
@@ -129,7 +149,7 @@ TEST(disc_prologue_database) {
         if (t) rows += t->size();
     }
     std::printf("  %zu tables, %zu rows\n", sdb.table_names().size(), rows);
-    CHECK(sdb.table_names().size() == 42 && rows > 3000);
+    CHECK(sdb.table_names().size() == (chinese ? 45u : 42u) && rows > 3000);
     // The labels' table ids are Gran Turismo 4's.
     CHECK(sdb.labels("TIRESIZE") && sdb.labels("TIRESIZE")->table_id == 31);
     CHECK(sdb.labels("DEFAULT_PARTS") && sdb.labels("DEFAULT_PARTS")->table_id == 36);
@@ -294,8 +314,8 @@ TEST(disc_prologue_race) {
 #include "prologue_taps.h"
 
 TEST(disc_prologue_step_routines_equal) {
-    Disc* disc = prologue_disc();
-    if (!disc) SKIP("no Prologue disc");
+    Disc* disc = prologue_program_disc();
+    if (!disc) SKIP("needs Gran Turismo 4 Prologue (Japan), SCPS-15055 (GT4R_DISC)");
     for (const char* which : {"engine", "prologue", "input"}) {
         std::string err;
         const std::vector<diff::prologue::PTapStat> stats = diff::prologue::check(*disc, "tsukuba", "civic_r_98", 1200, which, err);
@@ -442,8 +462,8 @@ TEST(disc_prologue_license_goal) {
 #include "prologue_race.h"
 
 TEST(disc_prologue_converter_equal) {
-    Disc* disc = prologue_disc();
-    if (!disc) SKIP("no Prologue disc");
+    Disc* disc = prologue_program_disc();
+    if (!disc) SKIP("needs Gran Turismo 4 Prologue (Japan), SCPS-15055 (GT4R_DISC)");
     const diff::prologue::ConvertStats st = diff::prologue::convert_compare(*disc, "tsukuba", "civic_r_98", false);
     std::printf("  %d cars: %d blocks, %d specs equal; the race's start's values %s\n", st.cars, st.equal_blocks, st.equal_specs,
                 st.race_start_equal ? "equal" : "differ");
@@ -460,16 +480,16 @@ TEST(disc_prologue_converter_equal) {
 
 // The pass codes (menu/prologue_passcode.h): the program's 0x1A31A0 in the interpreter against ours on 64 sets of fields.
 TEST(disc_prologue_pass_codes_equal) {
-    Disc* disc = prologue_disc();
-    if (!disc) SKIP("no Prologue disc");
+    Disc* disc = prologue_program_disc();
+    if (!disc) SKIP("needs Gran Turismo 4 Prologue (Japan), SCPS-15055 (GT4R_DISC)");
     CHECK(diff::prologue::run_passcode(*disc, 64));
 }
 
 // Phase 14 (0x3DC1C8) in a race of three cars, the program's own computer drivers driving two: the cars' slipstream (and
 // every other field but the drivers' zone cells and contact) equal to the engine's pairs pass, which the session runs.
 TEST(disc_prologue_pairs_pass_equal) {
-    Disc* disc = prologue_disc();
-    if (!disc) SKIP("no Prologue disc");
+    Disc* disc = prologue_program_disc();
+    if (!disc) SKIP("needs Gran Turismo 4 Prologue (Japan), SCPS-15055 (GT4R_DISC)");
     const diff::prologue::NearStats s = diff::prologue::near_check(*disc, "L_fisco6", "impreza_wrc_03,impreza_wrc_03,impreza_wrc_03", 2000, false);
     std::printf("  %llu car records, %llu equal, %llu with a slipstream\n", (unsigned long long)s.records, (unsigned long long)s.clean,
                 (unsigned long long)s.with_slip);
@@ -485,8 +505,8 @@ TEST(disc_prologue_pairs_pass_equal) {
 // call of each of its driver routines ours on the record as the program has it (gt4r_diff prologue-ai): a standing start's hold,
 // the cars told to stop (braking to a stand, then parked); and on Midfield the stop line (the cars asked onto it at once).
 TEST(disc_prologue_drivers_equal) {
-    Disc* disc = prologue_disc();
-    if (!disc) SKIP("no Prologue disc");
+    Disc* disc = prologue_program_disc();
+    if (!disc) SKIP("needs Gran Turismo 4 Prologue (Japan), SCPS-15055 (GT4R_DISC)");
     const auto check = [&](const char* course, const char* cars, int steps, const diff::prologue::AiOptions& o, std::initializer_list<const char*> used) {
         std::string err;
         const std::vector<diff::prologue::AiCount> n = diff::prologue::ai_run(*disc, course, cars, steps, o, false, err);
@@ -648,8 +668,8 @@ TEST(disc_prologue_start_camera) {
 // record equal but the flaps (the shared random stream), the steering force and rumble (not run), the distance along the
 // course, the lap's and the drivers' words, and the view's pitch lag.
 TEST(disc_prologue_whole_step_equal) {
-    Disc* disc = prologue_disc();
-    if (!disc) SKIP("no Prologue disc");
+    Disc* disc = prologue_program_disc();
+    if (!disc) SKIP("needs Gran Turismo 4 Prologue (Japan), SCPS-15055 (GT4R_DISC)");
     std::vector<std::string> fields;
     CHECK(diff::prologue::whole_step_fields(*disc, "tsukuba", "civic_r_98", 1200, fields));
     static const std::set<std::string> kKnown = {"steer_force", "ffb", "lag_pitch_diff", "lag_heading_diff", "f3e4", "prev.f3e4", "laps", "x535", "x51c", "feedback", "hit_part"};
@@ -665,8 +685,8 @@ TEST(disc_prologue_whole_step_equal) {
 // any), the class grips; a single race has its wear rules on, a lesson not. The automatic gearbox's settings are the
 // controller settings' +0x08 .. +0x0B (0x3CD6B8 reads them there).
 TEST(disc_prologue_race_start_tables) {
-    Disc* disc = prologue_disc();
-    if (!disc) SKIP("no Prologue disc");
+    Disc* disc = prologue_program_disc();
+    if (!disc) SKIP("needs Gran Turismo 4 Prologue (Japan), SCPS-15055 (GT4R_DISC)");
     const auto st = diff::prologue::start_tables_check(*disc, true);
     std::printf("  %d of %d values equal %s\n", st.equal, st.checks, st.err.c_str());
     CHECK(st.err.empty());

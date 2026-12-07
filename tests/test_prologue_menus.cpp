@@ -84,7 +84,7 @@ TEST(disc_prologue_menu_flow) {
     Disc* disc = prologue_menu_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
     {
-        Flow f(*disc, "JP");
+        Flow f(*disc, disc->info().language);
         f.rt->game().card.connected = false;
         f.rt->boot();
         f.rt->start_project("prologue");
@@ -115,7 +115,7 @@ TEST(disc_prologue_menu_flow) {
         CHECK(f.clean());
     }
     {
-        Flow f(*disc, "JP");
+        Flow f(*disc, disc->info().language);
         f.rt->game().card.connected = false;
         f.rt->boot();
         f.rt->start_project("prologue_arcade");
@@ -238,7 +238,7 @@ TEST(prologue_license_points) {
 TEST(disc_prologue_license_record) {
     Disc* disc = prologue_menu_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
-    Flow f(*disc, "JP");
+    Flow f(*disc, disc->info().language);
     f.rt->game().card.connected = false;
     f.rt->boot();
     script::Vm& vm = f.rt->vm();
@@ -369,7 +369,7 @@ TEST(disc_prologue_model_streams) {
 TEST(disc_prologue_school_lessons) {
     Disc* disc = prologue_menu_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
-    Flow f(*disc, "JP");
+    Flow f(*disc, disc->info().language);
     f.rt->game().card.connected = false;
     f.rt->boot();
     f.rt->start_project("prologue");
@@ -488,7 +488,7 @@ TEST(disc_prologue_school_lessons) {
     CHECK(call(lic, "getDetailCount", {script::Value::string("bronze")}).i == 46);
     // The record saved and read back into a new game: every lesson still passed and its sign open.
     const std::vector<u8> bytes = menu::prologue_license_units(*vm.lookup("game").as<menu::Object>());
-    Flow again(*disc, "JP");
+    Flow again(*disc, disc->info().language);
     again.rt->game().card.connected = false;
     again.rt->boot();
     script::Vm& vm2 = again.rt->vm();
@@ -515,7 +515,7 @@ TEST(disc_prologue_school_lessons) {
 TEST(disc_prologue_title_timeout) {
     Disc* disc = prologue_menu_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
-    Flow f(*disc, "JP");
+    Flow f(*disc, disc->info().language);
     f.rt->game().card.connected = false;
     f.rt->boot();
     f.rt->start_project("prologue");

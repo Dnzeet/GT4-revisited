@@ -397,9 +397,9 @@ public:
     void set_driving_line(bool on) { course_->set_driving_line(on); } // (a license test's)
     void load_driving_line(ByteSpan set, const std::string& name); // (a Gran Turismo 4 test's own)
     void set_cars_hidden(bool on) { cars_hidden_ = on; } // (a lesson's guide film: the course alone)
-    // The best lap's ghost (screen_race.cpp): the player's car once more, drawn see-through at a state of its own, no shadow,
-    // no driver, no sound; none: not drawn.
-    void set_ghost(const std::optional<race::CarState>& state, float alpha) { ghost_state_ = state, ghost_alpha_ = alpha; }
+    // The best lap's ghost (screen_race.cpp): the player's car once more, drawn see-through with its shadow at a state of its own,
+    // no driver, no sound; none: not drawn. `share`: of the pixels, where half of their samples cannot be drawn.
+    void set_ghost(const std::optional<race::CarState>& state, float share) { ghost_state_ = state, ghost_share_ = share; }
     // One frame: `cars` as seen from `pose`; `focus`: the car the view is about (its surroundings
     // make the cars' reflection picture); `hidden`: a car whose body is not drawn (the in-car
     // view's own), -1 for none. `half`: one of the two views of a split screen (0 and 1: the several-view draw
@@ -637,7 +637,7 @@ private:
     bool bspec_driven_ = false;               // a B-spec driver drove the player's car (its record set)
     bool computer_player_ = false, cars_hidden_ = false;
     std::optional<race::CarState> ghost_state_; // set_ghost
-    float ghost_alpha_ = 0.5f;
+    float ghost_share_ = 0.5f;
     std::vector<bool> ended_; // the cars whose run is over (finish_car)
     float player_ps_ = 0;
     std::unique_ptr<race::StartCourse> start_course_;

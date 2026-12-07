@@ -628,7 +628,12 @@ TEST(mod_car_default_wheel) {
     std::vector<std::string> warnings;
     const std::string text = std::string(kCar) + "\n[model]\nwheel = test_f40_rim\n";
     CHECK(db::parse_mod_car(text, &error, &warnings));
-    CHECK(warnings.size() == 1); // only [wobble], no obsolete unsupported-wheel warning
+    for (const std::string& w : warnings) CHECK(w.find("wheel") == std::string::npos);
+    // A label that is not a wheel label is dropped with a warning: the body car's wheels.
+    std::vector<std::string> bad_warnings;
+    const std::optional<db::ModCarDef> bad = db::parse_mod_car(std::string(kCar) + "\n[model]\nwheel = ../My-Rim\n", &error, &bad_warnings);
+    CHECK(bad && bad->wheel.empty());
+    CHECK(std::any_of(bad_warnings.begin(), bad_warnings.end(), [](const std::string& w) { return w.find("[model] wheel") != std::string::npos; }));
     db::SpecDb sdb = open_db(*disc, write_car("wheel_default.ini", text));
     CHECK(sdb.mod_cars().def("gt4r_test_coupe_26"));
     CHECK(race::mod_car_wheel(sdb, "gt4r_test_coupe_26") == "test_f40_rim");

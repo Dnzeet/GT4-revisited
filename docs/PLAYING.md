@@ -295,7 +295,7 @@ thumb = images/thumb.png     ; the car's icon (the car strips, Car database, sav
 file = models/my_coupe.glb   ; a body of its own (binary glTF, as GT3 Revisited's MODDING.md "Car models" says); also
                              ;   menu = (the dealers' and showrooms'), race =, day =, eve =, night = (a race's by the time
                              ;   of day), each falling back to the others; lower_mm = moves it down
-wheel = my_rim              ; optional: default rim, a disc wheel or enabled wheel pack label
+wheel = my_rim               ; optional: default rim, a disc wheel or enabled wheel pack label
 [lamps]                      ; a body of its own's lamp glows (below)
 head = 0.62 0.62 2.07, -0.62 0.62 2.07
 tail = 0.62 0.86 -2.08, -0.62 0.86 -2.08
@@ -312,8 +312,9 @@ The car is made of the donor's rows of the game's own database (docs/formats/dat
 is sold, tuned, saved and replayed as the game's own cars are; it is drawn with its body car's model stretched to its
 length, wheelbase, width and height (the wheel arches over its wheels), or with a body of its own in that model's place
 (the body car's wheels unless `[model] wheel` chooses a rim, lamp glows unless `[lamps]` places them, shadow, driver and
-camera places; glTF's metres, +Y up, the car facing +Z, the origin on the ground at the wheelbase's middle; materials by name as GT3 Revisited reads them, the paint ones in the [paints]
-color chosen), and with its body car's pictures or the mod's.
+camera places; glTF's meters, +Y up, the car facing +Z, the origin on the ground at the wheelbase's middle; materials
+by name as GT3 Revisited reads them, the paint ones in the [paints] color chosen), and with its body car's pictures or
+the mod's.
 
 A mod car can choose its default rim with `[model] wheel = <label>`: a wheel from the disc or an enabled wheel pack.
 The menus and races use it when no other wheel is fitted; a wheel selected in GT Auto or for a race entry takes

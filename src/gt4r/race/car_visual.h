@@ -51,6 +51,9 @@ struct Gt3NearWheels {
     std::array<gt3r::scene::Model, 4> rim, tire, race_rim;
 };
 Gt3NearWheels gt3_near_wheels(ByteSpan car_file, ByteSpan menu_file, const gt3r::WheelSpec& spec, const std::string& name);
+// A rim or tire of gt3_near_wheels moved from about the hub's center in meters (a right wheel turned half round about y) to the
+// wheel's frame: units of the rim's radius, the outer face at x = 0 (the tire's `width` in meters).
+void gt3_hub_to_wheel(gt3r::scene::Model& m, bool right, float width, float rim_radius);
 
 class CarVisual {
 public:

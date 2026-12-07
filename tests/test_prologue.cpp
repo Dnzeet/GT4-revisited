@@ -28,6 +28,8 @@
 #include "gt4r/sim/ai/entrant.h"
 #include "gt4r/sim/ai/grid.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <set>
@@ -111,6 +113,7 @@ TEST(disc_prologue_showroom_wheels) {
         return n;
     };
     size_t cars = 0, without = 0, finer = 0, race = 0, near = 0;
+    float lo = 1e9f, hi = -1e9f, deep = 0, wide = 0, apart = 0; // (in the wheel's frame: the rims' faces along the axle, their radii)
     std::set<std::string> seen;
     for (const db::CarEntry& c : sdb.cars()) {
         if (!seen.insert(c.model).second) continue;
@@ -126,11 +129,28 @@ TEST(disc_prologue_showroom_wheels) {
         }
         ++cars;
         bool whole = true;
+        std::array<gt3r::race::RimDisc, 4> placed{};
         for (size_t k = 0; k < 4; ++k) {
-            whole &= triangles(w.rim[k]) > 0 && triangles(w.tire[k]) > 0;
+            whole &= triangles(w.rim[k]) > 0 && triangles(w.tire[k]) > 0 && triangles(w.race_rim[k]) > 0;
             // About the hub, inside the tire.
             const gt3r::race::RimDisc d = gt3r::race::rim_disc(w.rim[k]);
             whole &= d.radius > 0.1f && d.radius < 0.3f && d.min_x > -0.2f && d.max_x < 0.2f;
+            // In the wheel's frame (gt3_hub_to_wheel, as the race draws it), in units of the rim's radius: the outer face near
+            // x = 0 (this made-up tire is narrower than some rims), the rim reaching inward and about its own radius.
+            const size_t a = k / 2;
+            const float rr = ws.radius[a] - 0.75f * ws.sidewall[a];
+            gt3r::scene::Model m = w.rim[k];
+            race::gt3_hub_to_wheel(m, (k & 1) != 0, ws.width[a], rr);
+            const gt3r::race::RimDisc f = gt3r::race::rim_disc(m);
+            whole &= std::abs(f.min_x) < 0.3f && f.max_x > f.min_x && f.max_x < 1.2f && f.radius > 0.6f && f.radius < 1.1f;
+            lo = std::min(lo, f.min_x), hi = std::max(hi, f.min_x), deep = std::max(deep, f.max_x), wide = std::max(wide, f.radius);
+            placed[k] = f;
+        }
+        // A right wheel as its left one, mirrored.
+        for (size_t a = 0; a < 2; ++a) {
+            const gt3r::race::RimDisc &l = placed[2 * a], &r = placed[2 * a + 1];
+            whole &= std::abs(l.min_x - r.min_x) < 0.02f && std::abs(l.max_x - r.max_x) < 0.02f;
+            apart = std::max({apart, std::abs(l.min_x - r.min_x), std::abs(l.max_x - r.max_x)});
         }
         CHECK(whole);
         if (!whole) std::printf("  %s: not whole\n", c.model.c_str());
@@ -138,6 +158,7 @@ TEST(disc_prologue_showroom_wheels) {
         race += triangles(w.race_rim[0]), near += triangles(w.rim[0]);
     }
     std::printf("  %zu cars, %zu with a finer showroom rim; triangles a rim: race %zu, showroom %zu\n", cars, finer, race / std::max<size_t>(cars, 1), near / std::max<size_t>(cars, 1));
+    std::printf("  in the wheel's frame: outer faces at x %.3f .. %.3f, inner up to %.3f, radius up to %.3f; left and right apart %.4f\n", lo, hi, deep, wide, apart);
     CHECK(cars > 70 && without <= 1 && finer == cars);
 }
 

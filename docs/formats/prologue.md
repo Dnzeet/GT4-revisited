@@ -157,7 +157,8 @@ glow at FIX = 128 x heat^2 x the course's gain (🔎 the gain the race gives Gra
 own source of it not followed). Picture: `~/gt4re-out/prologue8/shots/cmpwb.png` (the Impreza's front wheel without and with).
 **Showroom wheels in races** (ours, [model.md](model.md)): the nearest level's rims and tires are those of the car's showroom file
 (`car/menu/<model>`, its `GTTW` and `GTTR`), built by the shared engine (`CarModelOptions::showroom_car`; `race::gt3_near_wheels`)
-and drawn as Gran Turismo 4's are, blurred as they turn; the farther levels keep the race's. A rim has about 1,610 triangles for the race's
+and drawn as Gran Turismo 4's are, blurred as they turn; the farther levels keep the race's. They keep their own colors: the
+race wheel's colors are not laid over them as they are over Gran Turismo 4's (`race/rim_texture_transfer.h`). A rim has about 1,610 triangles for the race's
 153. The brake parts are moved in behind a rim deeper than the race's (`brake_record_behind_rim`). `toyt0030`'s showroom file
 has no wheels: it keeps the race's.
 **Camera mounts** ✔: the info block's +0x68 count and +0x6C offset, 0x40 bytes each (20 on every car looked at), their first 0x20

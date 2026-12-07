@@ -37,17 +37,15 @@ Bytes with_info_named(ByteSpan file) {
 
 constexpr const char* kWheel[4] = {"wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"};
 
-// From about the hub's center in meters (the engine turned a right wheel half round about y) to the wheel's frame: units of the
-// rim's radius, the outer face at x = 0.
-void hub_to_wheel(scene::Model& m, bool right, float width, float rim_radius) {
+} // namespace
+
+void gt3_hub_to_wheel(scene::Model& m, bool right, float width, float rim_radius) {
     for (scene::Mesh& mesh : m.meshes)
         for (scene::Vertex& v : mesh.vertices) {
             if (right) v.pos[0] = -v.pos[0], v.pos[2] = -v.pos[2], v.normal[0] = -v.normal[0], v.normal[2] = -v.normal[2];
             v.pos[0] = (v.pos[0] + 0.5f * width) / rim_radius, v.pos[1] /= rim_radius, v.pos[2] /= rim_radius;
         }
 }
-
-} // namespace
 
 Gt3NearWheels gt3_near_wheels(ByteSpan car_file, ByteSpan menu_file, const gt3r::WheelSpec& spec, const std::string& name) {
     Gt3NearWheels out;
@@ -184,7 +182,7 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
                 const int axle = w / 2;
                 scene::Model rim = near.rim[size_t(w)], tire = near.tire[size_t(w)], both;
                 both.name = name + "/showroom_wheel";
-                for (scene::Model* m : {&rim, &tire}) hub_to_wheel(*m, (w & 1) != 0, ws.width[axle], spec_.rim_radius[axle]);
+                for (scene::Model* m : {&rim, &tire}) gt3_hub_to_wheel(*m, (w & 1) != 0, ws.width[axle], spec_.rim_radius[axle]);
                 // The spin blur's filter masks, half a centimeter beyond the rim (as Gran Turismo 4's cars').
                 const gt3r::race::RimDisc disc = gt3r::race::rim_disc(rim);
                 const gt3r::race::TyreRing ring = gt3r::race::tyre_inner_ring(tire);

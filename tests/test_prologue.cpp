@@ -96,6 +96,51 @@ TEST(disc_prologue_brake_parts) {
     CHECK(cars > 70 && with_parts == cars);
 }
 
+// Showroom wheels in races: each car's showroom file gives four rims and tires, the rims with more to them than the race's.
+TEST(disc_prologue_showroom_wheels) {
+    Disc* disc = prologue_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
+    gt3r::Volume& vol = disc->volume();
+    db::SpecDb sdb = open_db(*disc);
+    gt3r::WheelSpec ws;
+    ws.wheelbase = 2.5f;
+    for (int a = 0; a < 2; ++a) ws.track[a] = 1.5f, ws.width[a] = 0.2f, ws.radius[a] = 0.3f, ws.sidewall[a] = 0.1f;
+    const auto triangles = [](const gt3r::scene::Model& m) {
+        size_t n = 0;
+        for (const gt3r::scene::Mesh& mesh : m.meshes) n += mesh.indices.size() / 3;
+        return n;
+    };
+    size_t cars = 0, without = 0, finer = 0, race = 0, near = 0;
+    std::set<std::string> seen;
+    for (const db::CarEntry& c : sdb.cars()) {
+        if (!seen.insert(c.model).second) continue;
+        const gt3r::Volume::Entry *e = vol.find("car/lod/" + c.model), *me = vol.find("car/menu/" + c.model);
+        if (!e || !me) continue;
+        const Bytes file = vol.read(*e), menu = vol.read(*me);
+        if (!race::CarVisual::is_gt3_car(file)) continue;
+        const race::Gt3NearWheels w = race::gt3_near_wheels(file, menu, ws, c.model);
+        if (!race::CarVisual::is_gt3_car(menu)) { // (toyt0030's showroom file has no wheels: the race's stay)
+            ++without;
+            CHECK(w.rim[0].meshes.empty());
+            continue;
+        }
+        ++cars;
+        bool whole = true;
+        for (size_t k = 0; k < 4; ++k) {
+            whole &= triangles(w.rim[k]) > 0 && triangles(w.tire[k]) > 0;
+            // About the hub, inside the tire.
+            const gt3r::race::RimDisc d = gt3r::race::rim_disc(w.rim[k]);
+            whole &= d.radius > 0.1f && d.radius < 0.3f && d.min_x > -0.2f && d.max_x < 0.2f;
+        }
+        CHECK(whole);
+        if (!whole) std::printf("  %s: not whole\n", c.model.c_str());
+        finer += triangles(w.rim[0]) > triangles(w.race_rim[0]);
+        race += triangles(w.race_rim[0]), near += triangles(w.rim[0]);
+    }
+    std::printf("  %zu cars, %zu with a finer showroom rim; triangles a rim: race %zu, showroom %zu\n", cars, finer, race / std::max<size_t>(cars, 1), near / std::max<size_t>(cars, 1));
+    CHECK(cars > 70 && without <= 1 && finer == cars);
+}
+
 // A table stored plain, as Prologue's are: the rows at their offsets, every one read.
 TEST(prologue_plain_table) {
     Bytes f(0x10 + 2 * 8 + 2 * 16);

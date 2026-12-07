@@ -1174,13 +1174,17 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
         if (gt3_file_) {
             bool parts = false;
             if (gt3_brakes_shown(s, w, eye, view, parts)) {
-                if (parts && brakes_[size_t(w)]) {
-                    render::DrawItem it{brakes_[size_t(w)].get(), wheel_frame(s, spec_, w), 0};
+                // (behind a showroom rim, the parts moved in for it)
+                const bool near = lod == 0 && showroom_wheels_[size_t(w)];
+                const render::GpuModel* brake = near && showroom_brakes_[size_t(w)] ? showroom_brakes_[size_t(w)].get() : brakes_[size_t(w)].get();
+                const render::GpuModel* hot = near && showroom_glows_[size_t(w)] ? showroom_glows_[size_t(w)].get() : glows_[size_t(w)].get();
+                if (parts && brake) {
+                    render::DrawItem it{brake, wheel_frame(s, spec_, w), 0};
                     it.in_order = true;
                     items.push_back(it);
                 }
-                if (const float fix = gt3r::brake_glow_fix(s.wheels[w].brake_heat, glow_gain_); fix > 0 && glows_[size_t(w)]) {
-                    render::DrawItem it{glows_[size_t(w)].get(), wheel_frame(s, spec_, w) * render::rotate_x(-s.wheels[w].spin), 0};
+                if (const float fix = gt3r::brake_glow_fix(s.wheels[w].brake_heat, glow_gain_); fix > 0 && hot) {
+                    render::DrawItem it{hot, wheel_frame(s, spec_, w) * render::rotate_x(-s.wheels[w].spin), 0};
                     it.tint = fix, it.no_fog = true;
                     items.push_back(it);
                 }

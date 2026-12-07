@@ -155,6 +155,11 @@ has both axles' parts; 149 axles a caliper, 150 a glowing rotor (test `disc_prol
 parts in each wheel's frame (`CarVisual::build_gt3`), drawn while the eye is outboard of the wheel's face on levels 0 and 1, the
 glow at FIX = 128 x heat^2 x the course's gain (🔎 the gain the race gives Gran Turismo 4's cars, Env0 +0x4C / +0x38: Prologue's
 own source of it not followed). Picture: `~/gt4re-out/prologue8/shots/cmpwb.png` (the Impreza's front wheel without and with).
+**Showroom wheels in races** (ours, [model.md](model.md)): the nearest level's rims and tires are those of the car's showroom file
+(`car/menu/<model>`, its `GTTW` and `GTTR`), built by the shared engine (`CarModelOptions::showroom_car`; `race::gt3_near_wheels`)
+and drawn as Gran Turismo 4's are, blurred as they turn; the farther levels keep the race's. A rim has about 1,610 triangles for the race's
+153. The brake parts are moved in behind a rim deeper than the race's (`brake_record_behind_rim`). `toyt0030`'s showroom file
+has no wheels: it keeps the race's.
 **Camera mounts** ✔: the info block's +0x68 count and +0x6C offset, 0x40 bytes each (20 on every car looked at), their first 0x20
 bytes Gran Turismo 4's mount record (the place with y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
 flags: mount 0 the in-car view 0xD, 1 the chase view 0xA, 2 unused, 3 .. the replay's on-board places 0xF); the program's

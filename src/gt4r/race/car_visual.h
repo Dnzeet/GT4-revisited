@@ -7,6 +7,7 @@
 
 #include "gt4r/base/types.h"
 #include "gt4r/formats/model/car_model.h"
+#include "formats/model/car_model.h"
 #include "gt4r/race/car_light.h"
 #include "gt4r/race/car_spec.h"
 #include "gt4r/race/drive_camera.h"
@@ -43,6 +44,14 @@ int prologue_wheel_detail(float proj_x, float bound_radius, float depth);
 // The body alone stands in the way: a point the tire covers counts as seen. No body or no disc: not hidden.
 bool rim_hidden(const gt3r::race::Occluder& body, const gt3r::race::RimDisc& disc, const render::Mat4& rim_to_body, const render::Vec3& eye);
 
+// Showroom wheels for a car file in Gran Turismo 3's layout (Prologue's): each wheel's nearest rim and tire from its showroom
+// file (`menu_file`, car/menu/<model>), and the race rim they stand in for, in meters about the hub's center (a right
+// wheel's outer face towards +x). Empty models when `menu_file` is no such file. Throws FormatError.
+struct Gt3NearWheels {
+    std::array<gt3r::scene::Model, 4> rim, tire, race_rim;
+};
+Gt3NearWheels gt3_near_wheels(ByteSpan car_file, ByteSpan menu_file, const gt3r::WheelSpec& spec, const std::string& name);
+
 class CarVisual {
 public:
     struct Options {
@@ -55,7 +64,8 @@ public:
         // Showroom wheels in races ([video] showroom_wheels, ours): the nearest level's wheels and tires are the showroom
         // model's (`showroom_car`, car/menu/<model>: its wheel set and tire sets), a fitted wheel's `showroom_wheel`
         // (wheel/menu/<label>) in place of its wheel set; the farther level keeps the race's. A fitted wheel without a
-        // showroom file keeps the race's wheel set. A spinning showroom rim is blurred by turned copies of itself
+        // showroom file keeps the race's wheel set. Prologue's cars take the rim and tire of theirs (Gran Turismo 3's
+        // layout, gt3_near_wheels). A spinning showroom rim is blurred by turned copies of itself
         // (render::DrawItem::spin_turn). Empty `showroom_car`: the race's wheels at every level.
         ByteSpan showroom_car;
         ByteSpan showroom_wheel;
@@ -244,6 +254,8 @@ private:
     std::array<std::unique_ptr<render::GpuModel>, 2> body_;        // [brake lamps lit]
     std::array<std::unique_ptr<render::GpuModel>, 4> brakes_;      // the brake parts per wheel
     std::array<std::unique_ptr<render::GpuModel>, 4> glows_;       // their glow: the added shapes, drawn at the heat's strength
+    // Prologue's cars with showroom wheels: the parts moved in behind a rim deeper than the race's (none: brakes_, glows_).
+    std::array<std::unique_ptr<render::GpuModel>, 4> showroom_brakes_, showroom_glows_;
     // The suspension links (open-wheel cars) and their parts: the shapes the body's program draws in each link's frame.
     std::vector<car::SuspensionLink> links_;
     std::vector<std::unique_ptr<render::GpuModel>> link_parts_;

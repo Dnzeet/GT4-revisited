@@ -350,6 +350,11 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                     if (job.showroom_wheel) o.showroom_wheel = *job.showroom_wheel;
                 }
             }
+            // (Prologue's cars: the showroom file's own rim and tire; it has no fitted wheels)
+            if (showroom_wheels && !showroom && race::CarVisual::is_gt3_car(*file)) {
+                job.showroom_car = app.vfs()->read("car/menu/" + entry->model);
+                if (job.showroom_car && race::CarVisual::is_gt3_car(*job.showroom_car)) o.showroom_car = *job.showroom_car;
+            }
             o.driver = setup.drivers;
             if (race::CarVisual::is_gt3_car(*file)) {
                 if (!brake_parts) brake_parts = app.vfs()->read("race/brake.bin");

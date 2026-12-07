@@ -176,7 +176,7 @@ parts in each wheel's frame (`CarVisual::build_gt3`), drawn while the eye is out
 glow at FIX = 128 x heat^2 x the course's gain (🔎 the gain the race gives Gran Turismo 4's cars, Env0 +0x4C / +0x38: Prologue's
 own source of it not followed). Picture: `~/gt4re-out/prologue8/shots/cmpwb.png` (the Impreza's front wheel without and with).
 **Camera mounts** ✔: the info block's +0x68 count and +0x6C offset, 0x40 bytes each (20 on every car looked at), their first 0x20
-bytes Gran Turismo 4's mount record (the place with y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
+bytes Gran Turismo 4's mount record (the place with x to the left (so mount 6 looks at the car), y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
 flags: mount 0 the in-car view 0xD, 1 the chase view 0xA, 2 unused, 3 .. the replay's on-board places 0xF); the program's
 camera system reads them so (0x3D2BF8: a mount chosen by its flags, bit 1 the car drawn; CameraOnBoard 0x3D24D8: the place of
 mount n from mount 3 on, else its own table 0x572078). Ours: `CarVisual::mounts()` from them. The in-car view at Tsukuba's grid
@@ -874,9 +874,23 @@ target times (the `RACE` rows hold none; not located), the dialogs' Japanese tex
 
 ## The cameras of a race ✅
 
+- **The driving views** (CameraSys::CameraOnBoard; addresses of SCAJ-20066 v1.00): the change-view button steps through 0x424BF8:
+  **0, 1, 20** — the in-car view, the chase view and a higher chase view. (Gran Turismo 4's third, mount 6, is a place ahead of the
+  car that looks back at it here.) The pad gives the camera the step and the look back, nothing else (0x2F8EA8).
+  - **In-car and chase** (0x2F8FC0): the car's mounts 0 and 1 (1.5 m up and 6 m behind on nearly every car). The in-car view has the
+    shake of Gran Turismo 4's, and neither its nod nor the hits' jolt. The chase view's heading follows the car's through a spring of
+    30 / 10 (0x47E478, 0x47E480, stepped at 0x2DACE0; Gran Turismo 4's 120 / 15: the car turns further in the picture), its pitch
+    20 / 10 as there.
+  - **View 20** (0x2F9460): 7 m behind the car's point and 2.7 m above it, 15 degrees down, with the car's heading at once; no pitch
+    or roll of the car's.
+  - Ours: `DriveCamera::set_prologue`, `kPrologueViews`. The program has no view option; the last race's view is kept as Gran
+    Turismo 4's is, the third as BONNET. Test `drive_camera_prologue`.
 - **The opening** (CameraSys::CameraStarting, 0x3D3A90; `race/start_camera_prologue.*`): the last record of the course's REP4 in
   slot 45 (a race) or 46 (a replay), its eye (+0x34) and look-at (+0x40) curves in the followed car's frame (x to the left, z
-  ahead), at t = 1 - n / 1,200 with n the start's count less 60 steps (a race) or plus 60 (a replay); below n = 59 the view stays.
+  ahead; whatever the record's kind: L_fisco7's replay has 0), the picture upright in that frame. A car on an odd place of the
+  grid (its +0x3FA8, from 0) has left and right changed over (0x2FA6A0 in SCAJ-20066): the player's in a race of six, the last
+  place. At t = 1 - n / 1,200 with n the start's count less 60 steps (a race) or plus 60 (a replay). A race's path runs
+  to n = 0; in a replay the view stands where it is below n = 59 and the car drives out of it (0x2FA688 in SCAJ-20066).
   A race's ends 1 s before the start, with dissolves of half a second 2, 1 and 0 s before its end; a replay's 1 s after the start.
   Tsukuba's race: the approach, the tail, the nose; its replay: the nose rising, then one shot a second (tail, side, above, nose).
   Test `disc_prologue_start_camera`.

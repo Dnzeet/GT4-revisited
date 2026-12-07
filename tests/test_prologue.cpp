@@ -646,21 +646,29 @@ TEST(disc_prologue_start_camera) {
         gt3r::render::Mat4 body; // (the car at the origin)
         int steps = 0, cuts = 0, dissolves = 0;
         std::vector<int> at;
-        gt3r::render::Vec3 last{};
+        gt3r::render::Vec3 last{}, nose{};
         for (; cam.active() && steps < 2000; cam.step(), ++steps) {
             race::ViewPose p;
             CHECK(cam.pose(body, p));
+            // On an odd place of the grid: the same shot with left and right changed over.
+            race::ViewPose odd;
+            CHECK(cam.pose(body, odd, 5));
+            CHECK(std::fabs(odd.eye.x + p.eye.x) < 1e-3f && std::fabs(odd.eye.y - p.eye.y) < 1e-3f && std::fabs(odd.eye.z - p.eye.z) < 1e-3f);
+            CHECK(std::fabs(odd.view.at(2, 0) + p.view.at(2, 0)) < 1e-3f && std::fabs(odd.view.at(2, 2) - p.view.at(2, 2)) < 1e-3f);
             CHECK(std::fabs(p.eye.x) < 60 && std::fabs(p.eye.y) < 20 && std::fabs(p.eye.z) < 60);
             const gt3r::render::Vec3 to = p.eye - last;
             if (steps && gt3r::render::length(to) > 1.0f) ++cuts, at.push_back(steps);
             if (cam.dissolve() > 0) ++dissolves;
             last = p.eye;
+            if (steps == (k ? 661 : 541) - 60) nose = p.eye; // (the last second's shot)
         }
         std::printf("  %s: %d steps, %d cuts%s%s, %d dissolves\n", k ? "replay" : "race", steps, cuts, at.empty() ? "" : ", the first at step ",
                     at.empty() ? "" : std::to_string(at[0]).c_str(), dissolves);
         CHECK(steps == (k ? 661 : 541));
         CHECK(cuts >= (k ? 3 : 2));
         CHECK(dissolves == (k ? 0 : 3));
+        // A race's last shot passes the car's nose until it ends; a replay's stands still.
+        CHECK(k ? gt3r::render::length(last - nose) < 1e-3f : gt3r::render::length(last - nose) > 3.0f);
     }
 }
 

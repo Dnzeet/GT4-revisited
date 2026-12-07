@@ -46,7 +46,7 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
     } catch (const std::exception&) {
     }
     // The camera mounts: the info block's +0x68 count, +0x6C offset, 0x40 bytes each, their first 0x20 bytes Gran Turismo 4's
-    // record (the place with y down and z forward, pitch, yaw, roll, the lens, the flags); its cameras read them so
+    // record (the place with x to the left, y down and z forward, pitch, yaw, roll, the lens, the flags); its cameras read them so
     // (CameraSys 0x3D2BF8: a mount by its flags, bit 1 the car drawn; CameraOnBoard 0x3D24D8: the place, from mount 3 on).
     try {
         const ByteSpan g = gt3r::CarFile::parse(file).info;
@@ -59,7 +59,7 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
                 return v;
             };
             CameraMount m;
-            m.pos = {f(0), -f(4), -f(8)};
+            m.pos = {-f(0), -f(4), -f(8)};
             m.pitch = f(12), m.yaw = f(16), m.roll = f(20), m.zoom = f(24), m.flags = rd32(g, o + 28);
             mounts_.push_back(m);
         }

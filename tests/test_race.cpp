@@ -564,6 +564,7 @@ TEST(drive_camera_view_type) {
     CHECK(std::string(DriveCamera::option(DriveCamera::kChase)) == "OVERLOOK" && std::string(DriveCamera::option(DriveCamera::kRoof)) == "BONNET");
     CHECK(std::string(DriveCamera::option(DriveCamera::kInCar)) == "SUBJECTIVE" && DriveCamera::of_option("anything") == DriveCamera::kInCar);
     CHECK(std::string(DriveCamera::option(DriveCamera::kFarChase)) == "OVERLOOK");
+    for (int v : DriveCamera::kPrologueViews) CHECK(DriveCamera::prologue_view(DriveCamera::of_option(DriveCamera::option(v))) == v);
     CHECK(std::string(DriveCamera::option(DriveCamera::kInCarNoMirror)) == "SUBJECTIVE" && std::string(DriveCamera::option(DriveCamera::kBumper)) == "SUBJECTIVE");
 }
 
@@ -623,6 +624,46 @@ TEST(drive_camera) {
             CHECK(p.eye.z - body.at(2, 3) < -5); // (the car looks along -z: in front of it)
         }
     }
+}
+
+// Prologue's driving views: each looks ahead, the third from 7 m behind and 2.7 m above, 15 degrees down, with the car's own
+// heading at once; the chase view follows a turn more slowly than Gran Turismo 4's; the in-car view does not nod.
+TEST(drive_camera_prologue) {
+    race::CarSpec spec;
+    race::CarState s = standing_car(spec, false);
+    std::vector<race::CameraMount> mounts(20);
+    mounts[0] = {{0, 1.0f, 0.2f}, 0, 0, 0, 1.4352f, 0xD};
+    mounts[1] = {{0, 1.5f, 6.0f}, 0, 0, 0, 1.4352f, 0xA};
+    mounts[6] = {{0.89f, 0.4f, -3.68f}, 0, 202, 0, 1.5f, 2};
+    race::DriveCamera cam, gt4;
+    cam.set_prologue(true);
+    cam.reset(s), gt4.reset(s);
+    gt3r::render::Mat4 body = race::body_matrix(s, spec);
+    const gt3r::render::Vec3 far{body.at(0, 3) + s.forward.x * 500, body.at(1, 3), body.at(2, 3) + s.forward.z * 500};
+    for (int v : race::DriveCamera::kPrologueViews) {
+        const race::ViewPose p = cam.pose(s, body, mounts, v, false);
+        const gt3r::render::Vec3 at = p.view.transform_point(far);
+        CHECK(at.z < -400 && std::fabs(at.x) < 1);
+        CHECK(cam.pose(s, body, mounts, v, true).view.transform_point(far).z > 400); // (looking back)
+    }
+    race::ViewPose p = cam.pose(s, body, mounts, race::DriveCamera::kHighChase, false);
+    CHECK(std::fabs(p.eye.x - (body.at(0, 3) + 7)) < 1e-4f && std::fabs(p.eye.y - (body.at(1, 3) + 2.7f)) < 1e-4f && !p.body_hidden && !p.heard_in_car);
+    const float d15 = 15 * 3.14159265f / 180;
+    const gt3r::render::Vec3 down = p.view.transform_point({p.eye.x - 10 * std::cos(d15), p.eye.y - 10 * std::sin(d15), p.eye.z});
+    CHECK(std::fabs(down.x) < 1e-3f && std::fabs(down.y) < 1e-3f && std::fabs(down.z + 10) < 1e-3f);
+    const gt3r::render::Vec3 seat = cam.pose(s, body, mounts, race::DriveCamera::kInCar, false).eye;
+    // A quarter turn at once.
+    s.forward = {0, 0, -1}, s.right = {1, 0, 0};
+    s.nod_given = true, s.nod = 0.1f;
+    body = race::body_matrix(s, spec);
+    for (int i = 0; i < 15; ++i) cam.step(s, 1.0f / 60), gt4.step(s, 1.0f / 60);
+    p = cam.pose(s, body, mounts, race::DriveCamera::kHighChase, false);
+    CHECK(std::fabs(p.eye.z - (body.at(2, 3) + 7)) < 1e-3f);
+    const float slow = cam.pose(s, body, mounts, race::DriveCamera::kChase, false).eye.z, quick = gt4.pose(s, body, mounts, race::DriveCamera::kChase, false).eye.z;
+    CHECK(slow > body.at(2, 3) + 0.5f && slow < quick - 0.5f);
+    cam.set_shake(false);
+    p = cam.pose(s, body, mounts, race::DriveCamera::kInCar, false);
+    CHECK(std::fabs(p.view.at(2, 1)) < 1e-4f && std::fabs(p.eye.y - seat.y) < 1e-3f);
 }
 
 // Which body a race draws (car/open or car/lod): kind 2 always open; kind 1 open in a race of at most two cars on a course

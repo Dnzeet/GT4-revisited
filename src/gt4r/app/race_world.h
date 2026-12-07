@@ -394,6 +394,8 @@ public:
     // The race's sound (null without sound): its events (the count, the finish, a pause).
     audio::RaceSound* sound();
 
+    void set_driving_line(bool on) { course_->set_driving_line(on); } // (a license test's)
+    void load_driving_line(ByteSpan set, const std::string& name); // (a Gran Turismo 4 test's own)
     void set_cars_hidden(bool on) { cars_hidden_ = on; } // (a lesson's guide film: the course alone)
     // The best lap's ghost (screen_race.cpp): the player's car once more, drawn see-through at a state of its own, no shadow,
     // no driver, no sound; none: not drawn.

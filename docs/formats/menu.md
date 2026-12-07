@@ -801,8 +801,9 @@ sequence starts when the scripts that asked for it finish (a new work object, 0x
   best score (+0x230) when higher, at most 255, shown on the course page.
 
 The race's menus' `IsASpec` (0x110498; an event's 0x114334, a championship's 0x119A78): 1 when the row asks for no license
-(+0x45), else whether all 16 tests of that license are passed with bronze or better; without it A-spec's Start answers "no
-license" and B-spec's goes on.
+(+0x45), else whether that license is passed (`isLicensePassed`, 0x4312B0: each of its 16 tests' best below 13, a medal
+or "red", so a license transferred from an earlier game counts); without it A-spec's Start answers "no license" and
+B-spec's goes on.
 
 **Arcade's penalty and tire damage options** go from MOption (+0x10E4, +0x10C4) into the race's settings (RaceInformation
 +0xB4 / +0xB8, RaceOrganization +0x04 / +0x08, 0x3BFB10), where the race's conductor takes them (0x34CA20, 0x354F30):

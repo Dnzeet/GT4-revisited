@@ -864,6 +864,12 @@ set. With the option page's opponents on ("筑波、富士、NYに敵車を出�
 `_h`, `_p` by the difficulty): six cars from its pool, the grid page listing them (`grid1CarName` ..). The option page's
 `getDeviceConfig("CHEETAH")` counts from 1 (❓ the device's default).
 
+The car page's bar has a row for each of the list's cars; those not acquired yet (`isSelectable`) or not for the course
+(`isDirtRunnable`, `isRoadRunnable`) are disabled (`makeDisableList`, menu.md "SelectBox"): the keys pass over them, so they are
+not seen. On a dirt course the script's `car_code` is `gt4p_md_` + the car, an `ENEMY_CARS` row: the car with its dirt parts (35
+rows; the request keeps the car and the row, `RaceRequest::car_enemy`), and the tire grip is `unselectable`. Test
+`disc_prologue_arcade_car_page`.
+
 Pictures (under `~/gt4re-out/prologue/r4/`, not kept): the title ring (`d1.png`), the arcade
 pages (`f2`, `f3`, `h4`, `h5`, `i6`), the pre-race page (`m1`), the race with its display
 (`m3`, `n1`, `k3`), the pause (`p1`), School Mode's ring (`q1`), the license race (`s3`, `t2`) and

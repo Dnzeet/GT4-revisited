@@ -201,6 +201,32 @@ TEST(disc_prologue_database) {
     CHECK(sdb.courses().size() == 64);
 }
 
+// Dirt versions (the ENEMY_CARS rows "gt4p_md_" + a car) are built as their cars, in the paint chosen, on other tires.
+TEST(disc_prologue_dirt_cars) {
+    Disc* disc = prologue_disc();
+    if (!disc) SKIP("no Prologue disc");
+    db::SpecDb sdb = open_db(*disc);
+    const sim::Program program = sim::Program::load(*disc);
+    const db::RaceEvents events(sdb, [disc](const std::string& path) -> std::optional<Bytes> {
+        const gt3r::Volume::Entry* e = disc->volume().find(path);
+        return e ? std::optional<Bytes>(disc->volume().read(*e)) : std::nullopt;
+    });
+    for (const char* label : {"fairlady_240zg_71", "s14_ks_aero_96", "impreza_wrc_03"}) {
+        sim::Equipment own, dirt;
+        sim::ai::GridEntry g;
+        g.car = label, g.enemy = std::string("gt4p_md_") + label, g.player = true;
+        CHECK(sim::stock_equipment(sdb, label, own));
+        g.paint = sim::ai::paint_count(sdb, own) > 1 ? 1 : 0; // (the rally car has one)
+        CHECK(sim::ai::entry_equipment(sdb, program, events, g, dirt));
+        sim::Spec a, b;
+        sim::build_spec(sdb, program, own, 0, a), sim::build_spec(sdb, program, dirt, 0, b);
+        CHECK(own.part(sim::Equipment::Variation) == dirt.part(sim::Equipment::Variation) && int(dirt.b(0x18)) == g.paint);
+        const int at = sim::Spec::tire_block(0);
+        std::printf("  %s: front grip %d, its dirt version's %d\n", label, int(a.b(at)), int(b.b(at)));
+        CHECK(own.part(sim::Equipment::FrontTire) != dirt.part(sim::Equipment::FrontTire));
+    }
+}
+
 // The arcade's tire grip: the street and the sports tires' compounds on the car's own sizes, the street tires with the least grip.
 TEST(disc_prologue_arcade_tires) {
     Disc* disc = prologue_disc();

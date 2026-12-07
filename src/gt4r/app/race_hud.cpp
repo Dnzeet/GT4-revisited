@@ -1239,6 +1239,8 @@ void RaceHud::Impl::draw_driver_panel(const HudState& s) {
     const FontSpec meter = font("GT4meter", 100, 1);
     const float width = text_width(meter, "000");
     draw_text(meter, float(C - 2) + width / 2, float(B - 41), kEndsAtPen, kMeterBlue, o, speed_text(s));
+    // The tire diagram (the panel's member 0xB0C) left of the plate, in a race that wears its tires.
+    draw_tires(s, {0, C - 294, B + 13, 40, 68, 0, 1});
     draw_at(mph ? "mph" : "kmph", {0, C, B - 24, 28, 9, 2, 1}, kNeutral, o);
     draw_small_parts(s, true);
     draw_bars(s, float(C - 168), float(B - 100));

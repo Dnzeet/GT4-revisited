@@ -916,7 +916,7 @@ void PrologueHud::draw(Ui& ui, const HudState& s, const Extra& e) {
             if (!s.event_gap.empty()) m.draw_message(row.x, row.y + 20, m.font("FC_16", 90), kEvent, opacity * s.event_gap_opacity, s.event_gap);
             break;
         case hr::HudPart::AccelBrake:
-            if (row.sub == 0 && !e.live) m.draw_pedals(row, e, opacity);
+            if (row.sub == 0 && !e.live && e.pedals) m.draw_pedals(row, e, opacity);
             break;
         case hr::HudPart::CarName:
             // A replay's followed car's name (0x38D260: RaceDisplay + 0xF20, a message in `sw_20#1*75,75`, 0x80C0C0C0, its text the

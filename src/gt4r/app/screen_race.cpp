@@ -2089,8 +2089,9 @@ public:
     void set_replay_style(race::ReplayStyle s) { replay_style_ = s; }
     const race::ReplayView& view() const { return view_; }
     void begin_view() {
-        view_.begin(replay_style_);
-        if (replay_style_ == race::ReplayStyle::Dive) begin_dive();
+        if (db_ && db_->prologue()) view_.begin_prologue();
+        else view_.begin(replay_style_);
+        if (view_.style() == race::ReplayStyle::Dive) begin_dive();
         replay_focus_ = 0, view_pad_ = {}, mode_time_ = -1, music_off_ = false, view_time_ = 0, name_time_ = -1;
         replay_camera_.set_zoom(1);
         quiet_narration();
@@ -4390,7 +4391,7 @@ public:
                 race_->fill(hud_state_, *hud_);
                 hud_state_.lap_ms = s64(race_->guide_time() * 1000);
                 PrologueHud::Extra e = prologue_extra();
-                e.live = false, e.guide = true, e.onboard = false, e.over_t = -1, e.penalty = 0, e.wrong_way = false;
+                e.live = false, e.guide = e.pedals = true, e.onboard = false, e.over_t = -1, e.penalty = 0, e.wrong_way = false;
                 hud_state_.replay_display = true;
                 prologue_hud_->draw(ui, hud_state_, e);
             }
@@ -4451,7 +4452,7 @@ public:
                 }
             } else if (prologue_hud_ && hud_) {
                 race_->fill(hud_state_, *hud_);
-                hud_state_.replay_display = race_->viewing() && race_->view().style() == race::ReplayStyle::Display;
+                hud_state_.replay_display = race_->viewing() && race_->view().display();
                 prologue_hud_->draw(ui, hud_state_, prologue_extra()); // (Prologue's own display)
             } else {
                 draw_overlay(ui);
@@ -6588,7 +6589,7 @@ private:
         if (float limit = 0, shift = 0; race_->rev_marks(limit, shift), limit > 0 && shift > 0) e.rev_limit = limit, e.shift_rpm = shift;
         e.onboard = race_->car_view() && !race_->opening() && !h.replay; // (Prologue: the car's own views)
         const race::CarState& me = race_->player();
-        e.accelerator = me.throttle, e.brake = me.brake;
+        e.accelerator = me.throttle, e.brake = me.brake, e.pedals = race_->viewing() && race_->view().pedals();
         if (!h.replay) {
             e.wrong_way = race_->wrong_way();
             e.auto_drive = race_->handing_over();

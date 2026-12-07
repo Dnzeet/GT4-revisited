@@ -734,7 +734,11 @@ dials, gear, small panel, cups, logo and count in the same places and colors. Th
 the guide (RaceABMonitor 0x391110), the Prius's panel (0x3930D8) and energy monitor (0x393718, its arrows by palette), the cones'
 count (0x394028; ❓ its place is judged), the wrong-way sign (0x38A890: blinking at 0.2 s, lit 0.06), the seconds of a lead
 (KeepLeader), AUTO DRIVE's word. An event's times have no label. (The steering's monitor is in the program, but nothing puts it in
-the list of parts drawn.) A replay's display (with the display asked for: its replay mode's
+the list of parts drawn.) **Square in a replay or a demonstration** (SCAJ-20066's 0x2A85A0: the pad's word 0x400, play modes 1 and 2) goes
+through three displays (RaceDisplay::vf38 0x2B4738, its mode + 0x7904, the parts shown + 0x7900 by vf39 0x2B4790): 0 none, 1
+the display (0xD: 0x1 the meters and the messages, 0x4 the times, 0x8 the rank and the laps), 2 the display with the
+pedals' monitor (0x40; 0x4D). The camera stays as it is: there is no Dive. A replay starts with none.
+A replay's display (with the display asked for: its replay mode's
 "Display") shows the followed car's name, part 23 (0x38D260: RaceDisplay + 0xF20, a message in `sw_20#1*75,75`, 0x80C0C0C0), its
 text the database's short name (0x38B620 / 0x4087A8: table 35's row by the car's id, +0x04; the database's language is the first
 of its list, `japanese`, index 0 at the database object + 4 in the saved states: CAR_NAME_japanese, whose short names are the

@@ -1,8 +1,9 @@
 # Playing GT4 Revisited
 
 GT4 Revisited runs Gran Turismo 4 from your own disc image. This page says how to start, how to
-play, what works and what does not yet. It describes the US disc (SCUS-97328); the European (SCES-51719) and Japanese
-(SCPS-17001) discs and the Japanese Prologue disc start the same way. The European disc asks for its language (English,
+play, what works and what does not yet. It describes the US disc (SCUS-97328); the European (SCES-51719), Japanese
+(SCPS-17001), Korean (SCKA-30001), Simplified Chinese (SCCS-60002) and Traditional Chinese (SCAJ-30007) discs and the
+Japanese (SCPS-15055) and Traditional Chinese (SCAJ-20066) Prologue discs start the same way. The European disc asks for its language (English,
 Français, Deutsch, Italiano, Español) when there is no saved game and sets the units by it; a saved game keeps its
 language, and the options' Language changes it.
 
@@ -506,10 +507,12 @@ aim and two to zoom. It is not available in a VR headset.
 
 The ones a player meets first:
 
-- Discs: Gran Turismo 4 US (SCUS-97328, v1.01 and v2.00), Europe (SCES-51719, v1.00), Japan (SCPS-17001, v1.05) and Gran
-  Turismo 4 Prologue (Japan, SCPS-15055) are the tested releases. Another release opens with "not a tested release" on
-  the home screen, and parts of it may not work. The Japanese release races on the US release's driving, computer-driver
-  and race rules for now. The European release races at 60 frames a second like the others, with its own rules.
+- Discs: the tested releases are Gran Turismo 4 US (SCUS-97328, v1.01 and v2.00), Europe (SCES-51719, v1.00), Japan
+  (SCPS-17001, v1.05), Korea (SCKA-30001, v1.00), China (Simplified Chinese, SCCS-60002, v1.00) and Asia (Traditional
+  Chinese, SCAJ-30007, v1.01), and Gran Turismo 4 Prologue Japan (SCPS-15055, v1.01) and Asia (Traditional Chinese,
+  SCAJ-20066, v1.00). Another release opens with "not a tested release" on the home screen, and parts of it may not work.
+  Each release races with its own rules where they differ from the US release's (the Traditional Chinese Gran Turismo 4's
+  are Japan's). The European release races at 60 frames a second like the others.
 - Photo Lab: films cannot be developed; the printer page finds no printer, and the USB memory is the data folder's
   `photos/`.
 - Mods: files, textures, texture packs, cars and makers are used; mods' events and liveries are not read yet, and a mod

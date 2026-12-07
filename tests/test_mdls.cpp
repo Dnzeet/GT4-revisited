@@ -982,3 +982,65 @@ TEST(disc_course_color_animations) {
         }
     }
 }
+
+// Public issue 362. The Impreza Coupe WRX type R STi Version VI's showroom grille is drawn alpha-tested with its hex
+// holes cut out, and the reflection pass over it tests the destination alpha: it adds where the frame alpha is below
+// 0x80 and nothing where it is 0x80. The holes keep what lies behind them per pixel: the radiator (0x80) or nothing
+// (0), so the reflection adds nothing there either way. A blend over the triangle (its corners on the body around
+// the grille; the radiator behind its middle and the bumper's lip behind its lower edge) let part of the reflection
+// over whole triangles: large light and dark triangles across the grille.
+TEST(disc_car_grille_holes_keep_all_or_nothing) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        gt3r::Volume* vol = &disc->volume();
+        db::SpecDb sdb(
+            [vol](const std::string& path) -> std::optional<Bytes> {
+                const gt3r::Volume::Entry* e = vol->find(path);
+                return e ? std::optional<Bytes>(vol->read(*e)) : std::nullopt;
+            },
+            [vol](const std::string& dir) { return vol->list_dir(dir); });
+        std::string model;
+        for (const db::CarEntry& e : sdb.cars())
+            if (e.label == "impreza_coupe_wrx_sti6_99") model = e.model;
+        CHECK(!model.empty());
+        const gt3r::Volume::Entry* fe = model.empty() ? nullptr : vol->find("car/menu/" + model);
+        CHECK(fe != nullptr);
+        if (!fe) continue;
+        const Bytes f = vol->read(*fe);
+        const car::CarFile c = car::CarFile::parse(f);
+        const gt3r::Volume::Entry* pe = vol->find("car/menu/" + model + ".pat");
+        const Bytes pat_file = pe ? vol->read(*pe) : Bytes{};
+        const ByteSpan pat = c.body_paint && c.body_paint < f.size() ? ByteSpan(f).subspan(c.body_paint) : ByteSpan(pat_file);
+        Bytes painted;
+        ByteSpan body = ByteSpan(f).subspan(c.body);
+        if (car::paint_count(pat)) painted = car::apply_paint(body, pat, 0), body = painted;
+        size_t holes = 0;
+        for (int lod = 0; lod < 3; ++lod) {
+            gt3r::gtm1::Options o; // (as the showroom builds its cars)
+            o.program_alpha_test = true;
+            o.weighted_reflection = true;
+            o.gs_mip_levels = true;
+            o.program_cull = true;
+            o.run.lod = lod;
+            const gt3r::scene::Model m = mdls::build_model(body, o, mdls::Scene{}, "impreza");
+            for (const gt3r::scene::Mesh& mesh : m.meshes)
+                for (const gt3r::scene::Primitive& p : mesh.primitives) {
+                    constexpr u32 kReflection = gt3r::scene::kAdditive | gt3r::scene::kEnvironmentMap | gt3r::scene::kUnlit;
+                    if ((p.flags & kReflection) != kReflection || !(p.flags & gt3r::scene::kDestAlphaTest) || p.under_ref < 0) continue;
+                    for (u32 i = p.first_index; i + 2 < p.first_index + p.index_count; i += 3) {
+                        float mid[3] = {0, 0, 0};
+                        for (u32 j = 0; j < 3; ++j)
+                            for (int k = 0; k < 3; ++k) mid[k] += mesh.vertices[mesh.indices[i + j]].pos[k] / 3;
+                        if (std::fabs(mid[0]) > 0.47f || mid[1] < 0.4f || mid[1] > 0.66f || mid[2] > -1.8f) continue; // the grille
+                        ++holes;
+                        CHECK(p.under_alpha == 0.0f || p.under_alpha == 1.0f);
+                    }
+                }
+        }
+        CHECK(holes > 0);
+        ran = true;
+    }
+    if (!ran) SKIP("needs the US disc");
+}

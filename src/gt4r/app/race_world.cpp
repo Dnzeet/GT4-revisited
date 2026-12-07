@@ -350,6 +350,11 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
                     if (job.showroom_wheel) o.showroom_wheel = *job.showroom_wheel;
                 }
             }
+            // (Prologue's cars: the showroom file's own rim and tire; it has no fitted wheels)
+            if (showroom_wheels && !showroom && race::CarVisual::is_gt3_car(*file)) {
+                job.showroom_car = app.vfs()->read("car/menu/" + entry->model);
+                if (job.showroom_car && race::CarVisual::is_gt3_car(*job.showroom_car)) o.showroom_car = *job.showroom_car;
+            }
             o.driver = setup.drivers;
             if (race::CarVisual::is_gt3_car(*file)) {
                 if (!brake_parts) brake_parts = app.vfs()->read("race/brake.bin");
@@ -801,7 +806,8 @@ void RaceWorld::restart_world() {
     for (Impl::MovingDriver& d : impl_->drivers) d.state.reset(d.cockpit), d.follow = d.follow_rate = race::posture::F(0.0f), d.gear_known = false;
 }
 
-void RaceWorld::begin_colors(float countdown_seconds) {
+void RaceWorld::begin_animations(float countdown_seconds) {
+    course_->restart_animations();
     course_->restart_colors(countdown_seconds);
     impl_->billboards.clut_animations().restart(countdown_seconds), impl_->wet.clut_animations().restart(countdown_seconds);
 }
@@ -879,8 +885,7 @@ void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool pla
         service_.push_back({false, net::ServiceEvent::Driver, u32(session_->gt4_record(0).aids.tcs_class) | u32(session_->gt4_record(0).drive.shift_factor) << 8});
     if (!hold) step_pit_scene();
     if (!hold) step_license_scene();
-    if (!hold) course_->animate(kStep, sim_->cars());
-    animate_colors(kStep); // (the start signal's colors run through the hold)
+    animate_on(1, sim_->cars()); // (through the hold too: 0x389B08's tick of the course has no word of it)
     // The cones and boards the cars run into: each car's box (0x3E5108) at its center of mass, by its heading,
     // its body's extents (❓ the program reads them from its car record +0x48C .. +0x494, taken here as the
     // collision body's: P +0x00 .. +0x08, half the width).

@@ -29,6 +29,8 @@
 #include "gt4r/sim/ai/entrant.h"
 #include "gt4r/sim/ai/grid.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <set>
@@ -102,6 +104,70 @@ TEST(disc_prologue_brake_parts) {
     }
     std::printf("  %zu cars: %zu with both axles' parts, %zu axles with a caliper, %zu with a glowing rotor\n", cars, with_parts, calipers, glows);
     CHECK(cars > 70 && with_parts == cars);
+}
+
+// Showroom wheels in races: each car's showroom file gives four rims and tires, the rims with more to them than the race's.
+TEST(disc_prologue_showroom_wheels) {
+    Disc* disc = prologue_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 Prologue disc");
+    gt3r::Volume& vol = disc->volume();
+    db::SpecDb sdb = open_db(*disc);
+    gt3r::WheelSpec ws;
+    ws.wheelbase = 2.5f;
+    for (int a = 0; a < 2; ++a) ws.track[a] = 1.5f, ws.width[a] = 0.2f, ws.radius[a] = 0.3f, ws.sidewall[a] = 0.1f;
+    const auto triangles = [](const gt3r::scene::Model& m) {
+        size_t n = 0;
+        for (const gt3r::scene::Mesh& mesh : m.meshes) n += mesh.indices.size() / 3;
+        return n;
+    };
+    size_t cars = 0, without = 0, finer = 0, race = 0, near = 0;
+    float lo = 1e9f, hi = -1e9f, deep = 0, wide = 0, apart = 0; // (in the wheel's frame: the rims' faces along the axle, their radii)
+    std::set<std::string> seen;
+    for (const db::CarEntry& c : sdb.cars()) {
+        if (!seen.insert(c.model).second) continue;
+        const gt3r::Volume::Entry *e = vol.find("car/lod/" + c.model), *me = vol.find("car/menu/" + c.model);
+        if (!e || !me) continue;
+        const Bytes file = vol.read(*e), menu = vol.read(*me);
+        if (!race::CarVisual::is_gt3_car(file)) continue;
+        const race::Gt3NearWheels w = race::gt3_near_wheels(file, menu, ws, c.model);
+        if (!race::CarVisual::is_gt3_car(menu)) { // (toyt0030's showroom file has no wheels: the race's stay)
+            ++without;
+            CHECK(w.rim[0].meshes.empty());
+            continue;
+        }
+        ++cars;
+        bool whole = true;
+        std::array<gt3r::race::RimDisc, 4> placed{};
+        for (size_t k = 0; k < 4; ++k) {
+            whole &= triangles(w.rim[k]) > 0 && triangles(w.tire[k]) > 0 && triangles(w.race_rim[k]) > 0;
+            // About the hub, inside the tire.
+            const gt3r::race::RimDisc d = gt3r::race::rim_disc(w.rim[k]);
+            whole &= d.radius > 0.1f && d.radius < 0.3f && d.min_x > -0.2f && d.max_x < 0.2f;
+            // In the wheel's frame (gt3_hub_to_wheel, as the race draws it), in units of the rim's radius: the outer face near
+            // x = 0 (this made-up tire is narrower than some rims), the rim reaching inward and about its own radius.
+            const size_t a = k / 2;
+            const float rr = ws.radius[a] - 0.75f * ws.sidewall[a];
+            gt3r::scene::Model m = w.rim[k];
+            race::gt3_hub_to_wheel(m, (k & 1) != 0, ws.width[a], rr);
+            const gt3r::race::RimDisc f = gt3r::race::rim_disc(m);
+            whole &= std::abs(f.min_x) < 0.3f && f.max_x > f.min_x && f.max_x < 1.2f && f.radius > 0.6f && f.radius < 1.1f;
+            lo = std::min(lo, f.min_x), hi = std::max(hi, f.min_x), deep = std::max(deep, f.max_x), wide = std::max(wide, f.radius);
+            placed[k] = f;
+        }
+        // A right wheel as its left one, mirrored.
+        for (size_t a = 0; a < 2; ++a) {
+            const gt3r::race::RimDisc &l = placed[2 * a], &r = placed[2 * a + 1];
+            whole &= std::abs(l.min_x - r.min_x) < 0.02f && std::abs(l.max_x - r.max_x) < 0.02f;
+            apart = std::max({apart, std::abs(l.min_x - r.min_x), std::abs(l.max_x - r.max_x)});
+        }
+        CHECK(whole);
+        if (!whole) std::printf("  %s: not whole\n", c.model.c_str());
+        finer += triangles(w.rim[0]) > triangles(w.race_rim[0]);
+        race += triangles(w.race_rim[0]), near += triangles(w.rim[0]);
+    }
+    std::printf("  %zu cars, %zu with a finer showroom rim; triangles a rim: race %zu, showroom %zu\n", cars, finer, race / std::max<size_t>(cars, 1), near / std::max<size_t>(cars, 1));
+    std::printf("  in the wheel's frame: outer faces at x %.3f .. %.3f, inner up to %.3f, radius up to %.3f; left and right apart %.4f\n", lo, hi, deep, wide, apart);
+    CHECK(cars > 70 && without <= 1 && finer == cars);
 }
 
 // A table stored plain, as Prologue's are: the rows at their offsets, every one read.
@@ -199,6 +265,32 @@ TEST(disc_prologue_database) {
     CHECK(chassis.size() == 37 && rd16(chassis, 0x12) > 1500 && rd16(chassis, 0x12) < 2000);
     // The courses by their labels.
     CHECK(sdb.courses().size() == 64);
+}
+
+// Dirt versions (the ENEMY_CARS rows "gt4p_md_" + a car) are built as their cars, in the paint chosen, on other tires.
+TEST(disc_prologue_dirt_cars) {
+    Disc* disc = prologue_disc();
+    if (!disc) SKIP("no Prologue disc");
+    db::SpecDb sdb = open_db(*disc);
+    const sim::Program program = sim::Program::load(*disc);
+    const db::RaceEvents events(sdb, [disc](const std::string& path) -> std::optional<Bytes> {
+        const gt3r::Volume::Entry* e = disc->volume().find(path);
+        return e ? std::optional<Bytes>(disc->volume().read(*e)) : std::nullopt;
+    });
+    for (const char* label : {"fairlady_240zg_71", "s14_ks_aero_96", "impreza_wrc_03"}) {
+        sim::Equipment own, dirt;
+        sim::ai::GridEntry g;
+        g.car = label, g.enemy = std::string("gt4p_md_") + label, g.player = true;
+        CHECK(sim::stock_equipment(sdb, label, own));
+        g.paint = sim::ai::paint_count(sdb, own) > 1 ? 1 : 0; // (the rally car has one)
+        CHECK(sim::ai::entry_equipment(sdb, program, events, g, dirt));
+        sim::Spec a, b;
+        sim::build_spec(sdb, program, own, 0, a), sim::build_spec(sdb, program, dirt, 0, b);
+        CHECK(own.part(sim::Equipment::Variation) == dirt.part(sim::Equipment::Variation) && int(dirt.b(0x18)) == g.paint);
+        const int at = sim::Spec::tire_block(0);
+        std::printf("  %s: front grip %d, its dirt version's %d\n", label, int(a.b(at)), int(b.b(at)));
+        CHECK(own.part(sim::Equipment::FrontTire) != dirt.part(sim::Equipment::FrontTire));
+    }
 }
 
 // The arcade's tire grip: the street and the sports tires' compounds on the car's own sizes, the street tires with the least grip.

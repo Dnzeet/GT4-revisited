@@ -562,7 +562,7 @@ void install_records(GameNatives& n, Object& g, script::Module& menu) {
     used->property("week", [s] { return number(s32(s->used_week)); }, [s](const Value& v) { s->used_week = u32(v.kind == Kind::Int ? v.i : s32(v.as_float())); });
     g.set("used_car", object_value(used));
 
-    // ---- Favorites: in the order added, 30 at most (0x4303B0 on).
+    // ---- Favorites: in the order added, 30 at most (0x4303B0 on); append answers whether it was added (0x1C01D0).
     auto favorite = [](std::vector<std::string>* list) {
         auto f = std::make_shared<Object>("MFavorite");
         f->method("clear", [list](Vm&, const Value&, Args) {
@@ -572,9 +572,9 @@ void install_records(GameNatives& n, Object& g, script::Module& menu) {
         f->method("has", [list](Vm&, const Value&, Args a) { return number(std::find(list->begin(), list->end(), arg_text(a, 0)) != list->end()); });
         f->method("append", [list](Vm&, const Value&, Args a) {
             const std::string l = arg_text(a, 0);
-            if (l.empty() || std::find(list->begin(), list->end(), l) != list->end() || list->size() >= GameState::kFavoriteLimit) return number(-1);
+            if (l.empty() || std::find(list->begin(), list->end(), l) != list->end() || list->size() >= GameState::kFavoriteLimit) return number(0);
             list->push_back(l);
-            return number(s32(list->size()) - 1);
+            return number(1);
         });
         f->method("remove", [list](Vm&, const Value&, Args a) {
             const auto it = std::find(list->begin(), list->end(), arg_text(a, 0));

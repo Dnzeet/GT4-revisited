@@ -177,7 +177,7 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
     const bool far_chase = mount == kFarChase, in_car_view = in_car(mount);
     if (far_chase) mount = kChase;
     if (in_car_view) mount = kInCar;
-    p.heard_in_car = mount != kChase && mount != 20;
+    p.heard_in_car = mount != kChase && mount != kHighChase;
     if (mount == kHighChase) {
         // The high chase view, at no place of the car's: behind the car and above it, level but for a look down, turning with
         // the car's own heading at once (its heading between the last two steps), half round when looking back. Gran Turismo

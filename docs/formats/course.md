@@ -481,6 +481,14 @@ the race is paused). The race sets both to 0 at the start. (A car model's host v
 `brake`, `dirtiness`, `engineRPM`, `pedalLeft`, `pedalRight`, `steering`, `steering_rot`,
 `taillamp`, `time`, `timezone` and `wing`.)
 
+**When they run.** The tick (0x397568: the clock, then the tick scripts of the sets) is called once a race step by the course's
+own (0x394D80, from `RaceBase::vf75` 0x389B08), which steps the color animations (below) right after it. Nothing there asks
+about the start's hold, so **the flags wave and the people move through the countdown**, as the start signal's lights do. Behind
+the race's menus the race's word +0xD48 is 1 (`fn_001119A0`) and both are left out: the scenery stands still there.
+Ours: `RaceWorld::step` in every step, and `animate_on` a step a picture in a replay that plays stored states (the split
+battle's); a replay that runs the race again has them in its steps. A car that stands counts as never level with a person
+(the callback's id 1).
+
 **Named registers** of the courses, by what the draw programs do with them: `tw` / `builtin_tw`
 (f32 0..1, the morph weight between two key shapes: draw command 0x4C), `br` / `builtin_br`
 (i32, the key shape: command 0x4D's switch), `cb` (i32, which clip of a person: another 0x4D),

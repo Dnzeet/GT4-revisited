@@ -351,11 +351,23 @@ child appended gives the rows their size (0x2DB8B8); rows lie along `direction` 
 ratio each picture (0x2DA2B0, 0x2DA6F0). A key along the box moves the index and is
 "filtered"; at an end without `repeat` the box's `onValueDisabled` is called and the key goes
 on (0x2DAD18). A change plays the sound and calls `onValueChanged(context, index)`
-(0x2DAB50). `clearChildren` puts the index back to 0, with no rows to move over (0x2DB870, the
-box's own form of the composite's 0x208210): Arcade's car list, filled again for another maker,
+(0x2DAB50). A select bar makes its chosen row active, and the others not, only while it has the focus: laying
+the rows out (0x2D6B40) and moving the index (0x2D73C8) both ask the bar's focus bit, and a bar that never had the
+focus has no active row. ❓ Whether 0x2D6B40 runs again when the focus leaves (it would clear them) is not pinned down:
+here the rows are left as they are, so the row chosen last stays active (in Prologue's Options the category whose pane
+is open keeps its icon base, a face shown while active). A select box
+only makes its chosen row the one that can have the focus (0x2DA5D0) and leaves the rows' `active` to the
+scripts: the mark of a favorite in the Japanese disc's Arcade car list and in Options' favorite courses (the US
+disc's Arcade car list is a list box, whose chosen row is active). `clearChildren` puts the index back to 0, with no rows to move over
+(0x2DB870, the box's own form of the composite's 0x208210): Arcade's car list, filled again for another maker,
 starts at that maker's first car. Layout: `magnify_ratio`, `alignment`, `repeat`. Functions: `index`, `incIndex`,
 `decIndex`, `moveIndex`, `getItem`, `getFocusedWidget`, `Count`, `callFocus`, `outFocus`,
-`insertSortChild`, `sort`.
+`insertSortChild`, `sort`, `makeDisableList`.
+
+`makeDisableList(disabled)` (Prologue's 0x22FA98) asks the script's function of every row (the row, its number) and keeps the
+answers. A step by a key, `incIndex` or `decIndex` that comes to a disabled row goes on the same way to the next that is not
+(0x22E818, 0x22E8D8); with none before the end the index stays, as at an end. Setting `index` passes over nothing. The rows keep
+their places. A click on a disabled row does nothing.
 
 **ScrollBox** (0x2CF868): children named `pinch`, `inc_arrow`, `dec_arrow` beside its
 scrolling child. The pinch (0x2CFBE0) lies along that list: from the list's start by the shown part's
@@ -826,10 +838,21 @@ from their cars' own parts in the two tires (the race puts dirt or snow tires on
 for three cars in one more part (mtr_gmv_04 the steering, trd_celica_sportm_00 the muffler, pikespeak_quattro_03 the TCS);
 none names settings. Here (`game_natives.cpp`, `RaceRequest::entry_enemies` / `car_enemy`, `screen_race.cpp`
 `entry_row_car` and `draw_grid`): the entry keeps the row's car with the row beside it and answers the row's label;
-`car_code` answers the car's label (the program's answers the row's), and setting it clears the row. ✔ through the menus
+`car_code` answers the car's label (the program's answers the row's), and setting it by a car's label clears the row, by a
+row's keeps it. ✔ through the menus
 (`disc_menu_arcade_dirt_entries`; Grand Canyon, the Ka: the pre-race page's table as 07-courses
 `grand_canyon_prerace_menu.png`, Ka 60 HP, 965 kg, tires D). The split battle's two cars keep their own parts (❓ the
 program's split race reads the codes the same way).
+
+**Arcade's car page differs by disc** (`ArcadeProject::CarRoot::CarScroll::SelectBox`, `gt4tool menu <disc> arcade
+all`): on the US disc the car list is a `ListBox`, which takes the focus itself, its cars drawn as rows; on the
+Japanese disc it is a `SelectBox` of `MiniItem` composites, and the focused car's item holds the focus. The page
+works the same either way (left and right move through the maker's cars, the name and picture follow).
+
+**Arcade's lists of opponents differ by disc**: the Japanese disc's `EnemyData::enemy_carlist` (696 cars) names
+cars sold under other names abroad by their Japanese labels where the US disc's (693 cars) has the US ones, for
+instance the Silvia K's Aero '96 (`s14_ks_aero_96`) and 180SX Type X '96 (`_180sx_x_96`) for the 240SX '96 pair
+(`_240sx_silvia_us_96`, `_240sx_180_us_96`), so the same car's window draws the Japanese labels there.
 
 **Arcade's opponents** (`MCarData.PickUpEnemyCars(car, list, offset, range, count, dirt)`, 0x1308C8;
 `game_opponents.*`). Arcade's single race asks for them when its car has no race of its own

@@ -751,18 +751,22 @@ void widget_focus_entered(Runtime& rt, LiveWidget& w) {
 }
 
 // A select box (MSelectBox, MSelectBar): its rows one after the other along its direction, all
-// the size of the first, the chosen one `magnify_ratio` larger and `active`. The row chosen is
+// the size of the first, the chosen one `magnify_ratio` larger. While a select bar has the focus
+// its chosen row is `active` and the others are not; without the focus it leaves them as they are
+// (the row chosen last stays active). A select box leaves its rows' `active` to the scripts (a
+// favorite's mark). The row chosen is
 // kept in the middle of the box while the rows are longer than the box (0.3 of a row may show
 // past either end when `alignment` is 0); fewer rows are centered (alignment 0), start a
 // `spacing` in (1) or at the start. The rows slide: each frame 0.2 of what is left, and a jump
 // of more than a row (the list wrapping around) starts a row away on the far side.
-// Read from the program: 0x2DA2B0 (where the chosen row puts the list), 0x2DA5D0 (sizes and
-// the active row), 0x2DA6F0 (the slide), 0x2DAA10 (the rows' places).
+// Read from the program: 0x2DA2B0 (where the chosen row puts the list), 0x2DA5D0 (sizes, and the
+// chosen row the one that can have the focus), 0x2DA6F0 (the slide), 0x2DAA10 (the rows' places);
+// a select bar's active row 0x2D6B40, 0x2D73C8.
 void select_box_layout(LiveWidget& box, bool warp) {
     const std::vector<W> rows = rows_of(box);
     const std::optional<Rect> g = box.data.rect("geometry");
     if (rows.empty() || !g) return;
-    const bool vertical = box.data.number("direction") != 0;
+    const bool vertical = box.data.number("direction") != 0, bar = box.is("SelectBar");
     const float magnify = box.data.has("magnify_ratio") ? box.data.number("magnify_ratio") : 1.0f;
     const float spacing = box.data.number("spacing"), border = box.data.number("border_width");
     const int alignment = int(box.data.number("alignment"));
@@ -793,7 +797,7 @@ void select_box_layout(LiveWidget& box, bool warp) {
         const float scale = i == index ? magnify : 1.0f;
         row.set_property("w", Value::number(box.item_w * scale));
         row.set_property("h", Value::number(box.item_h * scale));
-        row.set_state(kActive, i == index);
+        if (bar && (box.state & kFocus)) row.set_state(kActive, i == index);
         if (vertical) {
             row.set_property("x", Value::number(border));
             row.set_property("y", Value::number(at));
@@ -981,6 +985,19 @@ void widget_children_changed(Runtime& rt, LiveWidget& w) {
     }
 }
 
+// A select box's step (a key, incIndex, decIndex; Prologue's 0x22E818 and 0x22E8D8): on to the next row that is not disabled;
+// with none that way the index stays (a step round the end with `repeat` looks on from there, not round again).
+static void select_box_step(Runtime& rt, LiveWidget& w, int step) {
+    const int n = int(rows_of(w).size());
+    int to = w.index() + step;
+    if (n > 0) {
+        to = w.data.number("repeat") != 0 ? ((to % n) + n) % n : std::clamp(to, 0, n - 1);
+        while (w.row_disabled(to)) to += step < 0 ? -1 : 1;
+        if (to < 0 || to >= n) return;
+    }
+    widget_set_index(rt, w, to, true);
+}
+
 void widget_set_index(Runtime& rt, LiveWidget& w, int index, bool notify) {
     if (is_select_box(w)) {
         const std::vector<W> rows = rows_of(w);
@@ -1046,7 +1063,7 @@ bool widget_key(Runtime& rt, LiveWidget& w, Key k) {
         const int step = across ? (k == Key::Left ? -1 : k == Key::Right ? 1 : 0) : (k == Key::Up ? -1 : k == Key::Down ? 1 : 0);
         if (!step) return false;
         const int before = w.index();
-        widget_set_index(rt, w, before + step, true);
+        select_box_step(rt, w, step);
         if (w.index() != before) return true;
         rt.call_now(w, "onValueDisabled", {rt.context(), Value::integer(before)});
         return false;
@@ -1402,7 +1419,7 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
         auto move = [r, w](int step) {
             return [r, w, step](Vm&, const Value&, Args) {
                 const int before = w->index();
-                widget_set_index(*r, *w, before + step, true);
+                select_box_step(*r, *w, step);
                 return Value::integer(w->index() != before);
             };
         };
@@ -1473,7 +1490,21 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
                 w->arrange();
                 return Value{};
             });
-        if (n == "incLimit" || n == "decLimit" || n == "makeDisableList") return nothing();
+        // makeDisableList(disabled(row, index)): the rows the keys pass over, asked of every row (Prologue's 0x22FA98).
+        if (n == "makeDisableList")
+            return fn([w](Vm& vm, const Value&, Args a) {
+                const Value by = a.empty() ? Value{} : a.back();
+                const std::vector<W> rows = rows_of(*w);
+                if (!by.p || !by.p->callable() || rows.empty()) return Value{};
+                std::vector<bool> off(rows.size());
+                for (size_t i = 0; i < rows.size(); ++i) {
+                    const Value args[2] = {widget_value(rows[i]), Value::integer(s32(i))};
+                    off[i] = vm.call(by, args).truthy();
+                }
+                w->disabled_rows = std::move(off);
+                return Value{};
+            });
+        if (n == "incLimit" || n == "decLimit") return nothing();
     }
 
     if (type == "OptionMenu") {

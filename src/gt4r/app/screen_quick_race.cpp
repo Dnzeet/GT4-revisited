@@ -835,7 +835,8 @@ private:
         if (level == 1) race += "_h";
         if (level == 2) race += "_p";
         q.race = race, q.course = e.course, q.max_entry = e.grid, q.paint = car_.paint;
-        q.car = dirt ? vm.lookup("main::prologue::DIRT_PREFIX").to_string() + car_.label : car_.label;
+        const std::string car = dirt ? vm.lookup("main::prologue::DIRT_PREFIX").to_string() + car_.label : car_.label;
+        vm.member(vm.lookup("main::game"), "car_code")->set(vm, Value::string(car)); // (the dirt version's row kept beside its car)
         rt.game().options["difficulty"] = s32(level);
         if (laps_ > 0) q.laps = laps_;
     }

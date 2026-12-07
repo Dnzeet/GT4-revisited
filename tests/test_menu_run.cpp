@@ -629,7 +629,10 @@ TEST(disc_menu_arcade_to_race) {
     CHECK(f.page() == "MakerRoot" && f.rt->focused() && f.rt->focused()->name != "Maker");
     const std::string maker = f.focus();
     f.press({menu::Key::Accept});
-    CHECK(f.page() == "CarRoot" && f.rt->focused() && f.rt->focused()->is("ListBox"));
+    // The car list holds the focus: the US disc's is a ListBox, which takes it itself; the Japanese disc's a SelectBox,
+    // whose car (a MiniItem) takes it.
+    CHECK(f.page() == "CarRoot" && f.rt->focused() &&
+          (f.rt->focused()->is("ListBox") || (f.focus() == "MiniItem" && f.rt->focused()->parent_widget()->is("SelectBox"))));
     const std::shared_ptr<menu::LiveWidget> car_page = f.rt->open_pages().back();
     const std::shared_ptr<menu::LiveWidget> name = car_page->child("CarScroll")->child("Name");
     const std::string first_car = name->data.text("text");

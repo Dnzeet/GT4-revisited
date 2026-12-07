@@ -315,7 +315,9 @@ Any widget: its layout properties as attributes; `doCopy()`, `doInitialize(conte
 `countChild`, `getChild` (a name a sibling has is made its own when a widget is put in: the name without its last
 digits and the first free number from 0: "Item", "Item0", "Item1", 0x206888 -> 0x25ADF8; the missions' list finds its
 row again by it), `movetoLast`, `first`, `last`, `next`, `prev`, `name` (assignable),
-`actor`, `interpolateX/Y`. `widget["child"]` is nil when the widget has nothing of that name.
+`actor`, `interpolateX/Y`. `widget["child"]` is nil when the widget has nothing of that name. `widget.name` is the class's method
+or attribute of that name before the script's (SCAJ-20066: 0x281480 -> 0x250F80, the class and its bases): the settings page of
+Prologue's arcade has a function `setFocus(index)` that calls `SettingPopup.setFocus(widget)`, the window's own.
 
 `interpolate` (0x25BFE0): a value within 1 of its target arrives; otherwise it moves by the
 distance x the ratio.

@@ -141,7 +141,15 @@ TEST(disc_prologue_menu_flow) {
         f.press({menu::Key::Accept});
         for (int i = 0; i < 120; ++i) f.rt->update();
         CHECK(f.page() == "SettingPopup");
-        f.focus_on("OK");
+        // It opens on its first row; up and down go round the rows the car has (its script's focusUp, focusDown).
+        const auto row = [&] { return f.rt->focused() && f.rt->focused()->parent_widget() ? f.rt->focused()->parent_widget()->name : std::string(); };
+        CHECK(row() == "TransMission");
+        f.press({menu::Key::Down});
+        CHECK(row() == "DrivingAssist");
+        f.press({menu::Key::Up});
+        CHECK(row() == "TransMission");
+        f.press({menu::Key::Up});
+        CHECK(f.focus() == "OK");
         f.press({menu::Key::Accept});
         for (int i = 0; i < 60; ++i) f.rt->update();
         const std::optional<menu::RaceRequest> race = f.rt->race_request();

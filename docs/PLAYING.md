@@ -89,6 +89,7 @@ Triangle and Square go back). In races, unless you change it:
 | Look back | right stick pressed | X | the direction buttons' Down |
 | Look around (in-car and chase views) | right stick | Home, End, Page Up, Page Down | |
 | Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*); a touch screen's NOS |
+| The driving line (the B and A license tests, Prologue's lessons 1 to 25) | direction buttons' Down (*Gran Turismo 4* controls: R3) | | R3 |
 | Pause | Start | Escape, P | Start |
 
 Menus on a keyboard: arrows move, Enter (or W) is Cross, Escape and Backspace Triangle, Space Circle, S Square,

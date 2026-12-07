@@ -924,7 +924,9 @@ public:
             LOG_INFO("Drive: the test's section %d: from %.1f m to the goal at %.1f m", setup.rules.section, double(world_->start_race().section_start),
                      double(world_->start_race().goal));
         mount_ = gt3_road_ ? race::DriveCamera::prologue_view(setup.view) : setup.view;
+        load_driving_line(app);
         begin_run(setup.bspec);
+        begin_driving_line(false);
         built_ = true;
         // A scripted run that skips ahead: those steps unseen.
         if (setup.pit) world_->pit_command(0), pit_pending_ = !world_->pit_requested(0);
@@ -998,6 +1000,7 @@ public:
     void begin_run(bool watched = false, bool demo = false, bool shown = false) {
         if (!demo && demo_run_) end_demo();
         live_demo_ = shown;
+        start_driving_line(demo);
         // (A demonstration drives the player's car by its recording.)
         world_->set_computer_player(demo ? demo_bspec_ : watched || shown || setup_.auto_drive);
         // (the lesson page's recorded run drove with its own aids: the player's again; GT4R_LESSON_DRIVE=1: the recording drives
@@ -1070,6 +1073,7 @@ public:
     void stand(bool guide = false, const std::string& demo_label = {}) {
         keep_record(); // (the scene restarts the race)
         world_->set_ghost(std::nullopt, kGhostAlpha);
+        begin_driving_line(guide);
         page_demo_ = false;
         // A Gran Turismo 4 license test's page (quick-license) runs the race in mode 2 behind it (0x11D1B8): the player's last
         // run as its replay, the replay's start shots and cameras; before any run, the test's demonstration, the recorded run
@@ -1084,6 +1088,7 @@ public:
             }
             if (!demo_label.empty() && begin_demo(*app_, demo_label)) {
                 page_demo_ = true, page_demo_label_ = demo_label;
+                start_driving_line(false);
                 world_->quiet();
                 return;
             }
@@ -1716,6 +1721,37 @@ public:
     static constexpr float kGhostAlpha = 0.5f;
     void set_ghost_option(bool on) { ghost_option_ = on; }
     void toggle_ghost() { ghost_shown_ = !ghost_shown_; }
+    // The driving line of a Prologue lesson as its page opens (the runs and replays from it keep what the button made of it);
+    // a replay loaded from a card shows none.
+    void begin_driving_line(bool guide) {
+        if (!gt3_road_) return;
+        const bool lesson = is_license(setup_.sequence) && !setup_.world_record;
+        driving_line_ = lesson ? race::prologue::driving_line(setup_.race, guide) : race::prologue::DrivingLine{};
+        world_->set_driving_line(driving_line_.shown);
+    }
+    // A Gran Turismo 4 license test's (the B and A licenses' have one): every start sets it (RaceLicense::vf38 0x3BC208), shown
+    // in a demonstration watched, else hidden until its button.
+    void load_driving_line(App& app) {
+        if (gt3_road_ || !is_license(setup_.sequence) || setup_.race.empty() || !app.vfs() || !app.disc()) return;
+        try {
+            for (const std::string& l : db::race_labels(setup_.race, app.disc()->info().region))
+                if (const std::optional<Bytes> set = app.vfs()->read("crs/bestline/" + l)) {
+                    world_->load_driving_line(*set, l);
+                    break;
+                }
+        } catch (const std::exception& e) {
+            LOG_WARN("Drive: the driving line of %s: %s", setup_.race.c_str(), e.what());
+        }
+    }
+    void start_driving_line(bool demonstration) {
+        if (gt3_road_) return;
+        const bool test = is_license(setup_.sequence);
+        driving_line_ = {test && demonstration, test};
+        world_->set_driving_line(driving_line_.shown);
+    }
+    void toggle_driving_line() {
+        if (driving_line_.button) world_->set_driving_line(driving_line_.shown = !driving_line_.shown);
+    }
     bool ghost_available() const { return ghost_best_ != nullptr; }
     const GhostLap* ghost_best() const { return ghost_best_.get(); }
     // The ghost while its lap runs: its car's state and its crossings (for the race display's Position and map).
@@ -2022,6 +2058,7 @@ public:
             world_->begin_animations(float(flow_.hold_total()) / 60), world_->animate_on(1, history_[0]);
         }
         world_->set_ghost(std::nullopt, kGhostAlpha);
+        start_driving_line(false);
         replaying_ = true, replay_done_ = false, page_replay_ = page;
         begin_view();
         menu_scene_ = false; // (asked for from the race's menus: the scene behind them ends)
@@ -3597,6 +3634,7 @@ private:
     bool run_ended_ = false, run_driven_ = false;     // Prologue's test is over (the end given to the car's driver)
     float goal_v_ = -1, goal_prev_ = -1;              // a license test's goal distance (judge_goal)
     race::prologue::PitZone pit_zone_;                // (Prologue's license tests: where the pit lane counts)
+    race::prologue::DrivingLine driving_line_;
     bool gt3_road_ = false;                           // the road is Gran Turismo 3's (Prologue's courses)
     race::LicenseJudge judge_;
     std::vector<std::vector<float>> run_dist_; // per car, per step since the start: its distance from the line
@@ -4327,6 +4365,8 @@ public:
         const std::pair<u32, u32> down{player_input_.views & ~last_views_, player_input_.menu & ~last_menu_};
         // Up (BUTTON_GHOST): the best lap's ghost shown or hidden.
         if (mine && (player_input_.special & ~last_special_ & input::RaceInput::kGhost)) race_->toggle_ghost();
+        // R3, the Modern layout's Down (BUTTON_LICENCE_BEST_LINE): a license test's driving line shown or hidden.
+        if (mine && !paused_ && !quick_ && (player_input_.special & ~last_special_ & input::RaceInput::kBestLine)) race_->toggle_driving_line();
         last_views_ = player_input_.views, last_menu_ = player_input_.menu, last_special_ = player_input_.special;
         return down;
     }

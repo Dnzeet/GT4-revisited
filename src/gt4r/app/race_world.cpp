@@ -1123,6 +1123,9 @@ void RaceWorld::apply(race::LogOp op, race::ByteReader& p) {
     }
 }
 
+void RaceWorld::load_driving_line(ByteSpan set, const std::string& name) {
+    if (app_.gpu()) course_->load_driving_line(*app_.gpu(), set, name);
+}
 float RaceWorld::lap_length() const { return course_->road().length; }
 
 int RaceWorld::gadget_contacts(size_t i) const {

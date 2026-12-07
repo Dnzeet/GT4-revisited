@@ -486,7 +486,7 @@ the demonstration as the replay is not read). ❓ The driver of mode 4 is judged
 the attract demonstrations), not traced to the control's write.
 
 The narration here (`Race::step_narration`): over the time trial's and free run's replays and their Demonstration, with clips on
-the disc. The option Narration on starts car 0's clip as the run is shown; Circle goes round as the program's vf129 does (the music
+the disc. The option Narration on starts car 0's clip at the run's START, with the plate "BGM ON" (or `ReplayModeNarration`) and the music on again (RaceFreeRun::vf79); Circle goes round as the program's vf129 does (the music
 off: on, "BGM ON"; the narration off: on, the plate `ReplayModeNarration`; the narration on: held, the music off, "BGM OFF"); the
 replay's pause holds the clip too; the race's sound is at 0.2 while it plays. The clip's number is the car's description number in
 the names table of the database's language, else in `CAR_NAME_japanese` (Japan's disc's `CAR_NAME_american` has 0 there).

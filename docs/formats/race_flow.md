@@ -164,7 +164,8 @@ run at once. The movie and its callbacks: [strobe.md](strobe.md). The pause menu
 ## The single race's sequence (`fn_00111498`)
 
 1. The race's menus first (`fn_001119A0`): the race in mode 4 (the simulation held: the cars
-   stand on the grid, only the camera runs, in mode 5: the scenic shots), the project
+   stand on the grid and the course's flags and people are still, race +0xD48 = 1: [course.md](course.md) "When they run"; only
+   the camera runs, in mode 5: the scenic shots), the project
    `quick-arcade` run to its end, then the race reset.
 2. The command the scripts chose (MQuickWork `selectedCommand`):
    - START: the quick tune applied (below), a driven run (mode 0); then a fade, and **the replay at once

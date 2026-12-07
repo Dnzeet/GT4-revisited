@@ -1023,7 +1023,7 @@ public:
         menu_scene_ = false;
         prev_cars_.clear();
         flow_.begin(flow_setup(), world_->cars());
-        world_->begin_colors(float(flow_.hold_total()) / 60);
+        world_->begin_animations(float(flow_.hold_total()) / 60);
         for (size_t i = 0; i < world_->car_count(); ++i) world_->set_crossings(i, flow_.car(i).counter), world_->set_back_crossings(i, flow_.car(i).back), world_->set_rank(i, flow_.place(i));
         // A recorded free run starts at its lap's line (the recorder's state: the clock two steps on, its times from the line, 0x359D40).
         if (demo && demo_run_ && setup_.solo && !demo_run_->demo.streams.empty())
@@ -1287,7 +1287,7 @@ public:
             }
             ++replay_at_;
             note_shown_step();
-            if (!rerun_) world_->animate_colors(kStep); // (a race run again animates them in its steps)
+            if (!rerun_) world_->animate_on(1, history_[replay_at_]); // (a race run again animates them in its steps)
             step_replay_lines(replay_flow_.step(history_[replay_at_]));
             step_behind();
             start_camera_.step();
@@ -2003,7 +2003,7 @@ public:
         if (record_ && setup_.check_replay) check_replay(*record_);
         if (record_) {
             world_->play_record(*record_);
-            world_->begin_colors(float(flow_.hold_total()) / 60);
+            world_->begin_animations(float(flow_.hold_total()) / 60);
             history_.clear(), pit_history_.clear();
             rerun_ = rerun_more_ = true, replay_at_ = 0, shown_past_.clear();
             extend_replay();
@@ -2015,7 +2015,7 @@ public:
             // (a race not recorded: its states)
             if (history_.empty()) return;
             rerun_ = false;
-            world_->begin_colors(float(flow_.hold_total()) / 60), world_->animate_colors(kStep);
+            world_->begin_animations(float(flow_.hold_total()) / 60), world_->animate_on(1, history_[0]);
         }
         world_->set_ghost(std::nullopt, kGhostAlpha);
         replaying_ = true, replay_done_ = false, page_replay_ = page;

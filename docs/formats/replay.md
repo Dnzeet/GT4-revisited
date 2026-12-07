@@ -141,6 +141,10 @@ plan of the player's own driver, whose line and mode the pad's active steering f
 some corners. Ours: `Field::store_plan` / `load_plan` beside `sim::store_car_record` / `load_car_record`, the plan taken once the car
 stands at the moment's place; a file without one (the next speed, driver +0x28, 0) has the driver plan from there. ✔ Test
 `best_lap_replay_follows_its_lap`: equal in every bit.
+**A license test's best lap** (RaceLicense, one recorder): its records start once the countdown's hold is over and, after a moving
+start, the car is the player's. Ours runs the test to there with empty records, unseen, then puts the car at the recorder's moment.
+✔ Test `license_best_laps_end_as_they_were_driven`: the disc's demonstrations cut at that moment, standing and moving starts, end on
+the same times.
 +0x148 is the music's play list (0x810 bytes) 🔎. The European disc's own (`p`) run at 50 steps a second.
 
 **They come out as recorded.** ✔ Through the program's own race step (`gt4r_diff <disc> floats replays <name> run`) the twelve races, A-spec and

@@ -840,4 +840,5 @@ scenery while the course object's +0xB4 is on (RacePS2Base::vf110, 0x3403B8); th
 Every start of the race, a replay's too, sets the switch to the race information's +0xF0 (RaceLicense::vf38 0x3BC208 →
 0x33CE70): 1 in a demonstration watched from the test's page (0x11D270) and in a recording played from the title (0x10BBB0), else
 0, the run behind the page (0x11D1B8) included. The best line's button (R3) turns it over in the race's step (0x33C5B0). Ours:
-`CourseScene::load_driving_line`, the race screen's `start_driving_line`; the button does nothing in a replay.
+`CourseScene::load_driving_line`, the race screen's `start_driving_line` (a saved test's run played in the Replay Theater starts
+without it); the button does nothing in a replay of the run just driven.

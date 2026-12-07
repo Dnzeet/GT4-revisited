@@ -4,6 +4,7 @@
 #include "test_framework.h"
 
 #include "gt4r/formats/db/specdb.h"
+#include "gt4r/race/demonstration_run.h"
 #include "gt4r/race/race_recording.h"
 #include "gt4r/race/recorded_race.h"
 #include "gt4r/race/replay_file.h"
@@ -176,4 +177,47 @@ TEST(a_recorded_laps_copy_follows_it) {
     std::printf("  first apart at %d, the flags at %d\n", apart, flags_apart);
     CHECK(apart < 0);
     CHECK(flags_apart < 0);
+}
+
+// A license test's best lap replay: the disc's demonstrations cut at the moment a best lap's recorder starts at (the car's record there,
+// the records after it) and played as saved end as the whole ones do, on the standing and the moving starts.
+TEST(license_best_laps_end_as_they_were_driven) {
+    Disc* disc = nullptr;
+    for (Disc* d : test::reference_discs())
+        if (d->info().game == Game::GT4 && sim::Program::load(*d).known()) disc = d;
+    if (!disc) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
+    gt3r::Volume* vol = &disc->volume();
+    const sim::Program program = sim::Program::load(*disc);
+    db::SpecDb sdb(
+        [vol](const std::string& path) -> std::optional<Bytes> {
+            const gt3r::Volume::Entry* e = vol->find(path);
+            return e ? std::optional<Bytes>(vol->read(*e)) : std::nullopt;
+        },
+        [vol](const std::string& dir) { return vol->list_dir(dir); }, "american");
+    int same = 0, held = 0, ran = 0;
+    for (const char* label : {"usl0b0001", "usl0b0002", "usl0b0003", "usl0b0004", "usl0b0006", "usl0b0007", "usl0b0008", "usl0b0016", "usl0a0001", "usl0a0008", "usl0a0016", "uslib0001", "uslia0001"}) {
+        std::optional<sim::ai::DemoRun> run = sim::ai::DemoRun::load(*disc, program, label);
+        if (!run || run->demo.streams.empty()) continue;
+        Bytes record;
+        size_t at = 0;
+        race::DemonstrationOptions whole;
+        whole.on_moment = [&](size_t step, const Bytes& r) { at = step, record = r; };
+        const race::DemonstrationRun a = race::run_demonstration(*disc, sdb, label, whole);
+        if (!a.ran || a.ended_ms < 0 || record.empty()) continue;
+        sim::ai::DemoRun lap = *run;
+        replay::ControlStream& s = lap.demo.streams[0];
+        const std::ptrdiff_t cut = std::ptrdiff_t(std::min(at + 1, s.frames.size()));
+        s.frames.erase(s.frames.begin(), s.frames.begin() + cut), lap.pads.erase(lap.pads.begin(), lap.pads.begin() + cut);
+        s.state.assign(0x14F4, 0);
+        std::copy(record.begin(), record.end(), s.state.begin() + 0x54);
+        race::DemonstrationOptions saved;
+        saved.run = &lap;
+        const race::DemonstrationRun b = race::run_demonstration(*disc, sdb, label, saved);
+        const bool rolling = record[0x104 + 0x467] == 1;
+        std::printf("  %s: %d ms whole, %d ms from its moment (step %zu%s)\n", label, a.ended_ms, b.ended_ms, at, rolling ? ", held on its start" : "");
+        ++ran, held += rolling, same += a.ended_ms == b.ended_ms;
+    }
+    std::printf("  %d of %d the same, %d of them held on their start\n", same, ran, held);
+    CHECK(ran > 0);
+    CHECK(same == ran);
 }

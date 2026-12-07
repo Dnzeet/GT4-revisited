@@ -1296,7 +1296,7 @@ bool RaceWorld::resume(const replay::RecorderState& state) {
     sim::Record r;
     r.car = session_->record(0), r.x = session_->gt4_record(0), r.layout = session_->wheel_layout(0);
     sim::load_car_record(r, state.car);
-    if (field_) field_->release_rolling(0);
+    if (field_ && r.car.driver_kind != 1) field_->release_rolling(0); // (1: a license test's car still held on its moving start)
     session_->load_moment(0, r.car, r.x);
     if (field_) field_->load_plan(0, state.car); // (where the car stands now)
     if (!pace_kmh_.empty()) pace_kmh_[0] = 0;

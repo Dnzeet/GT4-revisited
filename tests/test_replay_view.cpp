@@ -44,6 +44,24 @@ TEST(replay_view_styles) {
     CHECK(v.step(pad).director && !v.ride_on());
 }
 
+// Display -> Normal Replay keeps the car's cameras; through Dive the next modes start on the course's.
+TEST(replay_view_dive_leaves_the_car) {
+    ReplayView v;
+    v.begin(ReplayStyle::Display);
+    ReplayPad square, cross;
+    square.square = cross.cross = true;
+    v.step(cross);
+    CHECK(v.ride_on());
+    v.step(square);
+    CHECK(v.style() == ReplayStyle::Plain && v.ride_on());
+    v.step(square);
+    CHECK(v.style() == ReplayStyle::Dive && !v.ride_on());
+    v.step(square);
+    CHECK(v.style() == ReplayStyle::Display && !v.ride_on());
+    v.step(square);
+    CHECK(v.style() == ReplayStyle::Plain && !v.ride_on());
+}
+
 // Prologue's Square: the display off, on, on with the pedals; never Dive, and the view goes on uncut.
 TEST(replay_view_prologue_display) {
     ReplayView v;

@@ -503,7 +503,7 @@ the race input's word +0x174, read by 0x3FB1E0) while the play mode is 1 to 4; t
 |---|---|
 | Up / Down | the car followed: the one ahead / behind in the race's order (0x3FD5A8), the shot chosen anew at once |
 | Cross | the course's cameras (mode 1) or the car's own (mode 2, `CameraRideOn`); in Dive a cut |
-| Square | the playback mode (screen +0x138): without the display 1 -> Dive 2 -> with the display 0 -> 1 ("Normal Replay", "Dive Replay", "Display"); Prologue's has no Dive: the display's parts alone ([prologue.md](prologue.md) "The race display") |
+| Square | the playback mode (screen +0x138): without the display 1 -> Dive 2 -> with the display 0 -> 1 ("Normal Replay", "Dive Replay", "Display"); from Display to Normal Replay the camera stays, and the modes after Dive start on the course's cameras (✔ the original's replay, issue #377's video); Prologue's has no Dive: the display's parts alone ([prologue.md](prologue.md) "The race display") |
 | Triangle held | zoom 1 to 4 of the course's car shots (0x3852A0: a spring k 40, c 10 toward 20 while held, x 0.8 a step after; zoom = 1 + 3 x / 20) |
 | Circle | the music on or off (race +0xCFBC; not in Dive, which turns it on), "BGM ON" / "BGM OFF" |
 | L3 | the speed x 4 or x 1 (race +0xD3C), two arrows or one |

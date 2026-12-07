@@ -2423,9 +2423,10 @@ public:
         h.red_line = spec.red_line, h.rev_limit = spec.rev_limit;
         // The speedometer's face by the car's top speed as the program estimates it (P +0xFD8).
         if (const float top = world_->car_top_speed(shown_car); top > 0) h.top_speed = top;
-        // The driver's panel in the car's own views (in-car, roof, bumper); the chase views, the TV view and a replay's meters
-        // show the small panel (race_display.md "The meters").
-        h.driver_view = car_view();
+        // The driver's panel in the car's own views (in-car, roof, bumper); the chase views and the TV view show the small panel.
+        // A replay's meters: the driver's panel on the car's in-car place alone, the small panel on its other places and on the
+        // course's cameras (race_display.md "The meters").
+        h.driver_view = car_view() || (viewing() && !gt3_road_ && view_.ride_on() && view_.mount() == race::DriveCamera::kInCar);
         h.mode_text.clear(), h.mode_opacity = 0;
         if (viewing() && mode_time_ >= 0) {
             // The playback mode's plate (0x39F018): in over 0.25 s, 3 s, out over 0.25 s.

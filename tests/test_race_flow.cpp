@@ -437,6 +437,42 @@ TEST(strobe_pause_movie_taps_disc) {
     if (!movies) SKIP("no Gran Turismo 4 disc");
 }
 
+// The pause rows' words: their fields' whole boxes in whole units, no margin inside (the program's 0x479CA0), the box's
+// top 10.9 above the row's center (strobe.md "A row": y -10.9 .. 12.7), its middle across on the row's.
+TEST(strobe_pause_row_text_boxes_disc) {
+    if (test::reference_discs().empty()) SKIP("set GT4R_DISC");
+    size_t movies = 0;
+    for (const auto& disc : test::reference_discs()) {
+        const gt3r::Volume::Entry* e = disc->volume().find("menu/common/pause.strb");
+        if (!e) continue;
+        ++movies;
+        auto movie = std::make_shared<const race::StrobeMovie>(race::StrobeMovie::parse(disc->volume().read(*e)));
+        auto host = [&](const std::string& name, const std::vector<race::StrobePlayer::Value>&) {
+            std::string n = name;
+            for (char& c : n) c = char(std::toupper(static_cast<unsigned char>(c)));
+            return n == "SCREENSETTINGENABLE" ? race::StrobePlayer::Value::number(1) : race::StrobePlayer::Value{};
+        };
+        race::StrobePlayer p(movie, host);
+        p.advance(20.0f / 30);
+        float row[4];
+        CHECK(p.button_box("DEFAULT", row));
+        const float cx = (row[0] + row[2]) / 2, cy = (row[1] + row[3]) / 2;
+        size_t rows = 0;
+        for (const race::StrobePlayer::Draw& d : p.draw_list()) {
+            if (!d.text) continue;
+            const std::array<float, 4> b = race::text_field_box(d);
+            for (float v : b) CHECK(v == std::trunc(v));
+            if (std::fabs(b[1] + 10.9f - cy) > 1.5f) continue; // (the CONTINUE row's)
+            ++rows;
+            CHECK(b[1] == std::trunc(cy - 10.9f));
+            CHECK(std::fabs(b[0] + b[2] / 2 - cx) <= 1);
+            CHECK(std::fabs(b[3] - 23) <= 1); // (-10.9 .. 12.7)
+        }
+        CHECK(rows >= 1);
+    }
+    if (!movies) SKIP("no Gran Turismo 4 disc");
+}
+
 // The PIT STOP menu: its rows from OK (DEFAULT) down, round to OK; a press on OK switches the
 // menu off (no row has the focus while its row plays, a second press does nothing) and makes the
 // choice (EXIT) once. The choice comes back row by row before EXIT (RETURNVAL), each row by its

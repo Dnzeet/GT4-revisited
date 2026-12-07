@@ -395,6 +395,7 @@ public:
     audio::RaceSound* sound();
 
     void set_driving_line(bool on) { course_->set_driving_line(on); } // (a license test's)
+    bool has_driving_line() const { return course_->has_driving_line(); }
     void load_driving_line(ByteSpan set, const std::string& name); // (a Gran Turismo 4 test's own)
     void set_cars_hidden(bool on) { cars_hidden_ = on; } // (a lesson's guide film: the course alone)
     // The best lap's ghost (screen_race.cpp): the player's car once more, drawn see-through at a state of its own, no shadow,

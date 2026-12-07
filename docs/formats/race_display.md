@@ -155,7 +155,7 @@ Read from `~/gt4re-out/program/core.bin`. "Member" is the element's offset in `R
 | 0x252C | `RaceMessageDisplay` | The big middle message (countdown, FINISH...) | 320, 224 | 0, 0 | 2, 2 |
 | 0x267C, 0x27CC | `RaceMessageDisplay` | The A-spec points' two lines (`RaceDisplay::vf43` 0x39C570: `AspecRaceFormat1` in `hb_24#1`, `AspecRaceFormat2` in `hb_24#1*130,130`, 0x800086E6). Rows of their own only in Japan's single-race tables (its members 4 lower: 0x2678, 0x27C8; its vf42 0x396020); the US and European tables have none, and the lines stand at the same places | 320, 264; 320, 304 | 0, 0 | 2, 2 |
 | 0x2A6C | `RaceMessageDisplay` | Replays: the "REPLAY" picture (`JP/replay`) | 32, 34 | 400, 107 | 4, 0 |
-| 0x2BBC | `RaceReplayModeDisplay` | Replays: the mode plate (`replay_plate`) and its text | 20, 22 | 132, 20 | 4, 0 |
+| 0x2BBC | `RaceReplayModeDisplay` | Replays: the mode plate (`replay_plate`) and its text. Its music words come from `RaceBasic::vf130` (0x38BD78): the music toggled by the race's virtual 128, then `ReplayModeBGMOn` (word 26) or `ReplayModeBGMOff` (25) on the plate. Two callers: the replay's keys (0x33C680, Circle) and `RaceFreeRun::vf79` (0x3BA740: a free run in the race modes 2 to 4, with the narration routine 0x3BA938 on first). So a race's replay shows the plate only when a key changes a mode (✔ the arcade's Tsukuba replay after an A-spec finish: no plate in its first 20 s); a free run's replay shows "BGM ON" by itself (✔ Gran Turismo mode's Practice replay at Tsukuba: from about 7 s to 9 s, after the opening card). The moment is the run's START, where `RaceFreeRun::vf79` runs (ours: `free_run_start` at the replay's START, the hand-over step of the run) | 20, 22 | 132, 20 | 4, 0 |
 | 0x23DC, 0x291C | `RaceMessageDisplay` | A line of text, `hn_20R#1*90,90`, color 0x80C8C8C8: 0x23DC a name from the viewed car's entry (🔎 the car's name), 5 s with 0.25 s fades when the display is set up for a car; 0x291C a line the race sets. The panel layout moves 0x23DC (below) | 40, 441 | 350, 21 | 4, 1 |
 | 0x2D78 | `RaceRefuelMeter` | The pit stop's refuel bar | 320, 58 | own | 2, 2 |
 
@@ -320,15 +320,16 @@ and shows one, chosen from a **panel layout** number (0x3A18A8, 0x3A1970):
 
 | Layout | When | Panel | Its rectangle (x, y, w, h, anchors) | Also placed |
 |---|---|---|---|---|
-| 0 | The car's own views (the in-car views, the roof view and the bumper view: the original's roof view shows this panel ✔ by picture, reference `35-ice-arena/bonnet_view.png`) | `RaceOnboardPanel` (member 0x108) | 320, 452, 640, 0 (2, 1) | Status message (0x228C) 320, 348 (2, 1); text line (0x23DC) 24, 328, w 280 (4, 1) |
-| 1 | The other views (the chase views, the TV view); every two-player half above / below; replays that show meters | `RaceSimplePanel` (member 0xD58) | 320, 464, 640, 0 (2, 1) | Status message 320, 430, w 240 (2, 1); text line 320, 430, w 240 (2, 1); `RaceSteeringDisplay` (0x10E4) 320, 450, 85 x 85 (2, 2) |
+| 0 | The car's own views (the in-car views, the roof view and the bumper view: the original's roof view shows this panel ✔ by picture, reference `35-ice-arena/bonnet_view.png`); in a replay with its display on, the car's in-car place (place 0) alone (✔ the original's replay on the car's own cameras, issue #377's video: the dials on place 0, the small panel on the bonnet place 7 and the bumper place 5) | `RaceOnboardPanel` (member 0x108) | 320, 452, 640, 0 (2, 1) | Status message (0x228C) 320, 348 (2, 1); text line (0x23DC) 24, 328, w 280 (4, 1) |
+| 1 | The other views (the chase views, the TV view); every two-player half above / below; a replay's other cameras that show meters | `RaceSimplePanel` (member 0xD58) | 320, 464, 640, 0 (2, 1) | Status message 320, 430, w 240 (2, 1); text line 320, 430, w 240 (2, 1); `RaceSteeringDisplay` (0x10E4) 320, 450, 85 x 85 (2, 2) |
 | 2 | Display mode 1 | `RaceSimplePanel`, reduced | 320, 463, 640, 0 (2, 1) | Status message 320, 400 (2, 1); tool tip bar (0x2DA0) 0, 480, 640 x 42 (0, 1) |
 | 3 | Two players side by side | `RaceSimplePanel`, split form | 213, 464, 426, 0 (6, 1) | Status message 203, 380 (6, 1); text line 203, 410, w 240 (6, 1) |
 | 4 | A car the program's hybrid test accepts (🔎 the Prius), outside replays | `RacePriusPanel` (member 0x39FC; `meter_prius_base_*`, 406 x 42) | 617, 459, 406 x 42 (1, 1) | Text line 24, 360, w 280 (4, 1) |
 
 The layout number: 1 for kind 8, 3 for kind 9, 2 for display mode 1; otherwise the view's (0 or
-1), 1 in replays that show the meters, 4 for the hybrid car, and 1 again for a car with a flag
-of its own (0x3F9018, 🔎 not identified).
+1; in a replay the camera's, 0 for the car's in-car place alone), 1 when the display's test 0x3A1EE0 holds (its parts' bit 0x4
+while the display's byte +0x48 is 0 or 3), 4 for the hybrid car, and 1 again for a car with a flag
+of its own (0x3F9018, 🔎 not identified). Here: `screen_race.cpp` `driver_view`.
 
 A panel places its parts itself when it is given its rectangle (constants in the panels' code,
 0x3A9008 and 0x3A7AB8). Below, L / R / C are the left edge, right edge and middle of the

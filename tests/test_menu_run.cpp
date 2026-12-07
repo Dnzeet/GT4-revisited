@@ -953,6 +953,52 @@ TEST(disc_menu_buy_a_car) {
     if (cars) std::printf("  the garage: %s\n", cars->data.text("text").c_str());
 }
 
+// A showroom's car row slides off the bottom of the page when a car is chosen and its colors slide up: the page clips,
+// so what lies off it is no candidate for the focus. Down on the colors stays on them (the cars cannot be changed or
+// chosen again, which would add the car's colors a second time).
+TEST(disc_menu_showroom_colors_keep_the_focus) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
+    Flow f(*disc);
+    menu::GameState& game = f.rt->game();
+    game.card.has_game_data = true;
+    game.username = "Player", game.money = 500000;
+    f.rt->boot();
+    f.rt->start_project(f.rt->first_project());
+    f.rt->settle();
+    f.press({menu::Key::Start});
+    CHECK(f.rt->finished() && f.rt->advance());
+    f.rt->settle();
+    f.press({menu::Key::Down, menu::Key::Accept});
+    CHECK(f.rt->finished() && f.rt->advance());
+    f.rt->settle();
+    f.map_focus("DealerItaly");
+    f.press({menu::Key::Accept});
+    CHECK(f.page() == "NationRoot" && f.focus_on("alfaromeo"));
+    f.press({menu::Key::Accept});
+    CHECK(f.page() == "DealerRoot" && f.focus_on("New"));
+    f.press({menu::Key::Accept});
+    CHECK(f.page() == "BuyCarRoot" && f.focus() == "CarItem");
+    std::function<int(const menu::LiveWidget&)> chips = [&](const menu::LiveWidget& w) {
+        int n = w.is("ColorChipFace") ? 1 : 0;
+        for (const auto& c : w.children) n += chips(*c);
+        return n;
+    };
+    const std::shared_ptr<menu::LiveWidget> cars = f.rt->current_page()->child("CarScroll")->child("SelectBox");
+    f.press({menu::Key::Accept}); // the car
+    CHECK(f.focus().compare(0, 7, "ColItem") == 0);
+    const int shown = chips(*f.rt->current_page());
+    f.press({menu::Key::Right, menu::Key::Right});
+    const std::string color = f.focus();
+    f.press({menu::Key::Down});
+    CHECK(f.focus() == color);
+    f.press({menu::Key::Right});
+    CHECK(f.focus().compare(0, 7, "ColItem") == 0 && f.focus() != color && cars->index() == 0);
+    f.press({menu::Key::Accept}); // the paint
+    CHECK(f.focus() == "Buy" && chips(*f.rt->current_page()) == shown && f.clean());
+    std::printf("  %d chips, the focus %s\n", shown, f.focus().c_str());
+}
+
 // A new game is saved on the memory card's folder under the data folder as the game's own
 // files; the next start finds it, loads it and goes to the title with it.
 TEST(disc_menu_game_saved_and_loaded) {
@@ -1179,6 +1225,7 @@ TEST(disc_menu_gt_mode_places) {
     h.map_focus("Home");
     h.press({menu::Key::Accept});
     CHECK(h.page() == "HomeRoot");
+    h.frames(30); // the buttons slide in from off the page
     h.press({menu::Key::Right, menu::Key::Accept});
     CHECK(h.page() == "StatusRoot");
     h.press({menu::Key::Cancel});

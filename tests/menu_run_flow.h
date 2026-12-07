@@ -62,6 +62,10 @@ struct Flow {
             rt->settle();
         }
     }
+    // Frames run without a key: what slides or fades in comes to its place (settle waits for the scripts, not for that).
+    void frames(int n) {
+        for (int i = 0; i < n; ++i) rt->update();
+    }
     std::string page() const { return rt->current_page() ? rt->current_page()->name : std::string(); }
     std::string focus() const { return rt->focused() ? rt->focused()->name : std::string(); }
     bool clean() const {

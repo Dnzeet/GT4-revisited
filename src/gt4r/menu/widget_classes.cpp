@@ -12,6 +12,7 @@
 #include "gt4r/menu/photo_natives.h"
 #include "gt4r/menu/runtime_internal.h"
 #include "gt4r/menu/text_layout.h"
+#include "gt4r/menu/transform.h"
 
 #include <algorithm>
 #include <cmath>
@@ -870,7 +871,7 @@ Rect navigate_region(const LiveWidget& w, const Rect& r, const char* name) {
     return {r.x + fx0 * r.w, r.y + fy0 * r.h, (fx1 - fx0) * r.w, (fy1 - fy0) * r.h};
 }
 
-Rect cut(const Rect& r, const Rect& c) {
+Rect cut_candidate(const Rect& r, const Rect& c) {
     const float x0 = std::max(r.x, c.x), y0 = std::max(r.y, c.y), x1 = std::min(r.x + r.w, c.x + c.w), y1 = std::min(r.y + r.h, c.y + c.h);
     if (x1 <= x0 || y1 <= y0) return {std::clamp(r.x, c.x, c.x + c.w), std::clamp(r.y, c.y, c.y + c.h), 0, 0};
     return {x0, y0, x1 - x0, y1 - y0};
@@ -884,6 +885,12 @@ bool is_navigate_space(const LiveWidget& w) {
     return w.name == "space" && clip && clip->name == "clip" && window && window->is("ScrollWindow");
 }
 
+// Whether a composite cuts what is inside it to its rectangle (the program's 0x1A8 slot, the
+// widget's `clip`): the layout's, else its class's own (transform.h).
+bool widget_clips(const LiveWidget& w) {
+    return w.data.has("clip") ? w.data.number("clip") != 0 : clips_by_default(w.data.type);
+}
+
 struct Collector {
     bool clipped;
     const LiveWidget* space; // the navigate space the focus is in
@@ -891,17 +898,30 @@ struct Collector {
     int group = 0;
     std::vector<FocusCandidate> out;
 
-    void add(const W& w) {
+    // False when the clip cuts it away entirely.
+    bool add(const W& w) {
         FocusCandidate c;
         c.widget = w, c.group = group, c.rect = w->screen_rect();
         c.source = navigate_region(*w, c.rect, "navigate_source");
         c.target = navigate_region(*w, c.rect, "navigate_target");
         if (clipped && !clips.empty() && clips.back().w > 0 && clips.back().h > 0) {
             const Rect& top = clips.back();
-            c.rect = cut(c.rect, top), c.source = cut(c.source, top), c.target = cut(c.target, top);
-            if (c.rect.w <= 0 || c.rect.h <= 0) return;
+            c.rect = cut_candidate(c.rect, top), c.source = cut_candidate(c.source, top), c.target = cut_candidate(c.target, top);
+            if (c.rect.w <= 0 || c.rect.h <= 0) return false;
         }
         out.push_back(std::move(c));
+        return true;
+    }
+
+    // A composite's children, under its clip and the navigate space when it is that.
+    void visit_children(const W& w) {
+        const bool pushed_space = clipped && w.get() == space;
+        if (pushed_space) clips.push_back(w->screen_rect()), ++group;
+        const bool pushed_clip = clipped && widget_clips(*w);
+        if (pushed_clip) clips.push_back(clips.empty() ? w->screen_rect() : cut_candidate(w->screen_rect(), clips.back()));
+        for (const auto& c : w->children) visit(c);
+        if (pushed_clip) clips.pop_back();
+        if (pushed_space) clips.pop_back(), --group;
     }
 
     void visit(const W& w) {
@@ -922,19 +942,11 @@ struct Collector {
                 if (!item->insensitive()) add(item);
             return;
         }
-        // A focusable widget is a candidate and hides what is inside it.
-        if (w->can_focus()) {
-            add(w);
-            return;
-        }
+        // A focusable widget is a candidate and hides what is inside it; one the clip cuts away
+        // entirely is searched into as any other composite.
+        if (w->can_focus() && add(w)) return;
         if (!w->is_composite() || w->children.empty()) return;
-        const bool pushed_space = clipped && w.get() == space;
-        if (pushed_space) clips.push_back(w->screen_rect()), ++group;
-        const bool pushed_clip = clipped && w->data.number("clip") != 0;
-        if (pushed_clip) clips.push_back(clips.empty() ? w->screen_rect() : cut(w->screen_rect(), clips.back()));
-        for (const auto& c : w->children) visit(c);
-        if (pushed_clip) clips.pop_back();
-        if (pushed_space) clips.pop_back(), --group;
+        visit_children(w);
     }
 };
 
@@ -947,7 +959,9 @@ std::vector<FocusCandidate> focus_candidates(LiveWidget& page, bool clipped) {
             c.space = w;
             break;
         }
-    for (const auto& child : page.children) c.visit(child);
+    // The page is the search's first composite: a root window clips (its constructor, 0x232E00), so what lies
+    // off the page is no candidate.
+    c.visit_children(page.self());
     return std::move(c.out);
 }
 
@@ -982,6 +996,14 @@ void widget_children_changed(Runtime& rt, LiveWidget& w) {
             for (LiveWidget* p = at.get(); p; p = p->parent_widget()) inside = inside || p == page;
             if (!inside) rt.set_focus(*page, nullptr);
         }
+        // Here the focus is a select box's row: a page of Prologue's whose box is filled after the page opened (memcard's list of
+        // replays, which no script gives the focus) has it once the box has rows.
+        if (rt.is_prologue() && is_select_box(w) && !page->focus.lock())
+            for (const FocusCandidate& c : focus_candidates(*page, false))
+                if (c.widget->parent_widget() == &w) {
+                    rt.set_focus(*page, c.widget);
+                    break;
+                }
     }
 }
 

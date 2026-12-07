@@ -370,6 +370,10 @@ public:
     void license_result(bool passed);
     bool license_camera(race::ViewPose& out, bool before = false) const;
     float license_brightness() const;
+    // The scene's state (race::LicenseScene::state; -1 without the scene) and its result (0 none yet, 1 passed, 2 slower than every
+    // target).
+    int license_state() const;
+    int license_outcome() const;
     void stop_refuel(size_t car) {
         const LogScope log(*this, race::LogOp::StopRefuel, {s32(car)});
         if (pits_ && car < car_visuals_.size()) pits_->choose(car, 0xFF, 0xFF, 0, 2);

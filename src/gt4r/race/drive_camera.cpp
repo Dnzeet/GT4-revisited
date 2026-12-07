@@ -159,8 +159,9 @@ std::vector<CameraMount> read_camera_mounts(ByteSpan file) {
     for (u32 i = 0; i < n && i < 64 && at + 0x20 * size_t(i) + 0x20 <= file.size(); ++i) {
         const size_t o = at + 0x20 * size_t(i);
         CameraMount m;
-        // Stored with y down and z forward: turned into the model's frame.
-        m.pos = {f(o), -f(o + 4), -f(o + 8)};
+        // Stored with x to the car's left, y down and z forward (0x37B580 puts the eye on the side opposite the one a positive
+        // yaw turns to: the places beside the wheels, 14 .. 17, look in at the car): turned into the model's frame.
+        m.pos = {-f(o), -f(o + 4), -f(o + 8)};
         m.pitch = f(o + 12), m.yaw = f(o + 16), m.roll = f(o + 20);
         m.zoom = f(o + 24), m.flags = rd32(file, o + 28);
         out.push_back(m);
@@ -177,14 +178,16 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
     if (far_chase) mount = kChase;
     if (in_car_view) mount = kInCar;
     p.heard_in_car = mount != kChase && mount != kHighChase;
-    if (prologue_ && mount == kHighChase) {
-        // Prologue's third view (0x2F9460 in SCAJ-20066): 7 m behind the car and 2.7 m above it, level but for 15 degrees down,
-        // turning with the car's own heading at once.
+    if (mount == kHighChase) {
+        // The high chase view, at no place of the car's: behind the car and above it, level but for a look down, turning with
+        // the car's own heading at once (its heading between the last two steps), half round when looking back. Gran Turismo
+        // 4's (0x37B918, view 20): 6.5 m behind, 2.4 m up, 9 degrees down. Prologue's (0x2F9460 in SCAJ-20066): 7 m, 2.7 m, 15.
+        const float back = prologue_ ? 7.0f : 6.5f, high = prologue_ ? 2.7f : 2.4f, down = prologue_ ? 15.0f : 9.0f;
         const float heading = car_heading(car) + (look_back ? kPi : -look_);
         const RVec level{std::sin(heading), 0, std::cos(heading)};
         const RVec right = render::cross(level, {0, 1, 0});
-        const RVec ahead = turn(level, right, -15.0f * kPi / 180.0f), up = render::cross(right, ahead);
-        p.eye = origin + RVec{0, 2.7f, 0} - level * 7.0f;
+        const RVec ahead = turn(level, right, -down * kPi / 180.0f), up = render::cross(right, ahead);
+        p.eye = origin + RVec{0, high, 0} - level * back;
         p.view = view_of(p.eye, right, up, ahead);
         p.fov = kOnBoardAngle;
         return p;

@@ -83,9 +83,11 @@ A car file's info block (`CAR4` +0x10, [model.md](model.md)) lists the car's cam
 file's start), 0x20 bytes each:
 
 ```
-0x00 f32 x, y, z     where the car's origin is, seen from the camera before the camera's own turn:
-                     x right, y up, z towards the viewer. So the eye is -y metres above the car's
-                     origin and -z metres ahead of it (z = -6: 6 m behind).
+0x00 f32 x, y, z     the eye's place in the car's frame: x to the car's left, y down, z forward. So
+                     the eye is x metres to the left of the car's origin, -y metres above it and z
+                     metres ahead of it (z = -6: 6 m behind). The camera's view (0x37B580) is its own
+                     turn, then a shift by these, then the body's turn and place: a positive x puts
+                     the eye on the side opposite the one a positive yaw turns to.
 0x0C f32 pitch       degrees; the camera's own turn at its place. A positive pitch looks down
                      (the chase place's 8; mount 19, ahead of the car at yaw 180, looks back
                      down at it: seen in a picture with the sign either way)
@@ -99,17 +101,23 @@ file's start), 0x20 bytes each:
 The car's origin is the model's: on the ground under the car's middle (the program moves the
 body's reference point down its own up axis by the car's reference height).
 
+**The side of x** ✔: with x to the car's left the places beside the wheels look in at the car, on every car file of the US disc
+(807): mounts 14, 15, 16 and 17 turn toward the car's middle on 789, 790, 762 and 805 of them (x and the yaw's sine the same
+sign), and ours with mount 14 at Tsukuba shows the car's left flank and front wheel filling the right of the picture. Read as the car's
+right, they face away from the car. Prologue's program reads its cars' places the same way
+([prologue.md](prologue.md) "Camera mounts").
+
 | Mount | Flags | Zoom | What it is |
 |---|---|---|---|
 | 0 | 5 | 2.0503 (52 degrees) | the in-car view: on the centre line at about head height (AC 427: 0.94 m up, 0.52 m behind the origin; a pickup 1.29 m up) |
 | 1 | 2 | 2.699 (40.7 degrees) | the chase view: (0, -1.7, -6), pitch 8, on 249 of 256 cars; up to (0, -2.0, -6.5) on tall ones |
 | 2, 12, 13 | 0 | | unused on nearly every car |
-| 3, 4 | 7 | 2.0503 | beside the cabin looking back along the body (yaw about 160 to 190) |
+| 3, 4 | 7 | 2.0503 | beside the cabin on the left / right looking back along the body (yaw about -164 / 164: a little outward) |
 | 5 / 9 | 5 | 2.4142 (45) | front bumper looking ahead / rear bumper looking back, 0.6 m up |
 | 6 | 0xF | 2.0503 | the roof view: on the centre line above the roof (AC 427: 1.25 m up; a pickup 1.80 m) |
 | 7 / 8 | 7 | 1.7321 (60) | above the roof looking down ahead / back |
 | 10, 11 | 5 | 1.7321 | mount 0's place looking left / right (yaw -90 / 90, pitch 3) |
-| 14-17 | 3 | 2.4142 | beside the four wheels |
+| 14-17 | 3 | 2.4142 | outside the wheels, about 1.3 m from the centre line: 14 / 15 on the left / right looking ahead and in (yaw about 15 / -15), 16 / 17 looking back and in (yaw about 165 / -165) |
 | 18, 19 | 3 | 1.7321 mostly | outside the car, behind and ahead of it |
 | 20-24 | 0 | | on some cars only: shots of their own |
 
@@ -245,6 +253,16 @@ eye):
    (our own follower of the line through the wheels stays for a simulation that gives none).
 
 Looking back: heading + pi, pitch and roll negated; the sideways angle stays.
+
+### High chase view (view 20) ✔
+
+View 20 is no place of the car's (0x37AC14 sends it to 0x37B918; mount 20 is unused on every car): the replays' ride-on camera
+puts it on as the third of its places, ahead and back (0x621200, 0x621228); the change-view button does not reach it. The view is a
+look 9 degrees down about the eye, the eye 2.4 m above and 6.5 m behind the car's origin in a level frame turned by the car's own
+heading (between the last two steps, 0x3448B8: no lag, no pitch, no roll), and a half turn of that frame when looking back. The
+lens is the on-board camera's own (as the chase view's: +0xC kept, the screen's scale not applied, unless a lens is set from
+outside, +0x267); the car is drawn and heard from outside (CameraOnBoard::vf21). Prologue's third driving view is the same view
+with its own numbers ([prologue.md](prologue.md)). Here `DriveCamera::pose` for `kHighChase`.
 
 ### Roof view (view 6) and any other mount
 
@@ -485,7 +503,7 @@ the race input's word +0x174, read by 0x3FB1E0) while the play mode is 1 to 4; t
 |---|---|
 | Up / Down | the car followed: the one ahead / behind in the race's order (0x3FD5A8), the shot chosen anew at once |
 | Cross | the course's cameras (mode 1) or the car's own (mode 2, `CameraRideOn`); in Dive a cut |
-| Square | the playback mode (screen +0x138): without the display 1 -> Dive 2 -> with the display 0 -> 1 ("Normal Replay", "Dive Replay", "Display") |
+| Square | the playback mode (screen +0x138): without the display 1 -> Dive 2 -> with the display 0 -> 1 ("Normal Replay", "Dive Replay", "Display"); from Display to Normal Replay the camera stays, and the modes after Dive start on the course's cameras (✔ the original's replay, issue #377's video); Prologue's has no Dive: the display's parts alone ([prologue.md](prologue.md) "The race display") |
 | Triangle held | zoom 1 to 4 of the course's car shots (0x3852A0: a spring k 40, c 10 toward 20 while held, x 0.8 a step after; zoom = 1 + 3 x / 20) |
 | Circle | the music on or off (race +0xCFBC; not in Dive, which turns it on), "BGM ON" / "BGM OFF" |
 | L3 | the speed x 4 or x 1 (race +0xD3C), two arrows or one |
@@ -615,7 +633,7 @@ mounts appear to have taken their place.
 
 ## What runs where
 
-- **Gran Turismo 4's**: the in-car, chase and roof views (places, lenses as the program sets them, the chase view's follower, the nod, the
+- **Gran Turismo 4's**: the in-car, chase, high chase and roof views (places, lenses as the program sets them, the chase view's follower, the nod, the
   speed shake, the speed wobble, a hit's jolt), the replay script and its camera, the scenic shots, the start's shots, Dive, the
   ride-on places in replays; checked against the original's saved states and pictures as stated above.
 - **Gran Turismo 4's, read in the program**: the near plane (0.1 m; the tan-35 rule for the cameras other than a car's places) and the

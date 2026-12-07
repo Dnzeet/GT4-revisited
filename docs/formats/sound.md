@@ -750,7 +750,12 @@ course's emitters by list.
   piece until the frame FINISH shows and `gt4jg-12a` then; license B-1 `gt4jg-19`, no piece during the run, `gt4jg-09` as the
   car stops (a bronze) and `gt4jglf` on a fail, then `gt4qm-02`; a mission's rolling start its racing piece
   with the opening shots. The next racing piece follows the end of the last within 0.14 s; the replay
-  plays the race's first piece from its beginning.
+  of a rolling start plays the race's first piece from its beginning, the replay of a standing start runs the start
+  again: the arcade's Grand Canyon replayed from the pre-race page (Ka, the run left by EXIT after START) plays
+  `gt4jg-12b` as the replay begins (correlation 0.91), `count_d` at 9.80, 10.80 and 11.80 s after it and `count_s` at 12.80,
+  then the race's first piece (`photo_01`, as in the race) 0.26 s after `count_s`, as the race's 0.25 s; nothing else
+  before it. (The pre-race page's Replay only plays `ok`, stops the page's stream and posts `COMMAND_REPLAY`:
+  `quick-arcade`'s `Buttons::Replay::onActivate`.) Prologue's replay the same (below).
 - **The play list** (the program's MPlayList, 0x437E50 .. 0x4382B0; the live one is the game's
   option object's, the saved one the option block's, [save.md](save.md)): `u32 rows` (the racing
   group's 65), `u16 position` (+4), `u8 shuffle` (+6), `u8 nothing enabled` (+7), `u16 seed` (+8),
@@ -834,11 +839,13 @@ the Doppler constant at 0x378B88) but other tables:
   **Checked on the recordings** (in game time; each piece found by its own samples, `scan.py` over the disc's pieces): the
   arcade race (`14-prologue`, Tsukuba) `str10j` on the grid page, `str01j` from 346.35 s, START at 356.18 s (the clock), then no
   piece to the end (41 s); lesson 1's passing run (`37-prologue-medal`) `str04j` at its start, no piece while driving,
-  `str08j` with the medal (119.46 s); the replay after EXIT `str01j` as it begins (3.11 s, the start's shots again), then
+  `str08j` with the medal (119.46 s); the replay after EXIT `str01j` as it begins (3.11 s, the start's shots again), the count's three
+  `count_d` at 9.88, 10.88 and 11.88 s, then
   `race_j21` from 13.39 s, 10.28 s after the jingle (the live run's START 9.83 s after its jingle), at 0.878 x the stored
   samples (correlation 0.993, 14 .. 26 s), the grid page's `str10j` (level 1.0) at 0.983 in the same recording: 0.893, the
-  option's 0.9. Ours (`RaceSound::replay`): a replay of a run with a standing start plays the start's jingle again and the
-  racing piece at 0.9 from the step the run started (🔎 the original's 0.45 s after it not followed); test
+  option's 0.9. Ours (`RaceSound::replay`, both games): a replay of a run with a standing start plays the start's jingle
+  again, the count from the replay's own (`count`, `start`), and the racing piece at the replay's level from the step the
+  run started (🔎 the original's 0.45 s after it not followed); test
   `sound_race_prologue_master`.
 - **Its car sounds** are read as Gran Turismo 4's from its database presented in Gran Turismo 4's
   layout ([prologue.md](prologue.md)): every engine's file is on the disc.

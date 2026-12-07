@@ -186,7 +186,7 @@ race wheel's colors are not laid over them as they are over Gran Turismo 4's (`r
 153. The brake parts are moved in behind a rim deeper than the race's (`brake_record_behind_rim`). `toyt0030`'s showroom file
 has no wheels: it keeps the race's.
 **Camera mounts** ✔: the info block's +0x68 count and +0x6C offset, 0x40 bytes each (20 on every car looked at), their first 0x20
-bytes Gran Turismo 4's mount record (the place with x to the left (so mount 6 looks at the car), y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
+bytes Gran Turismo 4's mount record (the place with x to the left (so mount 6 looks at the car; Gran Turismo 4's the same, [camera.md](camera.md)), y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
 flags: mount 0 the in-car view 0xD, 1 the chase view 0xA, 2 unused, 3 .. the replay's on-board places 0xF); the program's
 camera system reads them so (0x3D2BF8: a mount chosen by its flags, bit 1 the car drawn; CameraOnBoard 0x3D24D8: the place of
 mount n from mount 3 on, else its own table 0x572078). The x is to the car's left: the program moves the view by the place as
@@ -740,7 +740,11 @@ dials, gear, small panel, cups, logo and count in the same places and colors. Th
 the guide (RaceABMonitor 0x391110), the Prius's panel (0x3930D8) and energy monitor (0x393718, its arrows by palette), the cones'
 count (0x394028; ❓ its place is judged), the wrong-way sign (0x38A890: blinking at 0.2 s, lit 0.06), the seconds of a lead
 (KeepLeader), AUTO DRIVE's word. An event's times have no label. (The steering's monitor is in the program, but nothing puts it in
-the list of parts drawn.) A replay's display (with the display asked for: its replay mode's
+the list of parts drawn.) **Square in a replay or a demonstration** (SCAJ-20066's 0x2A85A0: the pad's word 0x400, play modes 1 and 2) goes
+through three displays (RaceDisplay::vf38 0x2B4738, its mode + 0x7904, the parts shown + 0x7900 by vf39 0x2B4790): 0 none, 1
+the display (0xD: 0x1 the meters and the messages, 0x4 the times, 0x8 the rank and the laps), 2 the display with the
+pedals' monitor (0x40; 0x4D). The camera stays as it is: there is no Dive. A replay starts with none.
+A replay's display (with the display asked for: its replay mode's
 "Display") shows the followed car's name, part 23 (0x38D260: RaceDisplay + 0xF20, a message in `sw_20#1*75,75`, 0x80C0C0C0), its
 text the database's short name (0x38B620 / 0x4087A8: table 35's row by the car's id, +0x04; the database's language is the first
 of its list, `japanese`, index 0 at the database object + 4 in the saved states: CAR_NAME_japanese, whose short names are the
@@ -874,6 +878,18 @@ the tests); a test's sign opens its entry popup and asks for `license_race` with
 event (`l0p0001`: `demio_sport_03` on `L_20r60r2`, one car, one lap). A license test's race
 menus are the project `quick` (`LicenseRoot`: Start, Replay, Guide, Records, Load and Save
 Replay, Exit; `MQuickWork.dispGuidePage` 0 opens it there, 1 on the test's guide film).
+
+**The Replay Theater**: the item asks for the sequence `load_replay`, which on this disc is the project `memcard` with the
+argument `MODE_LOAD_REPLAY` (the program's 0x10A388; there is no `labomode`): its page `FileSelector` lists the card's
+replays (`FileReplayFull`, `FileReplayLicense`: the time, date, size, title and car), asks before it loads one (No focused)
+and ends. A replay loaded is played and the page comes again; with none loaded (Cancel) the title comes, its cursor on the item again. The page never
+sets the card manager's action, as Gran Turismo 4's does. The script puts a row for a new file before the files when
+`isUseNewFile` says so; its load takes the row's index as the file's, so a load mode has none. No script gives the list the
+focus, and its rows are made after the page has opened: the box has the focus once it has rows (`widget_children_changed`).
+Here the list is the data folder's `replays/`, those of a race of this disc (its event, course and cars), with the course's
+name for a title; it runs without a card too. Save Replay writes the file at once, without the page. ❓ Load Replay in a
+race's menus (`MODE_LOAD_BESTLAP_REPLAY`) opens the page with nothing to list: Prologue's ghosts are not kept. Test:
+`disc_prologue_replay_theater`.
 
 **Arcade** (`prologue_arcade`): `TopRoot` (Start / Option / Exit over the film), the course page
 (the course's film, logo, map and five pictures from the store house), the car page (the 3D car on

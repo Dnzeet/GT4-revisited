@@ -547,8 +547,8 @@ void Runtime::start_project(const std::string& asked, const std::string& languag
     boot();
     std::string name = asked;
     // Prologue's card project (its boot's check and load, its save and load pages) without a card: the game there is loaded, the
-    // pages are the saved games' (no_card.h), and the title comes.
-    if (name == "memcard" && !config_.console_card && is_prologue()) {
+    // pages are the saved games' (no_card.h), and the title comes. Its page of replays (an argument MODE_...) runs.
+    if (name == "memcard" && !config_.console_card && is_prologue() && game_->next_menu_arg.rfind("MODE_", 0) != 0) {
         if (game_->next_menu_arg.empty()) load_saved_game(*this);
         else if (game_->next_menu_arg == "save_game" || game_->next_menu_arg == "load_game") saves_asked_ = true;
         const Value top = vm_->lookup("TopProject");
@@ -634,10 +634,9 @@ bool Runtime::advance() {
     // The program's load_replay sequence (0x10CA50): the next menu argument becomes the page
     // ReplayTheaterRoot (0x42FC98) and the project labomode runs (0x10B290); its card manager in
     // MODE_LOAD_REPLAY lists the replays.
-    if (game_->next_sequence == "load_replay") {
-        game_->next_menu_project = "labomode", game_->next_menu_arg = "ReplayTheaterRoot";
-        game_->card_action = 0, game_->replay_file.clear();
-    }
+    if (game_->next_sequence == "load_replay") ask_replay_theater(), game_->replay_file.clear();
+    // (Prologue's plays whatever its page loaded: nothing is loaded as the page comes again)
+    if (sequence_ == "load_replay" && is_prologue()) game_->replay_file.clear();
     // The photo_labo sequence (0x1C7A88): the project labomode, no page named.
     if (game_->next_sequence == "photo_labo") {
         game_->next_menu_project = "labomode", game_->next_menu_arg.clear();
@@ -681,13 +680,17 @@ void Runtime::finish() {
     // The Replay Theater ended its project without asking for anything: a replay loaded and the
     // action set (labomode's Play: load, setAction(1), the page closed) is shown, then the theater
     // again (the sequence's loop, 0x10CA50).
-    if (sequence_ == "load_replay" && game_->next_sequence.empty() && game_->next_menu_project.empty()) {
+    if (sequence_ == "load_replay" && is_prologue() && game_->next_sequence.empty() && game_->next_menu_project.empty()) {
+        // Prologue's (its 0x10A388): the replay its page loaded, if any, then the page again; none loaded, the title (whose
+        // script puts its cursor on the item by last_sequence).
+        if (!game_->replay_file.empty()) game_->next_sequence = "replay", ask_replay_theater();
+        else game_->next_sequence = "menu", game_->next_menu_project = "prologue";
+    } else if (sequence_ == "load_replay" && game_->next_sequence.empty() && game_->next_menu_project.empty()) {
         // (a demo replay is a path on the disc: replay/<name>/<name>)
         if (game_->card_action == 1 && !game_->replay_file.empty()) game_->next_sequence = "replay";
         // (its PlayList folder's Play: menu_result "list", the card's play list one replay after another)
         else if (game_->card_action == 1 && game_->menu_result == "list") play_list_next(*this, true);
-        game_->next_menu_project = "labomode", game_->next_menu_arg = "ReplayTheaterRoot";
-        game_->card_action = 0;
+        ask_replay_theater();
     }
     // A film loaded for its development (Photo Lab's "develop", 0x1C7BF8): the race of its course and cars (the race screen's
     // sequence photo_develop: the photo taken again, then photo_save), then the lab again.
@@ -801,6 +804,12 @@ void Runtime::queue_function(const Value& callee, std::vector<Value> args, std::
 bool Runtime::is_prologue() {
     if (prologue_ < 0) prologue_ = read_("config/config-prologue.adc") && !read_("config/config-main.adc") ? 1 : 0;
     return prologue_ == 1;
+}
+
+void Runtime::ask_replay_theater() {
+    const bool prologue = is_prologue();
+    game_->next_menu_project = prologue ? "memcard" : "labomode", game_->next_menu_arg = prologue ? "MODE_LOAD_REPLAY" : "ReplayTheaterRoot";
+    game_->card_action = 0;
 }
 
 LiveWidget* Runtime::cursor_widget() {

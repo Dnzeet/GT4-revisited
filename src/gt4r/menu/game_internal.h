@@ -168,10 +168,13 @@ void make_used_condition(Database& d, CarRecord& r, u32 meters);
 void install_records(GameNatives& n, Object& game, script::Module& menu);
 // ---- game_demo.cpp: MDemonstration.
 void install_demonstration(GameNatives& n, Object& game);
-// Whether all 16 tests of a license ("l0b", "l0a", "lib", "lia", "l0s") are passed with bronze or better (0x4312B0).
+// Whether all 16 tests of a license ("l0b", "l0a", "lib", "lia", "l0s") are passed with bronze or better.
 bool license_all_bronze(Database& d, const GameState& s, const std::string& category);
+// Whether all 16 tests of a license are passed (isLicensePassed, 0x4312B0): each test's best below 13, a medal or "red"
+// (0x430C50), the result a license transferred from an earlier game gives.
+bool license_passed(Database& d, const GameState& s, const std::string& category);
 // Whether the player may drive an event himself (the race's menus' IsASpec): it asks for no license (its RACE row's byte
-// +0x45), or every test of that license is passed (0x110498).
+// +0x45), or that license is passed (0x110498 → 0x4312B0).
 bool event_aspec_allowed(Database& d, const GameState& s, u8 license);
 // The course records (0x433C10: a course's unit, made in order of its code when `make`; -1 none) and a ranking's insert
 // (0x433260 by time, 0x433348 by top speed: the place by the value, the real clock's date, the car's code, the pass code;

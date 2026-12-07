@@ -1419,6 +1419,8 @@ bool RaceWorld::license_camera(race::ViewPose& out, bool before) const {
 }
 
 float RaceWorld::license_brightness() const { return impl_->license_scene && impl_->license_scene->on() ? impl_->license_scene->brightness() : 1.0f; }
+int RaceWorld::license_state() const { return impl_->license_scene && impl_->license_scene->on() ? impl_->license_scene->state() : -1; }
+int RaceWorld::license_outcome() const { return impl_->license_scene && impl_->license_scene->on() ? impl_->license_scene->result() : 0; }
 
 bool RaceWorld::pit_camera(size_t car, race::ViewPose& out, bool before) const {
     const Impl& m = *impl_;

@@ -116,10 +116,14 @@ bool license_all_bronze(Database& d, const GameState& s, const std::string& cat)
     return all_tests(d, s, cat, 16, [](u32, u32 r) { return r != 15 && r <= 11; });
 }
 
+bool license_passed(Database& d, const GameState& s, const std::string& cat) {
+    return all_tests(d, s, cat, 16, [](u32 t, u32 r) { return t == 1 ? r < 13 : (t == 2 || t == 3) && r == 0; });
+}
+
 bool event_aspec_allowed(Database& d, const GameState& s, u8 license) {
     static const char* const kCategories[5] = {"l0b", "l0a", "lib", "lia", "l0s"};
     if (license == 0) return true;
-    return license <= 5 && license_all_bronze(d, s, kCategories[license - 1]);
+    return license <= 5 && license_passed(d, s, kCategories[license - 1]);
 }
 
 void hold_every_license(Runtime& rt) {
@@ -352,9 +356,7 @@ void install_records(GameNatives& n, Object& g, script::Module& menu) {
     race_record->method("isLicenseAllSilver", [all](Vm&, const Value&, Args a) {
         return number(all(arg_text(a, 0), 16, [](u32 t, u32 r) { return r != 15 && (t == 1 ? r < 11 : (t == 2 || t == 3) && r < 2); }));
     });
-    race_record->method("isLicensePassed", [all](Vm&, const Value&, Args a) {
-        return number(all(arg_text(a, 0), 16, [](u32 t, u32 r) { return t == 1 ? r < 13 : (t == 2 || t == 3) && r == 0; }));
-    });
+    race_record->method("isLicensePassed", [s, db](Vm&, const Value&, Args a) { return number(license_passed(db(), *s, arg_text(a, 0))); });
     race_record->method("isLicenseAllBronze", [s, db](Vm&, const Value&, Args a) { return number(license_all_bronze(db(), *s, arg_text(a, 0))); });
     race_record->method("canTryLastLicense", [all](Vm&, const Value&, Args a) { return number(all(arg_text(a, 0), 15, [](u32, u32 r) { return r != 15 && r <= 11; })); });
     // isMissionClear("from,to", result): every mission of the range at least that result.

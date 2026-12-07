@@ -844,6 +844,16 @@ row's keeps it. ✔ through the menus
 `grand_canyon_prerace_menu.png`, Ka 60 HP, 965 kg, tires D). The split battle's two cars keep their own parts (❓ the
 program's split race reads the codes the same way).
 
+**Arcade's car page differs by disc** (`ArcadeProject::CarRoot::CarScroll::SelectBox`, `gt4tool menu <disc> arcade
+all`): on the US disc the car list is a `ListBox`, which takes the focus itself, its cars drawn as rows; on the
+Japanese disc it is a `SelectBox` of `MiniItem` composites, and the focused car's item holds the focus. The page
+works the same either way (left and right move through the maker's cars, the name and picture follow).
+
+**Arcade's lists of opponents differ by disc**: the Japanese disc's `EnemyData::enemy_carlist` (696 cars) names
+cars sold under other names abroad by their Japanese labels where the US disc's (693 cars) has the US ones, for
+instance the Silvia K's Aero '96 (`s14_ks_aero_96`) and 180SX Type X '96 (`_180sx_x_96`) for the 240SX '96 pair
+(`_240sx_silvia_us_96`, `_240sx_180_us_96`), so the same car's window draws the Japanese labels there.
+
 **Arcade's opponents** (`MCarData.PickUpEnemyCars(car, list, offset, range, count, dirt)`, 0x1308C8;
 `game_opponents.*`). Arcade's single race asks for them when its car has no race of its own
 (ARCADEINFO), with its list of cars (`EnemyData::enemy_carlist`, or `dirt_enemy_carlist` on a dirt

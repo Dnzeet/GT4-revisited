@@ -101,8 +101,10 @@ TEST(disc_menu_arcade_opponents) {
                                             "karmann_ghia_type1_1500_68"}));
     CHECK(picks("ford_gt_05", -0.025f, gt_long));
     for (const char* c : {"viper_gtsr_00", "ctr_87", "cobra_67", "sl65_amg_04", "ford_gt_concept_dmv_02"}) CHECK(gt_long.count(c));
+    // (The Japanese disc's list names the 240SX '96 by its home market's name, the Silvia K's Aero '96.)
     CHECK(picks("mustang_gt_05", -0.025f, mustang));
-    for (const char* c : {"celica_gt_four_rc_91", "stagea_25t_rs_fours_98", "legacy_wgn_30r_03", "legnum_vr4_v_98", "_240sx_silvia_us_96"})
+    const char* silvia = disc->info().region == "jp" ? "s14_ks_aero_96" : "_240sx_silvia_us_96";
+    for (const char* c : {"celica_gt_four_rc_91", "stagea_25t_rs_fours_98", "legacy_wgn_30r_03", "legnum_vr4_v_98", silvia})
         CHECK(mustang.count(c));
 }
 

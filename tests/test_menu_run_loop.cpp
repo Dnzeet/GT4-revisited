@@ -569,7 +569,7 @@ TEST(disc_arcade_split_battle) {
     CHECK(f.clean());
 }
 
-// Arcade's LAN battle with no network: the game says the Network Adaptor is needed, and stays.
+// Arcade's LAN battle with no network: the game says the Network Adaptor is needed (in the disc's language), and stays.
 TEST(disc_arcade_lan_battle_without_network) {
     Disc* disc = gt4_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
@@ -578,7 +578,8 @@ TEST(disc_arcade_lan_battle_without_network) {
     f.press({menu::Key::Accept});
     CHECK(f.page() == "GameRoot" && f.focus_on("LANBattle"));
     f.press({menu::Key::Accept});
-    CHECK(f.page() == "ConfirmDialog" && f.text_of("message").find("Network Adaptor") != std::string::npos);
+    const char* adaptor = disc->info().region == "jp" ? "ネットワークアダプター" : "Network Adaptor";
+    CHECK(f.page() == "ConfirmDialog" && f.text_of("message").find(adaptor) != std::string::npos);
     f.press({menu::Key::Accept});
     CHECK(f.page() == "GameRoot" && f.focus() == "LANBattle" && !f.rt->finished() && f.clean());
 }

@@ -76,7 +76,7 @@ const char* kLayout = R"(Project {
 
 // A select box places its rows as the program does: the chosen row in the middle of the box,
 // the others a row apart; the rows' active flags stay the scripts' (a favorite's mark), where a
-// select bar's chosen row is active; the scroll box around it lights its arrows.
+// select bar with the focus makes its chosen row active; the scroll box around it lights its arrows.
 TEST(menu_select_box_places_rows) {
     menu::Runtime rt(no_files());
     const std::shared_ptr<menu::LiveWidget> project = rt.start_layout(menu::parse_layout(std::string_view(kLayout)));
@@ -119,14 +119,28 @@ TEST(menu_select_box_places_rows) {
     const Value row = call(vm, menu::widget_value(top->child("Left")), "doCopy");
     call(vm, menu::widget_value(box), "appendChild", {rt.context(), row});
     CHECK(box->children.size() == 1 && box->item_w == 80 && box->item_h == 30 && y(0) == 3); // one row of 30 centered in 36
-    // The same rows in a select bar: the chosen one is active.
+    // The same rows in a select bar: no row is active until the bar has the focus; then the chosen one is, and it
+    // stays active when the focus leaves.
     std::string layout = kLayout;
     layout.replace(layout.find("SelectBox"), 9, "SelectBar");
     menu::Runtime bars(no_files());
-    const std::shared_ptr<menu::LiveWidget> bar = bars.start_layout(menu::parse_layout(std::string_view(layout)))->child("Top")->child("Scroll")->child("Box");
-    CHECK(bar->is("SelectBar") && active(*bar, 0) && !active(*bar, 1));
+    const std::shared_ptr<menu::LiveWidget> bar_top = bars.start_layout(menu::parse_layout(std::string_view(layout)))->child("Top");
+    const std::shared_ptr<menu::LiveWidget> bar = bar_top->child("Scroll")->child("Box");
+    CHECK(bar->is("SelectBar") && !active(*bar, 0) && !active(*bar, 1));
     assign(bars.vm(), menu::widget_value(bar), "index", Value::integer(3));
+    bars.update();
+    CHECK(!active(*bar, 0) && !active(*bar, 3));
+    bars.open_page(bar_top, true);
+    bars.set_focus(*bar_top, bar->children[3]);
+    bars.update();
     CHECK(!active(*bar, 0) && active(*bar, 3));
+    bars.key(menu::Key::Up);
+    bars.settle();
+    bars.update();
+    CHECK(bar->index() == 2 && active(*bar, 2) && !active(*bar, 3));
+    bars.set_focus(*bar_top, bar_top->child("Left"));
+    for (int i = 0; i < 4; ++i) bars.update();
+    CHECK(!(bar->state & menu::kFocus) && active(*bar, 2) && !active(*bar, 3));
 }
 
 // The event thread: a key goes to the focused widget and up its parents; a handler that waits

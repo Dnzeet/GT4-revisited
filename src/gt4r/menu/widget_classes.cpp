@@ -751,8 +751,10 @@ void widget_focus_entered(Runtime& rt, LiveWidget& w) {
 }
 
 // A select box (MSelectBox, MSelectBar): its rows one after the other along its direction, all
-// the size of the first, the chosen one `magnify_ratio` larger; a select bar's chosen row is
-// `active`, a select box leaves its rows' `active` to the scripts (a favorite's mark). The row chosen is
+// the size of the first, the chosen one `magnify_ratio` larger. While a select bar has the focus
+// its chosen row is `active` and the others are not; without the focus it leaves them as they are
+// (the row chosen last stays active). A select box leaves its rows' `active` to the scripts (a
+// favorite's mark). The row chosen is
 // kept in the middle of the box while the rows are longer than the box (0.3 of a row may show
 // past either end when `alignment` is 0); fewer rows are centered (alignment 0), start a
 // `spacing` in (1) or at the start. The rows slide: each frame 0.2 of what is left, and a jump
@@ -795,7 +797,7 @@ void select_box_layout(LiveWidget& box, bool warp) {
         const float scale = i == index ? magnify : 1.0f;
         row.set_property("w", Value::number(box.item_w * scale));
         row.set_property("h", Value::number(box.item_h * scale));
-        if (bar) row.set_state(kActive, i == index);
+        if (bar && (box.state & kFocus)) row.set_state(kActive, i == index);
         if (vertical) {
             row.set_property("x", Value::number(border));
             row.set_property("y", Value::number(at));

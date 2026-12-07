@@ -43,6 +43,8 @@ ReplayView::Events ReplayView::step(const ReplayPad& pad) {
     } else if (pad.square) {
         style_ = style_ == ReplayStyle::Display ? ReplayStyle::Plain : style_ == ReplayStyle::Plain ? ReplayStyle::Dive : ReplayStyle::Display;
         e.style = true;
+        // Dive leaves the car's own cameras: the modes after it start on the course's.
+        if (style_ == ReplayStyle::Dive) ride_on_ = false;
         e.view = e.view || style_ == ReplayStyle::Dive || style_ == ReplayStyle::Display;
     }
     if (style_ != ReplayStyle::Dive && pad.up != pad.down) e.select_car = pad.up ? -1 : 1;

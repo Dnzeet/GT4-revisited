@@ -163,4 +163,7 @@ std::shared_ptr<Object> make_camera();
 // onGTShirtRecognized(context, x, y, w, h) each picture (game_natives.cpp).
 void step_eyetoy_face(Runtime& rt, LiveWidget& face);
 
+// Works out the cars' showroom figures for about 1.5 ms while the menu scripts are idle (game_natives.cpp); true when there is nothing more to do.
+bool warm_while_idle(Runtime& rt);
+
 } // namespace gt4r::menu

@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -174,7 +175,12 @@ static std::string database_language(const std::string& code) {
 db::SpecDb* Database::get(const RuntimeConfig& config) {
     const std::string want = database_language(rt ? rt->language() : config.language);
     if (tried && (!db || want == language)) return db.get();
-    if (tried) by_label.clear(); // (the language changed: the names again)
+    if (tried) { // (the language changed: the names again, and the showroom over the new database)
+        by_label.clear();
+        showroom_.reset();
+        stock_figures_.clear();
+        warm_next_ = 0;
+    }
     tried = true;
     if (config.program || config.program_image) {
         try {
@@ -280,6 +286,17 @@ std::optional<sim::ShowroomFigures> Database::stock_showroom(const std::string& 
     std::optional<sim::ShowroomFigures> f = s ? s->stock(label) : std::nullopt;
     stock_figures_[label] = f;
     return f;
+}
+
+bool Database::warm_stock_showroom(int budget_us) {
+    if (!db || !program.known()) return true; // (nothing to work out, or not read yet: the picker will do it)
+    const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(budget_us);
+    while (warm_next_ < cars.size()) {
+        const std::string& label = cars[warm_next_++].label;
+        if (stock_figures_.find(label) == stock_figures_.end()) stock_showroom(label);
+        if (std::chrono::steady_clock::now() >= end) break;
+    }
+    return warm_next_ >= cars.size();
 }
 
 const Database::Spec& Database::spec(const std::string& label) {
@@ -1392,6 +1409,17 @@ std::weak_ptr<GameNatives> g_natives_of(Runtime& rt, std::shared_ptr<GameNatives
 } // namespace
 
 std::shared_ptr<GameNatives> natives_of(Runtime& rt) { return g_natives_of(rt).lock(); }
+
+bool warm_while_idle(Runtime& rt) {
+    const std::shared_ptr<GameNatives> n = natives_of(rt);
+    if (!n || !n->database) return true;
+    if (!n->database->tried) return false; // (the database is read when a script first asks, never here: look again next frame)
+    try {
+        return n->database->warm_stock_showroom(1500);
+    } catch (const std::exception&) {
+        return true; // (the picker meets the same error where it asks)
+    }
+}
 
 // MOption's monitor_size setter (0x436D60) copies the screen's figures (Option +0x24, 0x2C bytes)
 // from one of three tables of the program: "subaru" 0x6A61E8, else 16:9 (wide_mode) 0x6A61B8,

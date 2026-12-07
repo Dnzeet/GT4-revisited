@@ -139,7 +139,7 @@ CarDatabase::CarDatabase(FileReader read, RuntimeConfig config) {
     d.courses = d.db->courses();
     try {
         if (const std::shared_ptr<const gt3r::CoreImage> image = config.image()) {
-            d.names = ProgramTables::find(image->program, image->load_address);
+            d.names = ProgramTables::of(image);
             d.program = sim::Program::from_core(image);
         }
     } catch (const std::exception& e) {

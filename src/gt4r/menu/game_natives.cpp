@@ -179,7 +179,7 @@ db::SpecDb* Database::get(const RuntimeConfig& config) {
     if (config.program || config.program_image) {
         try {
             const std::shared_ptr<const gt3r::CoreImage> image = config.image();
-            names = ProgramTables::find(image->program, image->load_address);
+            names = ProgramTables::of(image);
             program = sim::Program::from_core(image);
         } catch (const std::exception& e) {
             rt->note(std::string("the program's tables were not read: ") + e.what());

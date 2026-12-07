@@ -312,8 +312,9 @@ Offsets inside the block are from the block's start; the offsets it holds are fr
 
 - **Lamp** (0x70 bytes): `+0x00` a 4 x 4 matrix (rows: the lamp's x, y, z axes and its
   position; the z row is (about 0, 0, 1) on headlamps and (0, 0, -1) on rear lamps: it points
-  into the car, against the way the lamp shines), `+0x40 f32 x2` half sizes a, b (1, 1 on
-  most), `+0x48 f32 x3` the point tested for being in view (on or a little outside the lens),
+  into the car, against the way the lamp shines), `+0x40 f32 x2` sizes a, b: the
+  multiples of the course's lamp glow and halo the lamp's are (1, 1 on most; 0.2 to 2.7 on
+  the disc; a and b apart: a bar, a wide and b high, a center brake lamp), `+0x48 f32 x3` the point tested for being in view (on or a little outside the lens),
   `+0x54 f32 x3` the lamp's color (headlamps 1, 0.98, 0.81 or 1, 0.83, 0.5; rear lamps 1, 0, 0;
   amber markers 1, 0.39, 0.04), which the course's lamp color, the list's strength and the
   distance multiply for its glow (0x3B8A7C), `+0x60 u32` the power of its directional factor

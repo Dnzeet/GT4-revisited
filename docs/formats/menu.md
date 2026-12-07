@@ -353,7 +353,12 @@ on (0x2DAD18). A change plays the sound and calls `onValueChanged(context, index
 box's own form of the composite's 0x208210): Arcade's car list, filled again for another maker,
 starts at that maker's first car. Layout: `magnify_ratio`, `alignment`, `repeat`. Functions: `index`, `incIndex`,
 `decIndex`, `moveIndex`, `getItem`, `getFocusedWidget`, `Count`, `callFocus`, `outFocus`,
-`insertSortChild`, `sort`.
+`insertSortChild`, `sort`, `makeDisableList`.
+
+`makeDisableList(disabled)` (Prologue's 0x22FA98) asks the script's function of every row (the row, its number) and keeps the
+answers. A step by a key, `incIndex` or `decIndex` that comes to a disabled row goes on the same way to the next that is not
+(0x22E818, 0x22E8D8); with none before the end the index stays, as at an end. Setting `index` passes over nothing. The rows keep
+their places. A click on a disabled row does nothing.
 
 **ScrollBox** (0x2CF868): children named `pinch`, `inc_arrow`, `dec_arrow` beside its
 scrolling child. The pinch (0x2CFBE0) lies along that list: from the list's start by the shown part's
@@ -824,7 +829,8 @@ from their cars' own parts in the two tires (the race puts dirt or snow tires on
 for three cars in one more part (mtr_gmv_04 the steering, trd_celica_sportm_00 the muffler, pikespeak_quattro_03 the TCS);
 none names settings. Here (`game_natives.cpp`, `RaceRequest::entry_enemies` / `car_enemy`, `screen_race.cpp`
 `entry_row_car` and `draw_grid`): the entry keeps the row's car with the row beside it and answers the row's label;
-`car_code` answers the car's label (the program's answers the row's), and setting it clears the row. ✔ through the menus
+`car_code` answers the car's label (the program's answers the row's), and setting it by a car's label clears the row, by a
+row's keeps it. ✔ through the menus
 (`disc_menu_arcade_dirt_entries`; Grand Canyon, the Ka: the pre-race page's table as 07-courses
 `grand_canyon_prerace_menu.png`, Ka 60 HP, 965 kg, tires D). The split battle's two cars keep their own parts (❓ the
 program's split race reads the codes the same way).

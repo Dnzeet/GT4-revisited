@@ -778,11 +778,25 @@ Value GameNatives::make_game() {
     field(g, "max_entry", &q->max_entry), field(g, "laps", &q->laps), field(g, "difficulty", &q->difficulty);
     // ❓ "NORMAL" to begin with: the scripts expect one of their three names.
     field(g, "enemy_level", &q->enemy_level), field(g, "overwrite_enemy_num", &q->overwrite_enemy_num);
-    // (car_code: the player's car, entry 0 of the entry table, 0x1605F0 / 0x161A50 at +0xD8; set by its label, which clears a
-    // shifted entry's row)
-    g.property("car_code", [q] { return Value::string(q->car); }, [q](const Value& v) {
-        q->car = v.is_nil() ? std::string() : v.to_string(), q->car_enemy.clear();
-        if (!q->entry_enemies.empty()) q->entry_enemies[0].clear();
+    // An entry's label that is an ENEMY_CARS row's and no car's: the label becomes the row's car's and the row's is given back.
+    const auto row_of_entry = [base = &db(), cfg = &config](std::string& car) {
+        std::string enemy;
+        if (db::SpecDb* sdb = car.empty() ? nullptr : base->get(*cfg)) {
+            const db::Labels* cars = sdb->labels("GENERIC_CAR");
+            const db::Labels* enemies = sdb->labels("ENEMY_CARS");
+            const db::Table* rows = sdb->table("ENEMY_CARS");
+            const std::optional<u32> row = (!cars || !cars->id(car)) && enemies ? enemies->id(car) : std::nullopt;
+            const ByteSpan r = row && rows ? rows->row(*row) : ByteSpan{};
+            const std::string* of = r.size() >= 4 && cars ? cars->label(r32(r, 0)) : nullptr;
+            if (of) enemy = car, car = *of;
+        }
+        return enemy;
+    };
+    // (car_code: the player's car, entry 0 of the entry table, 0x1605F0 / 0x161A50 at +0xD8; set by a label of either table:
+    // Prologue's arcade sets its dirt cars' rows here, "gt4p_md_" + the car)
+    g.property("car_code", [q] { return Value::string(q->car); }, [q, row_of_entry](const Value& v) {
+        q->car = v.is_nil() ? std::string() : v.to_string(), q->car_enemy = row_of_entry(q->car);
+        if (!q->entry_enemies.empty()) q->entry_enemies[0] = q->car_enemy;
     });
     field(g, "car_color", &q->paint), field(g, "assist_type", &q->assist_type);
     field(g, "assist_asm", &q->assist_asm), field(g, "assist_tcs", &q->assist_tcs), field(g, "manual", &q->manual);
@@ -801,8 +815,6 @@ Value GameNatives::make_game() {
     // opponents the scripts chose from 1 (arcade's doGame reads and writes 0 .. overwrite_enemy_num alike). A label is a
     // GENERIC_CAR row's or an ENEMY_CARS row's (0x447BB8: the first, else the second); an ENEMY_CARS row's entry is kept as
     // its car with the row beside it (RaceRequest::entry_enemies) and answered by the row's label.
-    Database* base = &db();
-    const RuntimeConfig* cfg = &config;
     g.method("getEntryCarCode", [q](Vm&, const Value&, Args a) {
         const s32 i = arg_int(a, 0, -1);
         const std::string* enemy = i >= 0 && size_t(i) < q->entry_enemies.size() && !q->entry_enemies[size_t(i)].empty() ? &q->entry_enemies[size_t(i)] : nullptr;
@@ -810,22 +822,14 @@ Value GameNatives::make_game() {
         if (i < 0 || size_t(i) >= q->entries.size() || q->entries[size_t(i)].empty()) return Value::array({Value{}, number(0)});
         return Value::array({text(enemy ? *enemy : q->entries[size_t(i)]), number(size_t(i) < q->entry_paints.size() ? q->entry_paints[size_t(i)] : 0)});
     });
-    g.method("setEntryCarCode", [q, base, cfg](Vm&, const Value&, Args a) {
+    g.method("setEntryCarCode", [q, row_of_entry](Vm&, const Value&, Args a) {
         const s32 i = arg_int(a, 0, -1);
         if (i < 0 || i > 64) return Value{};
         if (q->entries.size() <= size_t(i)) q->entries.resize(size_t(i) + 1);
         if (q->entry_paints.size() <= size_t(i)) q->entry_paints.resize(size_t(i) + 1);
         if (q->entry_enemies.size() <= size_t(i)) q->entry_enemies.resize(size_t(i) + 1);
-        std::string car = a.size() > 1 && !a[1].is_nil() ? a[1].to_string() : std::string(), enemy;
-        if (db::SpecDb* sdb = car.empty() ? nullptr : base->get(*cfg)) {
-            const db::Labels* cars = sdb->labels("GENERIC_CAR");
-            const db::Labels* enemies = sdb->labels("ENEMY_CARS");
-            const db::Table* rows = sdb->table("ENEMY_CARS");
-            const std::optional<u32> row = (!cars || !cars->id(car)) && enemies ? enemies->id(car) : std::nullopt;
-            const ByteSpan r = row && rows ? rows->row(*row) : ByteSpan{};
-            const std::string* of = r.size() >= 4 && cars ? cars->label(r32(r, 0)) : nullptr;
-            if (of) enemy = car, car = *of;
-        }
+        std::string car = a.size() > 1 && !a[1].is_nil() ? a[1].to_string() : std::string();
+        const std::string enemy = row_of_entry(car);
         q->entries[size_t(i)] = car, q->entry_paints[size_t(i)] = arg_int(a, 2), q->entry_enemies[size_t(i)] = enemy;
         if (i == 0 && !car.empty()) q->car = car, q->paint = arg_int(a, 2), q->car_enemy = enemy;
         return Value{};

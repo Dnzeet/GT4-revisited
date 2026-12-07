@@ -86,6 +86,7 @@ Triangle and Square go back). In races, unless you change it:
 | Reverse | L1 | R | Triangle |
 | Change view | Triangle (Y), Select | C, Tab | Select |
 | Look back | right stick pressed | X | the direction buttons' Down |
+| Look around (in-car and chase views) | right stick | Home, End, Page Up, Page Down | |
 | Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*); a touch screen's NOS |
 | Pause | Start | Escape, P | Start |
 
@@ -501,7 +502,7 @@ places, L1 looks back, L2 and R2 are the cameras beside the cabin, Left and Righ
 Square changes the playback (without the race display, Dive, with it), Circle switches the music, L3 plays four times as fast (Dive cuts to the music, between all the cars; there Cross cuts),
 Select holds the picture, Start leaves. *Settings > Views & replays* has the depth of field, the vignette, the heat haze and the
 in-car camera's shake; its *Views* "All" adds a view without the mirror, the front bumper, a farther chase view and the course's
-cameras to the race's views. On a pad whose right stick does nothing else it looks around in the in-car and chase views.
+cameras to the race's views. With the Modern or custom race controls the right stick looks around in the in-car and chase views (Controls' *Look left / right* and *Look ahead / behind*, the stick's whole axes, and *Look left* and *Look right* for buttons and keys, after *Look back*: each can be bound to something else or cleared, as any race control).
 
 ## Photo mode (the free camera)
 

@@ -532,8 +532,8 @@ with `GT4R_RACE="replay_file=<path>"` through the course's replay cameras; the R
 Save Replay in the race's menus (COMMAND_SAVE_REPLAY) opens `labomode` on its save page: the run is the list's new file
 (`GameState::pending_replay`; its title by the mode's name and number, as the page's script makes it), "Create new file" or a
 replay there to write over, the keyboard for the title, then the menus again. The picture is the race as it stands when the
-menus come up after the run (❓ where the program takes its own is not read; its captures show the road from the driver's
-view). ❓ The number is given for license tests and missions alone.
+menus come up after the run; the program copies a frame of the replay at a mark of its cameras (camera.md "Marks"). Save Best
+Lap Replay puts the same picture in the card folder's icon (save.md "The icon's picture"). ❓ The number is given for license tests and missions alone.
 
 ## A free run's start, and the arcade's start against the original
 

@@ -682,8 +682,9 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
             if (!f.font) continue;
             // GT4's own text layout (menu/text_layout.h) at the glyphs' own pixel size: only the font
             // string's percentages and the instance's scale (the field's height does not scale the
-            // glyphs). The field's box less its 2-unit gutter; Flash's alignment 0 left, 1 right,
-            // 2 center, the first line at the box's top.
+            // glyphs). The field's box as the program gives it to its text renderer (race::text_field_box: no
+            // margin, whole units); Flash's alignment 0 left, 1 right, 2 center, the first line's baseline the
+            // font's ascent below the box's top.
             const float sx = std::hypot(d.m[0], d.m[1]), sy = std::hypot(d.m[2], d.m[3]);
             menu::TextStyle st;
             st.font = f.font;
@@ -693,8 +694,7 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
             if (const auto g = m.font_by_name.find("Gaiji"); g != m.font_by_name.end()) st.gaiji = g->second;
             st.button_colors = m.button_colors;
             st.kanji = m.kanji_face(f.font);
-            const float bx = d.m[0] * (t.x0 + 2) + d.m[2] * (t.y0 + 2) + d.m[4], by = d.m[1] * (t.x0 + 2) + d.m[3] * (t.y0 + 2) + d.m[5];
-            const float bw = std::max(0.0f, t.x1 - t.x0 - 4) * sx, bh = std::max(0.0f, t.y1 - t.y0 - 4) * sy;
+            const auto [bx, by, bw, bh] = race::text_field_box(d);
             const int align = t.align == 2 ? 1 : t.align == 1 ? 2 : 0;
             std::string words = word(d.words);
             menu::TextLayout lay = menu::layout_menu_text_in(words, st, bx, by, bw, bh, align);

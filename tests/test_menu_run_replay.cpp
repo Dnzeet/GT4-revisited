@@ -17,10 +17,11 @@
 
 namespace {
 
-void write_replay(const std::filesystem::path& p, const std::string& course, const std::string& car, const std::string& race = "sample_entry_6") {
+void write_replay(const std::filesystem::path& p, const std::string& course, const std::string& car, const std::string& race = "sample_entry_6", const std::string& game = {}, const std::string& mode = {}, const std::string& title = {}) {
     race::ReplayFile f;
     f.course = course, f.sequence = "single_race", f.race = race, f.laps = 2;
     f.cars.push_back({car, 0});
+    f.game = game, f.mode = mode, f.title = title;
     const Bytes b = f.encode();
     std::ofstream out(p, std::ios::binary);
     out.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
@@ -42,8 +43,18 @@ TEST(disc_menu_replay_theater) {
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir / "replays");
     write_replay(dir / "replays" / "tsukuba-20261124-101500.gt4rrep", "tsukuba", "panda_super_ie_90");
+    // Prologue's in the same folder: one that says so, and one that does not, with no title as its menus save them. Neither listed.
+    write_replay(dir / "replays" / "prologue-new.gt4rrep", "tsukuba", "panda_super_ie_90", "sample_entry_6", race::ReplayFile::kPrologue, "ARCADE_TIME_TRIAL");
+    write_replay(dir / "replays" / "prologue-old.gt4rrep", "tsukuba", "panda_super_ie_90", "sample_entry_6", "", "ARCADE_TIME_TRIAL");
+    write_replay(dir / "replays" / "titled.gt4rrep", "tsukuba", "panda_super_ie_90", "sample_entry_6", "", "ARCADE_TIME_TRIAL", "A lap");
     Flow f(*disc, "US", dir.string());
     CHECK(f.boot_to_title());
+    {
+        const std::vector<std::string> listed = menu::replays_for(*menu::natives_of(*f.rt), "MODE_LOAD_REPLAY");
+        CHECK(listed.size() == 2);
+        for (const std::string& path : listed) CHECK(path.find("prologue-") == std::string::npos);
+        std::filesystem::remove(dir / "replays" / "titled.gt4rrep");
+    }
     f.press({menu::Key::Down, menu::Key::Down});
     CHECK(f.focus() == "ReplayTheater");
     f.press({menu::Key::Accept});
@@ -119,12 +130,13 @@ TEST(disc_prologue_replay_theater) {
     CHECK(f.rt->current_page()->child("message")->data.number("visible", 1) == 1);
     f.press({menu::Key::Accept, menu::Key::Cancel});
     title();
-    // A replay of this disc's and one of a car that is not on it.
+    // A replay of this disc's, one of a car that is not on it, one run in Gran Turismo 4, one of an event not on it.
     menu::Database& db = menu::natives_of(*f.rt)->db();
     const std::filesystem::path own = dir / "replays" / "own.gt4rrep";
     CHECK(!db.courses.empty() && !db.cars.empty());
     write_replay(own, db.courses[0].label, db.cars[0].label, "");
     write_replay(dir / "replays" / "other.gt4rrep", db.courses[0].label, "no_such_car", "");
+    write_replay(dir / "replays" / "gt4.gt4rrep", db.courses[0].label, db.cars[0].label, "", race::ReplayFile::kGt4);
     write_replay(dir / "replays" / "event.gt4rrep", db.courses[0].label, db.cars[0].label, "no_such_event");
     theater();
     const std::shared_ptr<menu::LiveWidget> list = f.rt->current_page()->child("info")->child("FileList");

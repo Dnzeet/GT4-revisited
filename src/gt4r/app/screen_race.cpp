@@ -1282,9 +1282,10 @@ public:
         }
         keep_previous();
         if (replaying_) {
-            // The recorded run again; it ends at its end.
+            // The recorded run again; it ends at its end, a license test's as its staff come out (the picture faded out with the
+            // scene's, the car not yet put at the stopping place).
             extend_replay();
-            if (replay_at_ + 1 >= history_.size()) {
+            if (replay_at_ + 1 >= history_.size() || license_replay_over()) {
                 if (page_replay_) return start_replay(true);
                 replay_done_ = true;
                 return;
@@ -2034,7 +2035,7 @@ public:
             world_->begin_animations(float(flow_.hold_total()) / 60), world_->animate_on(1, history_[0]);
         }
         world_->set_ghost(std::nullopt, kGhostAlpha);
-        replaying_ = true, replay_done_ = false, page_replay_ = page;
+        replaying_ = true, replay_done_ = false, page_replay_ = page, replay_sounded_ = false;
         begin_view();
         menu_scene_ = false; // (asked for from the race's menus: the scene behind them ends)
         prev_cars_.clear();
@@ -2757,8 +2758,9 @@ public:
         } else {
             world_->render(ui, rect, cars, pose, focus(), pose.body_hidden ? int(focus()) : -1);
         }
-        // A license test's end: the picture fades out and in round its staff coming out (race +0xCF54).
-        if (const float b = replaying_ || menu_scene_ ? 1.0f : world_->license_brightness(); b < 1)
+        // A license test's end: the picture fades out and in round its staff coming out (race +0xCF54); its replay's fades out
+        // with it and ends there.
+        if (const float b = (replaying_ && !rerun_) || menu_scene_ ? 1.0f : world_->license_brightness(); b < 1)
             ui.fill(rect.x, rect.y, rect.w, rect.h, Color{0, 0, 0, u8(std::lround((1 - b) * 255))});
         if (net_) label_cars(cars, pose, rect);
         // The in-car view's rear-view mirror at the top (❓ its place, (190, 18) 259 x 63 of the
@@ -2915,6 +2917,13 @@ public:
     }
     bool license_failed() const { return license_failed_; }
     int graded_place() const { return graded_place_; }
+    // A license test's replay runs its result again (the recording's): the grade's jingle once as the result comes, as in the run.
+    void license_replay_sound(int grade) {
+        if (!replaying_ || page_replay_ || !rerun_ || world_->license_outcome() == 0 || std::exchange(replay_sounded_, true)) return;
+        if (audio::RaceSound* sound = world_->sound()) sound->license_result(grade);
+    }
+    // The scene's men come out in the step the world (a step ahead of the picture) has run: the replay ends before it.
+    bool license_replay_over() const { return rerun_ && world_->license_state() >= 2; }
 
     // A license test on a road whose goal distance (Gran Turismo 3's road header +0x1C, Prologue's courses) lies inside the
     // lap and that has no stopping box: the test ends where the lap's progress crosses it after the line (the line counter
@@ -3611,6 +3620,7 @@ private:
     int shown_steps_ = 0; // since the run began, its hold included
     int hand_over_step_ = -1; // the run's step of a free run's hand-over (its START), for its replay; -1 none
     bool built_ = false, last_race_ = false, license_sounded_ = false; // (the race's music: a series' last race, a test's result heard)
+    bool replay_sounded_ = false; // a license test's result heard in its replay
     int tire_index_ = 4;   // the race's tires (the scripts' index: 4 sports medium)
     std::string race_word_ = "ARCADE_SINGLE_RACE"; // the race's name in the race's words
     int race_number_ = -1;                          // and its number after it ("%s%d" when above 0: a mission's)
@@ -4175,6 +4185,7 @@ public:
             race_->world().license_result(prize_level() < 3);
         // A replay: Start ends it; the title's time-out's any button, and the time-out with it (0x10BBB0's end code 2).
         if (race_->replaying()) {
+            if (is_license(sequence_) && !prologue_hud_ && menus_) race_->license_replay_sound(prize_level());
             if (attract_ && menus_ && any_button_pressed(m)) menus_->game().menu_result = "terminate", race_->stop_replay();
             if (m.pressed(PadButton::Start)) race_->stop_replay(), replay_quit_ = true;
             if (race_->replay_done()) return finish_run(app);

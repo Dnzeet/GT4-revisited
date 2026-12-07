@@ -147,6 +147,10 @@ shadow.
   ✔ The original's pass (`license_b1_whole_test_page_to_bronze_result.mp4`): the stop at 21.3 s, black about 24.5 .. 25.5 s, the
   car close up fading in at 26 s, the staff round it at 26.5 s; and its FAIL page after a slow run (05-gtmode
   `37_license_test_fail_page.png`: 133.366 s, the staff by the car in the inset).
+- **The test's replay** runs the recorded run through the step again, the result with it: the grade's jingle as the car stops,
+  the picture fading out over state 1, and the replay over as state 2 begins, before the car is put at the place; then the
+  test's page. ✔ A recording of the original's A-7 replay (Nürburgring): the car stopped past the line, the jingle with it, the picture black
+  about 2 s later, the page after.
 - **Motions**: each man's and the camera's clock at the number 1 (0x427800 → 0x429BC0): every entry plays through and the last
   goes round. ✔ A staff man 14.666 s into his motion 20.466 s on (his 15.167 s sequence's last entry of 1.933 s from 13.233 s).
 - **The camera** (0x4091E8 steps it, 0x4094C8 places it): from state 2 on it is the race's (0x4096F8; RaceLicense virtuals 139 /

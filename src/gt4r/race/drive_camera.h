@@ -75,7 +75,8 @@ public:
     // The views the change-view button steps through, as camera places of the car.
     static constexpr int kViews[3] = {0, 1, 6};
     static constexpr int kInCar = 0, kChase = 1, kRoof = 6;
-    // Prologue's (0x424BF8 in SCAJ-20066): its third is a chase view from higher up, at no place of the car's.
+    // Prologue's (0x424BF8 in SCAJ-20066, 0x504668 in SCPS-15055): its third is a chase view from higher up, at no place of the
+    // car's: the program's own view 20, the one the replay's third place on the car shows too (ReplayView).
     static constexpr int kPrologueViews[3] = {0, 1, 20};
     static constexpr int kHighChase = 20;
     // Ours: the in-car view without the mirror, and a chase view from farther back.

@@ -179,7 +179,12 @@ own source of it not followed). Picture: `~/gt4re-out/prologue8/shots/cmpwb.png`
 bytes Gran Turismo 4's mount record (the place with x to the left (so mount 6 looks at the car), y down and z forward, pitch, yaw, roll in degrees, the lens 1.4352, the
 flags: mount 0 the in-car view 0xD, 1 the chase view 0xA, 2 unused, 3 .. the replay's on-board places 0xF); the program's
 camera system reads them so (0x3D2BF8: a mount chosen by its flags, bit 1 the car drawn; CameraOnBoard 0x3D24D8: the place of
-mount n from mount 3 on, else its own table 0x572078). Ours: `CarVisual::mounts()` from them. The in-car view at Tsukuba's grid
+mount n from mount 3 on, else its own table 0x572078). The x is to the car's left: the program moves the view by the place as
+stored and then turns it by the yaw (0x3D2750, Gran Turismo 4's 0x37B580 the same), which puts the eye on the side opposite to the
+one a positive yaw turns toward. The places that come in pairs look in at the car only so (alfa0001: 14 / 15 at x 1.27 / -1.27,
+yaw 23 / -23; 16 / 17 at x 1.27 / -1.27, yaw 157 / -157; mount 6 at x -0.89, 3.68 m ahead, yaw 202), and a held Right puts on
+mount 11, yaw 90 (0x5046D0). Pitch, yaw and roll turn as Gran Turismo 4's do. Mount 0's x is 0 on all of the disc's 208 car files
+but hond0014's (-0.16). Ours: `CarVisual::mounts()` from them. The in-car view at Tsukuba's grid
 against the original's (`14-prologue/19_start_banner_nose_view.png`): the stand, the lights and the grid's lines in the same
 places (`~/gt4re-out/prologue8/shots/m_cmp.png`). The car's shadows go with its body, as for GT4's cars ([camera.md](camera.md) "In-car view"): the
 in-car view's own car has none (the original's grid shows none; with mount 0's place ours showed its front edge).
@@ -883,8 +888,14 @@ target times (the `RACE` rows hold none; not located), the dialogs' Japanese tex
     20 / 10 as there.
   - **View 20** (0x2F9460): 7 m behind the car's point and 2.7 m above it, 15 degrees down, with the car's heading at once; no pitch
     or roll of the car's.
-  - Ours: `DriveCamera::set_prologue`, `kPrologueViews`. The program has no view option; the last race's view is kept as Gran
-    Turismo 4's is, the third as BONNET. Test `drive_camera_prologue`.
+  - SCPS-15055 v1.01 the same: the view list 0x504668 (0, 1, 20); CameraOnBoard::vf9 0x3D2000 takes views 0 and 1 to 0x3D24D8
+    (the mount's place, the car's turn), view 20 to 0x3D2978 (2.7 m up, 7 m behind, 15 degrees down; looking back turned half
+    round about the car) and every other to 0x3D2750 (the mount's whole record).
+  - **The replay's places on the car** (CameraRideOn, SCPS-15055): Gran Turismo 4's tables, 0x504680 ahead 0, 1, 20, 7, 5 and
+    0x5046A8 back 0, 1, 20, 8, 9 (the first three turned back); held Right 11, Left 10, R2 4, L2 3 (0x5046D0). Its vf9 is
+    CameraOnBoard's, so the third place is view 20, the high chase view (looking back in the second table), not a mount of the car.
+  - Ours: `DriveCamera::set_prologue`, `kPrologueViews`, `kHighChase` (view 20 in the race and the replay). The program has no view
+    option; the last race's view is kept as Gran Turismo 4's is, the third as BONNET. Test `drive_camera_prologue`.
 - **The opening** (CameraSys::CameraStarting, 0x3D3A90; `race/start_camera_prologue.*`): the last record of the course's REP4 in
   slot 45 (a race) or 46 (a replay), its eye (+0x34) and look-at (+0x40) curves in the followed car's frame (x to the left, z
   ahead; whatever the record's kind: L_fisco7's replay has 0), the picture upright in that frame. A car on an odd place of the

@@ -978,6 +978,14 @@ void widget_children_changed(Runtime& rt, LiveWidget& w) {
             for (LiveWidget* p = at.get(); p; p = p->parent_widget()) inside = inside || p == page;
             if (!inside) rt.set_focus(*page, nullptr);
         }
+        // Here the focus is a select box's row: a page of Prologue's whose box is filled after the page opened (memcard's list of
+        // replays, which no script gives the focus) has it once the box has rows.
+        if (rt.is_prologue() && is_select_box(w) && !page->focus.lock())
+            for (const FocusCandidate& c : focus_candidates(*page, false))
+                if (c.widget->parent_widget() == &w) {
+                    rt.set_focus(*page, c.widget);
+                    break;
+                }
     }
 }
 

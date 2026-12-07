@@ -535,6 +535,7 @@ std::shared_ptr<script::Reference> common_member(const W& w, const std::string& 
     if (n == "appendChild") // (context, widget) or (widget)
         return fn([w](Vm&, const Value&, Args a) {
             if (const W c = widget_arg(a)) w->append(c);
+            if (w->runtime) widget_children_changed(*w->runtime, *w);
             return Value{};
         });
     if (n == "insertChild") // (widget, before) or (context, widget, before)

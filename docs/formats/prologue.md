@@ -854,6 +854,18 @@ event (`l0p0001`: `demio_sport_03` on `L_20r60r2`, one car, one lap). A license 
 menus are the project `quick` (`LicenseRoot`: Start, Replay, Guide, Records, Load and Save
 Replay, Exit; `MQuickWork.dispGuidePage` 0 opens it there, 1 on the test's guide film).
 
+**The Replay Theater**: the item asks for the sequence `load_replay`, which on this disc is the project `memcard` with the
+argument `MODE_LOAD_REPLAY` (the program's 0x10A388; there is no `labomode`): its page `FileSelector` lists the card's
+replays (`FileReplayFull`, `FileReplayLicense`: the time, date, size, title and car), asks before it loads one (No focused)
+and ends. A replay loaded is played and the page comes again; with none loaded (Cancel) the title comes, its cursor on the item again. The page never
+sets the card manager's action, as Gran Turismo 4's does. The script puts a row for a new file before the files when
+`isUseNewFile` says so; its load takes the row's index as the file's, so a load mode has none. No script gives the list the
+focus, and its rows are made after the page has opened: the box has the focus once it has rows (`widget_children_changed`).
+Here the list is the data folder's `replays/`, those of a race of this disc (its event, course and cars), with the course's
+name for a title; it runs without a card too. Save Replay writes the file at once, without the page. ❓ Load Replay in a
+race's menus (`MODE_LOAD_BESTLAP_REPLAY`) opens the page with nothing to list: Prologue's ghosts are not kept. Test:
+`disc_prologue_replay_theater`.
+
 **Arcade** (`prologue_arcade`): `TopRoot` (Start / Option / Exit over the film), the course page
 (the course's film, logo, map and five pictures from the store house), the car page (the 3D car on
 the cloud studio, maker and model logos, the spec pills in the region's units: Japan's PS and

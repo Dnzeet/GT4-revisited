@@ -597,6 +597,13 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   program switches to its constant ones (0x57). ✔ At Times Square (0.85, 0.85: nothing head-on) the original's memory
   has C0 = C1 = 0.85 during the shoot; the photo's car then comes out within 2 to 4 levels of the original's
   (it was 14 to 25 levels lighter with a constant weight of 1).
+  The reflection passes add by the frame's alpha (ALPHA 0x58, Cs x Ad + Cd). Lamp covers and glass are drawn blended
+  (ALPHA 0x44) with the alpha write-masked (FBMSK 0xFF000000), so through a cover the frame alpha is what was drawn
+  behind it. Where a cover's picture is clear (texel alpha 0) the cover draws nothing at all: ✔ the Mazda 787B
+  (`mazd0013`) draws its headlamp covers so, clear over the lamps and 5 to 40 cm in front of them, and the original
+  (PCSX2) shows the covers' shine over the lamps. Here a reflection pass over a cover weighs its clear texels by the
+  surface drawn behind it (`gtm1::Options::masked_holes_behind`; 400 of the 807 race bodies have reflections over such clear texels), its
+  other texels by the cover's own alpha as before (`disc_car_lamp_covers_reflect_what_lies_behind`).
 - **Body**: the wing (callback 47's state 1), then model 0 with the callback above. The body's
   level of detail is the first 0x07 switch at the program's top level (size 3). `car/lod` is
   the race's file, `car/menu` the showroom's.

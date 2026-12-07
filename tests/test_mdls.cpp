@@ -1044,3 +1044,57 @@ TEST(disc_car_grille_holes_keep_all_or_nothing) {
     }
     if (!ran) SKIP("needs the US disc");
 }
+
+// Public issue 413. The Mazda 787B's headlamp covers are drawn blended with the frame alpha write-masked, their picture
+// clear (alpha 0) over the lamps 5 to 40 cm behind them; the reflection pass after them adds by the frame alpha. Through
+// the clear texels that alpha is what the lamps and their housing left (the original shows the covers' shine over the
+// lamps), not the cover's own 0, which left the lamps bare. Every reflection triangle over a cover (in front of the
+// lamps) that weighs by the cover's picture takes, in its clear texels, an alpha from behind; without
+// Options::masked_holes_behind none does.
+TEST(disc_car_lamp_covers_reflect_what_lies_behind) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        const gt3r::Volume::Entry* fe = disc->volume().find("car/lod/mazd0013");
+        CHECK(fe != nullptr);
+        if (!fe) continue;
+        const Bytes f = disc->volume().read(*fe);
+        const car::CarFile c = car::CarFile::parse(f);
+        const ByteSpan body = ByteSpan(f).subspan(c.body);
+        for (bool behind : {false, true}) {
+            size_t over = 0, through = 0;
+            for (int lod = 0; lod < 3; ++lod) {
+                gt3r::gtm1::Options o; // (as a race builds its cars)
+                o.program_alpha_test = true;
+                o.weighted_reflection = true;
+                o.masked_holes_behind = behind;
+                o.gs_mip_levels = true;
+                o.program_cull = true;
+                o.run.lod = lod;
+                const gt3r::scene::Model m = mdls::build_model(body, o, mdls::Scene{}, "787b");
+                for (const gt3r::scene::Mesh& mesh : m.meshes)
+                    for (const gt3r::scene::Primitive& p : mesh.primitives) {
+                        constexpr u32 kReflection = gt3r::scene::kAdditive | gt3r::scene::kEnvironmentMap | gt3r::scene::kUnlit;
+                        if ((p.flags & kReflection) != kReflection || p.texture < 0) continue;
+                        for (u32 i = p.first_index; i + 2 < p.first_index + p.index_count; i += 3) {
+                            float mid[3] = {0, 0, 0};
+                            for (u32 j = 0; j < 3; ++j)
+                                for (int k = 0; k < 3; ++k) mid[k] += mesh.vertices[mesh.indices[i + j]].pos[k] / 3;
+                            // the covers: in front of the lamps (z -1.88 .. -1.83), over them
+                            if (std::fabs(mid[0]) < 0.46f || std::fabs(mid[0]) > 0.9f || mid[1] < 0.12f || mid[1] > 0.43f || mid[2] > -1.9f) continue;
+                            ++over;
+                            if (p.under_ref == 0.0f && p.under_alpha > 0.0f) ++through;
+                        }
+                    }
+            }
+            std::printf("  masked_holes_behind %d: %zu of %zu reflection triangles over the covers weigh their clear texels by what lies behind\n",
+                        int(behind), through, over);
+            CHECK(over > 0);
+            if (behind) CHECK(through * 2 > over);
+            else CHECK(through == 0);
+        }
+        ran = true;
+    }
+    if (!ran) SKIP("needs the US disc");
+}

@@ -151,12 +151,13 @@ LodSwitch lod_switch(ByteSpan body) {
 }
 
 // A car's sets as the shared engine decodes its own cars': the programs' alpha test cuts the wheel
-// arches and grilles out, the reflection passes are weighted by the paint's own alpha, the
-// pictures are sampled at full size.
+// arches and grilles out, the reflection passes are weighted by the paint's own alpha (and, through
+// a glass cover's clear texels, by what lies behind it), the pictures are sampled at full size.
 gt3r::gtm1::Options car_options() {
     gt3r::gtm1::Options o;
     o.program_alpha_test = true;
     o.weighted_reflection = true;
+    o.masked_holes_behind = true;
     o.gs_mip_levels = true;
     // Parts the program draws with culling off are seen from both sides (a fitted wing's stays,
     // callback 47's case 1: each a flat shape, the far one seen from its inner face).

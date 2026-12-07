@@ -374,6 +374,7 @@ private:
     FileReader read_;
     Config config_;
     bool saves_asked_ = false, autosave_due_ = false;
+    bool warmed_ = false; // warm_while_idle has nothing more to do
     std::unique_ptr<GameState> game_;
     std::unique_ptr<script::Vm> vm_;
     bool booted_ = false;

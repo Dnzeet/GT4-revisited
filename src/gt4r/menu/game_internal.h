@@ -85,6 +85,11 @@ struct Database {
     const sim::Showroom* showroom();
     // A car as sold, built so (kept: the database does not change).
     std::optional<sim::ShowroomFigures> stock_showroom(const std::string& label);
+    // Works out the figures of the cars not yet kept, for about `budget_us` microseconds (checked after each car, so a slice can
+    // overrun by one car's work), so the opponent picker (which asks for every car of a list) finds them kept. True when there is
+    // nothing more to work out: every car is kept, or there is no database or program.
+    bool warm_stock_showroom(int budget_us);
+    size_t warm_next_ = 0;
     std::unique_ptr<sim::Showroom> showroom_;
     std::map<std::string, std::optional<sim::ShowroomFigures>> stock_figures_;
 };

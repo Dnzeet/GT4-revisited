@@ -975,6 +975,8 @@ void Runtime::update() {
     if (autosave_due_ && running_.empty() && events_.empty()) {
         autosave_due_ = false;
         if (!config_.console_card) autosave(*this);
+    } else if (!warmed_ && running_.empty() && events_.empty()) {
+        warmed_ = warm_while_idle(*this);
     }
 }
 

@@ -4120,7 +4120,7 @@ public:
                 replay_paused_ = !replay_paused_;
                 race_->pause_sound(replay_paused_);
             }
-            if (replay_paused_ && m.pressed(PadButton::R3) && free_photo_allowed()) return open_free_photo(app);
+            if (replay_paused_ && (m.pressed(PadButton::R3) || free_photo_hint_tapped(app)) && free_photo_allowed()) return open_free_photo(app);
             if (replay_paused_) return;
             race::ReplayPad pad;
             const int v = m.pressed(PadButton::Up) ? -1 : m.pressed(PadButton::Down) ? 1 : 0;
@@ -4333,6 +4333,7 @@ public:
     }
 
     void render(App& app, Ui& ui) override {
+        free_photo_hint_ = {}; // (drawn again below where it is shown)
         if (!race_) {
             draw_lists(ui);
             return;
@@ -4346,7 +4347,7 @@ public:
         if (photo_) {
             // The photo pause: its finder and movie; the photo's page over them.
             photo_->render(ui);
-            if (!photo_saving_ && !photo_->developing() && free_photo_allowed()) draw_free_photo_hint(ui);
+            if (!photo_saving_ && !photo_->developing() && free_photo_allowed()) draw_free_photo_hint(app, ui);
             if (photo_saving_ && menus_) {
                 const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
                 if (!painter_) painter_ = make_menu_painter(app);
@@ -4570,11 +4571,11 @@ public:
                 ui.text_center(Ui::kHeight / 2 + 6, Ui::expand_prompts("{Start}: go on   {Triangle}: leave the race"), colors::kDim);
             }
             if (!online_) draw_song(app, ui, true);
-            if (free_photo_allowed()) draw_free_photo_hint(ui);
+            if (free_photo_allowed()) draw_free_photo_hint(app, ui);
         } else if (song_shown_ > 0) {
             draw_song(app, ui, false);
         }
-        if (!paused_ && replay_paused_ && free_photo_allowed()) draw_free_photo_hint(ui); // (a replay held still)
+        if (!paused_ && replay_paused_ && free_photo_allowed()) draw_free_photo_hint(app, ui); // (a replay held still)
         // Frame times: the work of this frame, and the time from the last frame to this one.
         const Uint64 now = SDL_GetTicksNS();
         const double work = double(now - t0 + step_ns_) / 1e6;
@@ -4937,12 +4938,31 @@ private:
         }
         free_photo_ = std::make_unique<RaceFreePhoto>(app, race_->free_photo_race(), race_->free_photo_from());
     }
-    // Where it opens from: "R3 photo mode" at the top's middle (clear of the race display's corners and its time).
-    void draw_free_photo_hint(Ui& ui) const {
-        const std::string hint = Ui::expand_prompts("{R3} photo mode");
-        const float w = std::ceil(Ui::text_width(hint)) + 16, x = std::floor((ui.width() - w) / 2);
-        ui.fill(x, 6, w, 18, Color{0, 0, 0, 150});
-        ui.text(x + 8, 11, hint, colors::kText);
+    // Where it opens from: "R3 photo mode" at the top's middle (clear of the race display's corners and its time). It is a button
+    // too: a tap or a click on it opens the photo mode (a touch screen has no R3). On a touch screen it reads "Photo mode", a
+    // finger's height, just below the on-screen controls at the top's middle (L1, SEL, START, R1).
+    void draw_free_photo_hint(const App& app, Ui& ui) const {
+        const bool touch = app.touch_ui();
+        const std::string hint = touch ? std::string("Photo mode") : Ui::expand_prompts("{R3} photo mode");
+        const float w = std::ceil(Ui::text_width(hint)) + (touch ? 32 : 16), h = touch ? 28.0f : 18.0f, x = std::floor((ui.width() - w) / 2);
+        float y = 6;
+        for (bool moved = touch; moved;) {
+            moved = false;
+            for (const SDL_FRect& c : app.touch_control_bounds())
+                if (c.x < x + w && x < c.x + c.w && c.y < y + h && y < c.y + c.h) y = std::ceil(c.y + c.h) + 6, moved = true;
+        }
+        ui.fill(x, y, w, h, Color{0, 0, 0, 150});
+        if (touch) ui.frame(x, y, w, h, colors::kDim);
+        ui.text(x + (touch ? 16 : 8), y + std::floor((h - 8) / 2), hint, colors::kText);
+        const float slack = touch ? 4.0f : 0.0f; // (a tap a little off the button still counts)
+        free_photo_hint_ = {x - slack, y - slack, w + 2 * slack, h + 2 * slack};
+        ui.touch_first(free_photo_hint_); // (before the on-screen controls, should any reach it)
+    }
+    // The hint tapped or clicked this frame.
+    bool free_photo_hint_tapped(const App& app) const {
+        for (const gt3r::PointerInput::Action& a : app.pointer())
+            if (a.kind == gt3r::PointerInput::Action::Kind::Click && free_photo_hint_.contains(a.x, a.y)) return true;
+        return false;
     }
 
     // ---- The photo pause (app/race_photo.h): the Replay Theater's replays and the photo drive's (0x10CA50, 0x11ABE0 set it as the
@@ -5019,7 +5039,7 @@ private:
     }
     void update_photo(App& app, const MenuInput& m, double dt) {
         // R3: the free photo mode instead (the replay then held still, as Select holds it).
-        if (!photo_saving_ && !photo_->developing() && m.pressed(PadButton::R3) && free_photo_allowed()) {
+        if (!photo_saving_ && !photo_->developing() && (m.pressed(PadButton::R3) || free_photo_hint_tapped(app)) && free_photo_allowed()) {
             photo_.reset();
             replay_paused_ = true;
             race_->pause_sound(true);
@@ -5207,8 +5227,8 @@ private:
             }
             return;
         }
-        // Ours: R3 the free photo mode over the race held still; it comes back to this pause.
-        if (m.pressed(PadButton::R3) && free_photo_allowed()) return open_free_photo(app);
+        // Ours: R3 (or its hint tapped) the free photo mode over the race held still; it comes back to this pause.
+        if ((m.pressed(PadButton::R3) || free_photo_hint_tapped(app)) && free_photo_allowed()) return open_free_photo(app);
         // Ours: L1 / R1 skip the race song shown under the entries (the paused music stays silent until the race goes on).
         if (app.show_song()) {
             const int pressed = m.pressed(PadButton::R1) ? 1 : m.pressed(PadButton::L1) ? -1 : 0;
@@ -6632,6 +6652,7 @@ private:
     bool attract_ = false; // a recorded race the title's time-out plays (RaceStart::attract)
     bool replay_paused_ = false; // a replay held still (Select)
     std::unique_ptr<RacePhotoPause> photo_; // the photo pause (Select in the Replay Theater and the photo drive)
+    mutable gt3r::UiRect free_photo_hint_; // where its hint was drawn this frame (none: not shown)
     std::unique_ptr<RaceFreePhoto> free_photo_; // ours: the free photo mode (R3 from a held replay, the photo pause, the race's pause)
     bool photo_saving_ = false;             // its photo's page (photo_save) up
     bool photo_drive_replayed_ = false;     // the photo drive's run has gone on into its replay

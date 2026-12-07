@@ -44,6 +44,23 @@ TEST(replay_view_styles) {
     CHECK(v.step(pad).director && !v.ride_on());
 }
 
+// Prologue's Square: the display off, on, on with the pedals; never Dive, and the view goes on uncut.
+TEST(replay_view_prologue_display) {
+    ReplayView v;
+    v.begin_prologue();
+    ReplayPad square, cross;
+    square.square = cross.cross = true;
+    CHECK(!v.display() && !v.pedals());
+    v.step(cross);
+    for (int round = 0; round < 2; ++round) {
+        for (const auto& [display, pedals] : {std::pair{true, false}, std::pair{true, true}, std::pair{false, false}}) {
+            const ReplayView::Events e = v.step(square);
+            CHECK(!e.style && !e.view && !e.director);
+            CHECK(v.display() == display && v.pedals() == pedals && v.ride_on());
+        }
+    }
+}
+
 TEST(replay_view_ride_on) {
     ReplayView v;
     v.begin(ReplayStyle::Plain);

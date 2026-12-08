@@ -768,9 +768,11 @@ std::string RaceHud::word(const std::string& key) const {
 // RaceTimeDisplays (members 0x3F30 + 0x70 k, set up by vf9 0x3BD150, placed by vf34 0x3BD808): the time
 // ending at x 608, tied to the screen's right side (anchors 13, 0), baselines 110, 138, 166; the trophy
 // at its own size, its right bottom corner 15 units left of the time and 8 below the baseline (+0x44 / +0x45:
-// -15, 8). They stay over the results page (the original's pass page shows them over the live scene).
+// -15, 8). They are on faders of their own (`targets_opacity`), not the display's, and stay over the results page (the original's
+// pass page shows them over the live scene).
 void RaceHud::Impl::draw_targets(const HudState& s) {
-    const float o = s.opacity;
+    const float o = std::clamp(s.targets_opacity, 0.0f, 1.0f);
+    if (o <= 0) return;
     const FontSpec times = font("hn_20R");
     static const char* const kMarks[3] = {"mark_1st", "mark_2nd", "mark_3rd"};
     for (int k = 0; k < 3; ++k) {
@@ -783,7 +785,7 @@ void RaceHud::Impl::draw_targets(const HudState& s) {
 }
 
 void RaceHud::draw_license_targets(Ui&, const HudState& s) {
-    if (!ready() || s.opacity <= 0) return;
+    if (!ready()) return;
     impl_->cur = &impl_->layout;
     impl_->draw_targets(s);
 }
@@ -1363,7 +1365,11 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
         const Impl::Picture& logo = impl_->course_logo;
         impl_->draw_picture(logo, race::place_rect({0, 604, 441, 0, 0, 1, 1}, logo.w, logo.h, true), kNeutral, (s.replay ? s.opacity : 1.0f) * std::clamp(s.logo_opacity, 0.0f, 1.0f));
     };
-    if (faded) return draw_logo(), impl_->draw_words(s);
+    if (faded) {
+        draw_logo();
+        if (s.license && s.show_time) impl_->draw_targets(s); // (on their own faders)
+        return impl_->draw_words(s);
+    }
     if (s.replay && s.replay_cover > 0) ui.fill(0, 0, ui.width(), ui.height(), Color{0, 0, 0, u8(std::lround(255 * std::clamp(s.replay_cover, 0.0f, 1.0f)))});
     if (s.replay && s.card_opacity > 0) {
         // A replay's opening card (RaceDisplay::vf45, 0x39C838): the car's name in hb_24 at (320, 220),

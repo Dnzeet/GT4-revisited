@@ -691,6 +691,7 @@ SDL_AppResult App::iterate() {
         const Screen* top = screens_.empty() ? nullptr : screens_.back().get();
         if (const bool row = top && !modal && top->touch_top_row(); row != touch_top_row_) place_touch_top(row);
         touch_.controls().set_extra_button(!modal && top && top->touch_nitrous() ? int(input::kNitrousControl) : -1, "NOS");
+        touch_.controls().set_switches(!modal && top ? top->touch_switches() : gt3r::TouchSwitches{});
         touch_.update(dt, modal || !top ? gt3r::TouchLayout::None : top->touch_layout(), !modal && top && top->touch_fades(), *input_);
     }
     gt3r::PadState scripted = scripted_keys();

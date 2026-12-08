@@ -626,30 +626,22 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
             const float side = game_area::side();
             const bool prologue = m.prologue, wider = side > 107.0f;
             const float from = prologue ? 0.5f : -106.0f, to = 640.0f - from;
-            bool across = prologue || wider;
-            if (across) {
-                float x0 = 1e9f, x1 = -1e9f;
-                for (const race::StrobeMovie::Point& p : d.group->triangles) {
-                    const float x = d.m[0] * p.x + d.m[2] * p.y + d.m[4];
-                    x0 = std::min(x0, x), x1 = std::max(x1, x);
-                }
-                across = x0 <= from && x1 >= to;
+            float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+            for (const race::StrobeMovie::Point& p : d.group->triangles) {
+                const float x = d.m[0] * p.x + d.m[2] * p.y + d.m[4], y = d.m[1] * p.x + d.m[3] * p.y + d.m[5];
+                x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
             }
+            const bool across = (prologue || wider) && x0 <= from && x1 >= to;
             // (On a picture narrower than 4:3 a shape down the whole 480 covers it from its top to its bottom.)
             const float top = game_area::top();
-            bool down = top > 0;
-            if (down) {
-                float y0 = 1e9f, y1 = -1e9f;
-                for (const race::StrobeMovie::Point& p : d.group->triangles) {
-                    const float y = d.m[1] * p.x + d.m[3] * p.y + d.m[5];
-                    y0 = std::min(y0, y), y1 = std::max(y1, y);
-                }
-                down = y0 <= 0.5f && y1 >= 479.5f;
-            }
+            const bool down = top > 0 && y0 <= 0.5f && y1 >= 479.5f;
+            // (A shape over the whole 640 x 480 covers the whole picture: the results page's fade to black, the Race Monitor's background.)
+            const bool whole = x0 <= 0.5f && x1 >= 639.5f && y0 <= 0.5f && y1 >= 479.5f;
             for (const race::StrobeMovie::Point& p : d.group->triangles) {
                 SDL_Vertex x{};
                 float px = d.m[0] * p.x + d.m[2] * p.y + d.m[4], py = d.m[1] * p.x + d.m[3] * p.y + d.m[5];
-                if (across) px = px <= from ? std::min(px, -side - 0.5f) : px >= to ? std::max(px, 640.5f + side) : px;
+                if (whole) px = px <= 0.5f ? std::min(px, -side - 0.5f) : px >= 639.5f ? std::max(px, 640.5f + side) : px;
+                else if (across) px = px <= from ? std::min(px, -side - 0.5f) : px >= to ? std::max(px, 640.5f + side) : px;
                 if (down) py = py <= 0.5f ? std::min(py, -top - 0.5f) : py >= 479.5f ? std::max(py, 480.5f + top) : py;
                 x.position = to_ui(px, py);
                 const float u = mat ? p.x * (*mat)[0] + p.y * (*mat)[4] + (*mat)[12] : 0, w = mat ? p.x * (*mat)[1] + p.y * (*mat)[5] + (*mat)[13] : 0;

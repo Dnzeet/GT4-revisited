@@ -4491,6 +4491,7 @@ public:
         if (setup_.hud && !monitor_up && (!results_shown() || !is_license(sequence_) || (prologue_hud_ && license_page()) || license_fading)) {
             if (hud_ && hud_->ready()) {
                 race_->fill(hud_state_, *hud_);
+                clear_line_under_rows();
                 // At the player's finish the display stays full 1 s, then fades out over 0.25 s (RaceDisplay::vf41 0x3A1568,
                 // its fader +0xBC); its words stay on their own times (RaceHud: draw_words). A standing start's opening holds it
                 // back at first (Race::opening_display).
@@ -4531,12 +4532,14 @@ public:
                 }
             } else if (prologue_hud_ && hud_) {
                 race_->fill(hud_state_, *hud_);
+                clear_line_under_rows();
                 hud_state_.replay_display = race_->viewing() && race_->view().display();
                 prologue_hud_->draw(ui, hud_state_, prologue_extra()); // (Prologue's own display)
             } else {
                 draw_overlay(ui);
             }
         }
+        result_rows_up_ = false;
         if (results_shown()) {
             if (result_ && hud_) {
                 // The rows' car icons (_EXT_CARICON<row + 1>) over the page.
@@ -4550,6 +4553,7 @@ public:
                     if (e.name == "TropyPanel" && license_page()) draw_trophy(app, ui, e);
                     if (e.name == "BRONZ" && license_page() && prologue_license_) draw_trophy(app, ui, e);
                     if (e.name.rfind("_EXT_CARICON", 0) == 0) {
+                        if (e.opacity > 0) result_rows_up_ = true;
                         int row = std::atoi(e.name.c_str() + 12) - 1;
                         // (a points page's row: the car whose name it shows)
                         if (points_phase_ >= 2 && row >= 0 && size_t(row) < ranking_shown_.size()) row = int(ranking_shown_[size_t(row)]);
@@ -6270,6 +6274,13 @@ private:
     std::string license_code() const { return !menus_ || menus_->game().race.race.empty() ? setup_.race : menus_->game().race.race; }
 
     // The license test's results page is up (its live inset of the race).
+    // The race display's lap line and its gaps (the leader's lead as the second car crosses after the player's finish, among
+    // them) go once the results page's rows are up: they stay over FINISH only, not over the rows.
+    void clear_line_under_rows() {
+        if (!result_rows_up_ || !results_shown()) return;
+        HudState& h = hud_state_;
+        h.event.clear(), h.event_opacity = 0, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1, h.event_gap_lead = false;
+    }
     bool license_page() const { return is_license(sequence_) && results_shown() && result_; }
 
     // The test's grade (the movie's PrizeLevel: 0 gold, 1 silver, 2 bronze, 3 failed) by the time
@@ -6786,6 +6797,7 @@ private:
     std::string entered_name_;      // the name entered on Prologue's results page
     RaceHud::MovieExternal inset_{"_EXT", 320, 240, 640.0f / 300.0f, 1};
     bool inset_shown_ = true;
+    bool result_rows_up_ = false; // the results page's rows were on the picture last frame (its car icons shown)
     // A passed license test's trophy (race/trophy.mdl in the movie's TropyPanel, 0x3E0FF8).
     std::unique_ptr<render::GpuModel> trophy_;
     int trophy_kind_ = -1;

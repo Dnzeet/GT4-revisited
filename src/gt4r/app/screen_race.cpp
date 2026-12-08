@@ -1224,11 +1224,14 @@ public:
     void begin_start_camera(bool replay, int hold_steps = -1) {
         const race::CameraMotion& m = replay ? replay_motion_ : start_motion_;
         const course::Runway& road = world_->course().road();
+        // (The long clip's anchor: start place 0, the race's section's own on a section (a license test away from the line:
+        // 0x3952C0 / 0x395228), else the road's; its height from the road under it (0x3FCA08). A grid place's own height is
+        // rough on some courses: Apricot Hill's are 4 m under the road, playtest B25.)
+        const race::RoadSection* section = world_->simulated() ? world_->start_race().section : nullptr;
+        const std::vector<course::Runway::Place>& places = section && !section->grid.empty() ? section->grid : road.grid;
         course::Runway::Place grid;
-        if (!road.grid.empty()) grid = road.grid[0];
-        // (The long clip's anchor: the place, its height from the road under it (0x3FCA08); a grid place's
-        // own height is rough on some courses: Apricot Hill's are 4 m under the road, playtest B25.)
-        if (float y; !road.grid.empty() && road.height_at(grid.pos.x, grid.pos.z, grid.pos.y + 50.0f, y)) grid.pos.y = y;
+        if (!places.empty()) grid = places[0];
+        if (float y; !places.empty() && road.height_at(grid.pos.x, grid.pos.z, grid.pos.y + 50.0f, y)) grid.pos.y = y;
         const int hold = hold_steps >= 0 ? hold_steps : replay ? flow_.hold_total() : flow_.hold_left();
         if (m.clips.empty() && !start_paths_[replay ? 1 : 0].records.empty()) {
             start_camera_.begin_prologue(&start_paths_[replay ? 1 : 0], replay, hold);
@@ -3672,10 +3675,17 @@ public:
     // A standing start's opening (RaceDisplay::vf29 0x39BE08: 0x39C188 when the conductor's vf10 answers 1, no start speed; a
     // rolling start has none, its display full from the first frame), H the hold's seconds (the organization's +0xB8): the
     // course's logo (member 0x11B0) from 0.5 s for clamp(H - 5, 0, 5) s, in over 0.5 s and out over 1; the rest of the display
-    // (its fader +0xBC, set to 0) in over 0.5 s from H - 4.5 s; the A-spec points (vf43) in `fill`. (❓ The license tests'
-    // display and B-spec's are not read for it.)
+    // (its fader +0xBC, set to 0) in over 0.5 s from H - 4.5 s; the A-spec points (vf43) in `fill`. A license test's display
+    // (RaceLicenseDisplay, the same vf29) has the same opening, its target times on their own faders (license_targets).
+    // (❓ B-spec's is not read for it; Prologue's license display is its own.)
     bool standing_opening() const {
-        return flow_.hold_total() > 0 && !replaying_ && !demonstrating() && !menu_scene_ && !watched_ && !is_license(setup_.sequence);
+        return flow_.hold_total() > 0 && !replaying_ && !demonstrating() && !menu_scene_ && !watched_ && !(gt3_road_ && is_license(setup_.sequence));
+    }
+    // A license test's target times on their own faders (RaceLicenseDisplay members 0x423C + 0x1C k, started by vf9 0x3BD150:
+    // nothing for 0.5 s, then in over 0.5 s and held): up through a standing start's opening, and still up as the rest of the
+    // display goes out at the test's end (vf36 0x3BD330 fades only +0xBC).
+    float license_targets() const {
+        return !standing_opening() ? 1 : display_window(float(shown_steps_) / 60, 0.5f, -1, 0.5f, 0);
     }
     float opening_display() const {
         if (!standing_opening()) return 1;
@@ -4691,6 +4701,9 @@ public:
                 hud_state_.license = is_license(sequence_);
                 hud_state_.cones = race_->license_judge().cones(), hud_state_.cones_total = is_license(sequence_) ? race_->license_judge().rules().pylons : 0;
                 for (int k = 0; k < 3; ++k) hud_state_.targets[k] = test_time(k);
+                // (Their own faders through the opening; at the test's end they go out with the display under its page, a
+                // passed test's page drawing them itself.)
+                hud_state_.targets_opacity = license_fading ? hud_state_.opacity : race_->license_targets();
                 hud_state_.refuel = !race_->replaying() && race_->world().refuelling(0);
                 hud_state_.refuel_fuel = race_->world().fuel(0), hud_state_.refuel_tank = race_->world().tank(0);
                 hud_state_.tooltip = race_->replaying() ? std::string() : pit_open_ ? hud_->word("TOOLTIP|PitMenu") : hud_state_.refuel ? hud_->word("TOOLTIP|Refuel") : race_->watched() && race_->world().pit_stage(0) != 0 ? " " : std::string();

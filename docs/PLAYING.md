@@ -711,7 +711,7 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
   car's two-car field is applied for model type 2 only (Arcade's open-top option page is not asked), and the tire is the
   setting page's default. Prologue's: its arcade's lists (the configuration script's `ArcadeCourseList`, `ArcadeCarList`) and
   its `setupRace` (the dirt race and the car's dirt version on a dirt course, else the car's own race; `_h` / `_p` after it at
-  the second and third difficulty). Names the app's pages cannot show (Japanese) are the database's American names or labels.
+  the second and third difficulty). Names the app's pages cannot show are the database's American names or labels.
 - The data folder's place (GT4R_DATA_DIR, RECOMPLAUNCHER_DATA, a `portable.ini` beside the program or, on macOS, beside gt4r.app: the engine's
   `game::app_bundle_folder`, else SDL's preference folder) is ours (`app.cpp` `user_data_dir`). The update check and the
   online session's relay requests are the shared engine's (`net::VersionCheck`, `net::Session`) carrying our game tag
@@ -785,7 +785,8 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
 - The Car database (`app/screen_database.cpp`) is the app's page; its facts are the game's (`menu/car_database.*`): the
   spec sheet as the car's natives write it, the settings pages' chart, the tune shops' parts and prices and the events'
   regulations by Gran Turismo mode's own scripts run behind the menus' natives (formats/menu.md "The Car database").
-  On the Japanese release the page's words are the database's American names and ours, since the app's font has no kana.
+  On the Japanese release the page's words are the database's American names and ours.
 - The 2D drawing toolkit of the home screen, the setup screen and the browser is the shared
   engine's (`ui.cpp`, `ui_font.cpp`, `button_prompts.cpp`); the game's pages are drawn by the menu
-  code (`src/gt4r/menu`, `screen_menu_viewer.cpp`).
+  code (`src/gt4r/menu`, `screen_menu_viewer.cpp`). The toolkit's font has Latin letters alone: the kana, kanji and hangul of a
+  Japanese, Chinese or Korean disc's texts are drawn from the disc's own menu font (`app/disc_letters.*`).

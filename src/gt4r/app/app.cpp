@@ -1,5 +1,6 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/app_identity.h"
+#include "gt4r/app/disc_letters.h"
 #include "gt4r/app/launcher.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/presence.h"
@@ -424,6 +425,7 @@ std::string App::open_disc(const std::string& path) {
     forget_disc_music();
     course_ahead_.forget();
     sound_.reset();
+    gt3r::ui_font::set_borrowed_font({});
     vfs_.reset();
     db_.reset(), db_tried_ = false;
     disc_ = std::move(disc);
@@ -431,6 +433,7 @@ std::string App::open_disc(const std::string& path) {
     vfs_ = std::make_unique<gt3r::Vfs>(&disc_->volume());
     vfs_->set_wheel_dirs({"wheel/lod/", "wheel/menu/"}); // (mod wheels' rims served where the disc keeps its: formats/db/mod_wheels.h)
     vfs_->scan_mods(mods_dir(), &config_);
+    gt3r::ui_font::set_borrowed_font(disc_letters(*vfs_, disc_->info().language));
     use_texture_packs();
     // Remembered as an absolute path, so a launch from another folder finds it.
     std::string saved = path;
@@ -1007,6 +1010,7 @@ void App::shutdown() {
     audio_.reset();
     db_.reset();
     gt3r::texture_pack::set_pack(nullptr);
+    gt3r::ui_font::set_borrowed_font({});
     vfs_.reset();
     disc_.reset();
     gamma_pass_.reset();

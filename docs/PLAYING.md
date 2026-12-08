@@ -159,8 +159,9 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   are sent as the console sends them (one side turned over, for a surround decoder) or plain. *Your music* (below).
 - *Controls*: both players' controls; whether controllers keep driving while another window is in front; on Windows how
   Xbox controllers are read.
-- *Views & replays*: the views the change-view control goes through and whether the in-car view shakes; in replays the
-  heat haze, the vignette, the motion trail and the depth of field. A race takes these as it starts and as its pause closes.
+- *Views & replays*: the views the change-view control goes through and whether the in-car view shakes; your own cameras
+  (below); in replays the heat haze, the vignette, the motion trail and the depth of field. A race takes these as it starts
+  and as its pause closes.
 - *Disc & saves*: the disc in use, whether its files are a tested release's own and whether the image is complete; the
   disc images opened before (Cross opens one, Square takes it off the list); the folder the games, replays and photos
   are kept in (a new one gets a copy of what it does not have; nothing is written over); the server of the races over the
@@ -199,7 +200,11 @@ depth_of_field = high    ; off | standard | high
 [cameras]
 race_views = original    ; original | all
 in_car_shake = on        ; on | off
-last_view =              ; the last race's view (written by the game; with race_views = all, the next race starts in it)
+last_view =              ; the last race's view (written by the game; with race_views = all, the next race starts in it;
+                         ; one of your cameras: 1000 + its id)
+preview_course =         ; the camera editor's course, car and paint: the last race's (written by the game)
+preview_car =
+preview_paint =
 [audio]
 device =                 ; an output device's name; empty: the system's
 music_volume = 1.00
@@ -511,6 +516,45 @@ Square changes the playback (without the race display, Dive, with it; on Prologu
 Select holds the picture, Start leaves. *Settings > Views & replays* has the depth of field, the vignette, the heat haze and the
 in-car camera's shake; its *Views* "All" adds a view without the mirror, the front bumper, a farther chase view and the course's
 cameras to the race's views. With the Modern or custom race controls the right stick looks around in the in-car and chase views (Controls' *Look left / right* and *Look ahead / behind*, the stick's whole axes, and *Look left* and *Look right* for buttons and keys, after *Look back*: each can be bound to something else or cleared, as any race control).
+
+## Your own cameras
+
+*Settings > Views & replays > Your cameras* lists race views of your own. While one is enabled, the change-view control comes
+to it after the built-in views, in the list's order. *New camera* opens the camera editor; a camera's row opens its page:
+its name (typed), enabled or disabled, *Edit the view*, its place in the order, *Duplicate*, *Export this camera* and
+*Delete*. *Import cameras* adds the cameras of a camera file (one exported here or by GT3 Revisited) after yours; *Export
+all cameras* writes them all to one. A race that ends in one of your cameras starts the next race in it.
+
+The camera editor holds a moment of a race still: the course and car of your last race (Tsukuba and the disc's first car
+before any), driven by the computer for three seconds from a standing start. The picture is drawn through the camera being
+edited, with its HUD and mirror. Its *Camera* page sets the anchor (*Follows the car*: level, trailing its turns as the
+chase view does; *Fixed to the car*: pitching and rolling with it; *Hood*: a seat on the bonnet worked out from the car's own
+body, with *Fore/aft*, *Sideways* and *Height* sliders; *Driver's seat*: the driver's eye, with the same sliders), then body
+roll (how much of the car's roll the view rolls with; the held car rocks while it is set), tilt, field of view, whether your
+car is drawn (shown, it is still left out while the camera sits on it looking back across it), the HUD layout (chase or
+in-car), *Reset rotation*, *Reset* (the anchor's own starting place: the chase view, the roof view, the bonnet's middle
+seat, the driver's eye) and *Undo changes*. Its *Mirror* page shows the rear-view mirror, which looks back from the in-car
+view, and moves and sizes it on the picture (*Usual place*, *Usual size*). A drag rotates the camera round the car or
+in place, the other button the other way; the middle button or Shift and a drag move it; the wheel moves it nearer or
+farther (Ctrl and the wheel: the field of view). On a pad the left stick moves it, the right stick rotates it, L2 and R2 lower
+and raise it, the D-pad picks the panel's rows, L1 and R1 turn the page, Select hides the panel, Start saves and Triangle
+leaves (asking first when something changed). On a touch screen: one finger rotates, two move it and pinch.
+
+```
+[custom_camera1]         ; one section per camera, in the change-view order
+id = 1                   ; the camera's number ([cameras] last_view keeps 1000 + it)
+name = Camera 1
+enabled = yes
+mount = follow           ; follow | body | hood | incar
+x = 0  y = 0.7  z = 6    ; metres from the driver's eye: right, up, back (hood and incar: the seat's nudge)
+yaw = 0  pitch = 0  roll = 0 ; degrees: turned right, up, tilted clockwise
+body_roll = 100          ; 0 .. 100
+fov = 47.9               ; degrees, up and down
+car = shown              ; shown | hidden
+hud = chase              ; chase | incar
+mirror = off             ; on | off
+mirror_x = 0.5  mirror_y = 0.116  mirror_size = 1
+```
 
 ## Photo mode (the free camera)
 

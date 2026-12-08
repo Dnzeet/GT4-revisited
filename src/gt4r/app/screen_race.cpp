@@ -1327,6 +1327,8 @@ public:
                 // The start's count heard again from the replay's own (RaceSound::replay: a run started from a hold).
                 if (replay_hold) sound->count(replay_flow_.hold_left());
                 if (replay_ev.start) sound->start();
+                // The finish's jingle again at the player's finish (RaceDisplay::vf36 0x3A0228 posts it in the replay too).
+                if (replay_ev.player_finished && !is_license(setup_.sequence)) sound->finish();
             }
             hear(history_[replay_at_], false);
             return;

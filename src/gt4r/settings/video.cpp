@@ -47,6 +47,7 @@ const char* gpu_value(Gpu g) {
     }
 }
 
+const char* word(CarDetail d) { return d == CarDetail::Automatic ? "auto" : "original"; }
 } // namespace
 
 Video Video::load(const gt3r::IniDocument& c) {
@@ -58,6 +59,11 @@ Video Video::load(const gt3r::IniDocument& c) {
     v.dynamic_resolution = flag(c, "dynamic_resolution", v.dynamic_resolution);
     v.texture_packs = flag(c, "texture_packs", v.texture_packs);
     v.showroom_wheels = flag(c, "showroom_wheels", v.showroom_wheels);
+    if (const auto t = c.get(kSection, "car_detail")) {
+        const std::string d = gt3r::to_lower(gt3r::trim(*t));
+        for (CarDetail k : {CarDetail::Original, CarDetail::Automatic})
+            if (d == word(k)) v.car_detail = k;
+    }
     {
         const std::string t = gt3r::to_lower(gt3r::trim(c.get(kSection, "stretch_images_to_16_9").value_or("auto")));
         v.stretch_16_9 = t == "on" ? Stretch::On : t == "off" ? Stretch::Off : Stretch::Automatic;
@@ -91,6 +97,7 @@ void Video::save(gt3r::IniDocument& c) const {
     on_off("dynamic_resolution", dynamic_resolution, was.dynamic_resolution);
     on_off("texture_packs", texture_packs, was.texture_packs);
     on_off("showroom_wheels", showroom_wheels, was.showroom_wheels);
+    if (car_detail != was.car_detail) c.set(kSection, "car_detail", word(car_detail));
     if (stretch_16_9 != was.stretch_16_9)
         c.set(kSection, "stretch_images_to_16_9", stretch_16_9 == Stretch::On ? "on" : stretch_16_9 == Stretch::Off ? "off" : "auto");
     if (sharp_menu_models != was.sharp_menu_models) c.set(kSection, "menu_models", sharp_menu_models ? "screen" : "console");
@@ -113,9 +120,9 @@ std::string describe(const Video& v) {
     char b[512];
     std::snprintf(b, sizeof b,
                   "fullscreen %s, vsync %s, limit_60fps %s, msaa %d, anisotropy %d, render_scale %s, dynamic_resolution %s, menu_models %s, "
-                  "texture_packs %s, showroom_wheels %s, aspect %s, stretch_images_to_16_9 %s, split_screen %s, gamma %s, gpu %s",
+                  "texture_packs %s, car_detail %s, showroom_wheels %s, aspect %s, stretch_images_to_16_9 %s, split_screen %s, gamma %s, gpu %s",
                   on(v.fullscreen), on(v.vsync), on(v.limit_60fps), v.msaa, v.anisotropy, v.render_scale ? two_digits(*v.render_scale).c_str() : "auto",
-                  on(v.dynamic_resolution), v.sharp_menu_models ? "screen" : "console", on(v.texture_packs), on(v.showroom_wheels),
+                  on(v.dynamic_resolution), v.sharp_menu_models ? "screen" : "console", on(v.texture_packs), word(v.car_detail), on(v.showroom_wheels),
                   gt3r::platform::aspect_value(v.aspect), stretch, v.split_side_by_side ? "side_by_side" : "stacked", two_digits(v.gamma).c_str(), gpu_value(v.gpu));
     return b;
 }

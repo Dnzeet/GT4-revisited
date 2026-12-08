@@ -192,6 +192,7 @@ dynamic_resolution = off ; on | off
 menu_models = screen     ; screen (at the 3D resolution) | console (640x448)
 gpu = auto               ; auto | gles | gles_driver | off
 texture_packs = on       ; on | off
+car_detail = auto        ; auto | original (phones and tablets: original)
 showroom_wheels = on     ; on | off (phones and tablets: off)
 heat_haze = off          ; on | off (replays, as the three below)
 replay_vignette = on     ; on | off

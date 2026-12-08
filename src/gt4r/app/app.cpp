@@ -867,10 +867,16 @@ SDL_AppResult App::iterate() {
         if (!scripted_) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kAppName, "The graphics driver stopped responding, so the game has to close.", window_);
         return SDL_APP_FAILURE;
     }
+    // Automatic car detail first: a slow frame takes the added detail away before the resolution, and it grows before the
+    // resolution does. One of them at a time judges the frames.
+    const size_t detail_was = detail_.budget();
+    detail_.frame(wall_ms);
+    if (detail_.budget() != detail_was) LOG_INFO("Car detail: %zu triangles a picture (%.1f FPS)", detail_.budget(), fps_shown_);
     // (The menus hold it: their 3D is light, and their slow frames are loads and scripts a smaller picture would not help.)
-    if (dynamic_on_ && (screens_.empty() || !screens_.back()->holds_dynamic_resolution()))
-        if (const float s = dynamic_.frame(wall_ms, double(SDL_GetTicksNS() - before_present) / 1e6); s != gpu_->render_scale()) {
+    if (const double ms = detail_.for_resolution(wall_ms); dynamic_on_ && ms >= 0 && (screens_.empty() || !screens_.back()->holds_dynamic_resolution()))
+        if (const float s = dynamic_.frame(ms, double(SDL_GetTicksNS() - before_present) / 1e6); s != gpu_->render_scale()) {
             LOG_INFO("Dynamic resolution: %d %%", int(std::lround(s * 100)));
+            if (s > gpu_->render_scale()) detail_.resolution_went_up();
             gpu_->set_render_scale(s);
         }
     end_ticks_ = SDL_GetTicksNS();

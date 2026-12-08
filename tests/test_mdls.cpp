@@ -1094,3 +1094,46 @@ TEST(disc_car_lamp_covers_reflect_what_lies_behind) {
     }
     if (!ran) SKIP("needs the US disc");
 }
+
+// The Celica ST185 rally car's frame over its rear window: blended pictures, drawn before the window's glass on the nearest
+// level, whose clear texels must write no depth (docs/formats/model.md "Body"), in the race's file and the showroom's.
+TEST(disc_car_soft_cutouts_write_no_depth_where_clear) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
+        for (const char* path : {"car/lod/toyt0042", "car/menu/toyt0042"}) {
+            const gt3r::Volume::Entry* fe = disc->volume().find(path);
+            CHECK(fe != nullptr);
+            if (!fe) continue;
+            const Bytes f = disc->volume().read(*fe);
+            const car::CarFile c = car::CarFile::parse(f);
+            gt3r::gtm1::Options o; // (as a race builds its cars)
+            o.program_alpha_test = true;
+            o.weighted_reflection = true;
+            o.gs_mip_levels = true;
+            o.program_cull = true;
+            const gt3r::scene::Model m = mdls::build_model(ByteSpan(f).subspan(c.body), o, mdls::Scene{}, "st185");
+            size_t frame = 0, soft = 0;
+            for (const gt3r::scene::Mesh& mesh : m.meshes)
+                for (const gt3r::scene::Primitive& p : mesh.primitives) {
+                    constexpr u32 kBlended = gt3r::scene::kAlphaBlend | gt3r::scene::kDoubleSided;
+                    if ((p.flags & kBlended) != kBlended || (p.flags & gt3r::scene::kNoDepthWrite)) continue;
+                    float top = -1e9f, front = 1e9f;
+                    for (u32 i = p.first_index; i < p.first_index + p.index_count; ++i) {
+                        const gt3r::scene::Vertex& v = mesh.vertices[mesh.indices[i]];
+                        top = std::max(top, v.pos[1]), front = std::min(front, v.pos[2]);
+                    }
+                    if (top < 1.2f || front < 0.75f) continue; // the frame: above the roof's height, behind it
+                    ++frame;
+                    constexpr u32 kSoft = gt3r::scene::kAlphaTest | gt3r::scene::kAlphaFailBlend;
+                    if ((p.flags & kSoft) == kSoft && p.alpha_ref > 0.99f) ++soft;
+                }
+            std::printf("  %s: %zu of the frame's %zu pictures are soft cut-outs\n", path, soft, frame);
+            CHECK(frame >= 3);
+            CHECK(soft == frame);
+        }
+        ran = true;
+    }
+    if (!ran) SKIP("needs the US disc");
+}

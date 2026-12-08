@@ -166,6 +166,7 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
                 occluder_.add(body), occluder_.build();
                 rim_cover_.add(body_cover(body)), rim_cover_.build(); // (the rims the body hides: rim_hidden)
             }
+            if (opt.hood_profile) hood_ = hood_camera_profile(body, spec_.wheelbase);
             for (int w = 0; w < 4; ++w) {
                 if (wheels[size_t(w)].meshes.empty()) continue;
                 wheels[size_t(w)].name = name + "/wheel";

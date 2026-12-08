@@ -1,3 +1,9 @@
+# GT4 Revisited 0.2.0
+
+**Online races need 0.2.0 on every machine.** Copies of 0.1.x cannot create or join a lobby and are told to update.
+
+- Online: a lobby takes only discs of one region. The US (v1.01 and v2.00) and Korean releases race each other; the European, Japanese, Simplified Chinese and Traditional Chinese releases each race only their own, since their cars handle differently (a mixed lobby refused almost every car as "different on this disc"). A player turned away is told both discs' releases
+
 # GT4 Revisited 0.1.5
 
 Replays rebuilt, a free photo mode, faster race loads and fixes from testers' reports, on GT3 Revisited 0.9.4's engine. How to start: [PLAYING.md](PLAYING.md).

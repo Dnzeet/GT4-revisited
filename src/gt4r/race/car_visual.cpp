@@ -342,6 +342,15 @@ scene::Model own_body(const ModCarBody& b, const CarSpec& spec, const std::strin
 // painted stock rims at about 0.04 and the wheel shop's at about 0.015; an image under 0.02 is taken as evenly lit.
 constexpr double kOneSidedRim = 0.02;
 
+// (The engine's profile leaves out a Gran Turismo 3 file's "node" meshes, which a Gran Turismo 4 car file's body is named: the
+// level is handed over as the body.)
+gt3r::race::HoodCameraProfile hood_camera_profile(const scene::Model& body, float wheelbase) {
+    scene::Model nearest;
+    for (const scene::Mesh& m : body.meshes)
+        if (m.lod == 0) nearest.meshes.push_back(m), nearest.meshes.back().name = "body";
+    return gt3r::race::make_hood_camera_profile(nearest, wheelbase);
+}
+
 CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const CarSpec& spec, const Options& opt, const std::string& name)
     : spec_(spec), ctx_(&ctx) {
     if (!car::CarFile::is_car(file) && is_gt3_car(file)) {
@@ -523,6 +532,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             for (size_t l = 0; l < triangles.size(); ++l) body_shown_[l] = draws_body(int(triangles[l]), int(triangles[0]));
             occluder_.add(m);
             occluder_.build();
+            if (opt.hood_profile) hood_ = hood_camera_profile(m, spec.wheelbase);
             if (!opt.showroom_car.empty()) rim_cover_.add(body_cover(m)), rim_cover_.build(); // (the rims the body hides: rim_hidden)
         }
         // The band: a model of its own (the body's pictures it draws with), drawn at rest without a Motion.

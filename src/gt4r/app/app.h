@@ -19,6 +19,7 @@
 #include "gt4r/settings/run_mode.h"
 #include "gt4r/settings/video.h"
 #include "input/input_manager.h"
+#include "race/custom_cameras.h"
 #include "platform/display_insets.h"
 #include "platform/recent_discs.h"
 #include "render/dynamic_scale.h"
@@ -493,6 +494,10 @@ struct RaceStart {
     std::vector<int> grid_slots;
 };
 std::unique_ptr<Screen> make_race_screen(App& app, const RaceStart& start);
+// Settings -> Cameras: the camera editor (engine app/camera_editor.h) over a moment of a race on the course and with the car of
+// the player's last race, through `camera` ([custom_camera<n>]): Save writes it to config.ini (its id's replaced, or added last
+// when `is_new`); either way the screen closes.
+std::unique_ptr<Screen> make_camera_editor_screen(App& app, gt3r::race::CustomCamera camera, bool is_new);
 // The photo shoot the menus ask for (the sequence "photo_shoot"): the location and the car of the running menus' request; it runs the
 // project photo_shoot on them and leaves them where that project ends (screen_photo.cpp).
 std::unique_ptr<Screen> make_photo_screen(App& app, menu::Runtime& menus, const menu::RaceRequest& request);

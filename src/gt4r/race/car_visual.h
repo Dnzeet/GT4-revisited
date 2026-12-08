@@ -15,6 +15,7 @@
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/mod_car_body.h"
 #include "gt4r/race/simulation.h"
+#include "race/hood_camera.h"
 #include "race/lamp_glows.h"
 #include "race/occluder.h"
 #include "race/wheel_fx.h"
@@ -60,6 +61,8 @@ Gt3NearWheels gt3_near_wheels(ByteSpan car_file, ByteSpan menu_file, const gt3r:
 // A rim or tire of gt3_near_wheels moved from about the hub's center in meters (a right wheel turned half round about y) to the
 // wheel's frame: units of the rim's radius, the outer face at x = 0 (the tire's `width` in meters).
 void gt3_hub_to_wheel(gt3r::scene::Model& m, bool right, float width, float rim_radius);
+// The bonnet camera's seats on a body (engine race/hood_camera.h), from its nearest level.
+gt3r::race::HoodCameraProfile hood_camera_profile(const gt3r::scene::Model& body, float wheelbase);
 
 class CarVisual {
 public:
@@ -95,6 +98,8 @@ public:
         ByteSpan brake_parts;
         // A mod car's body (mod_car_body.h): the model's stretched, or one of its own in its place. Null: the file's.
         std::shared_ptr<const ModCarBody> mod_body;
+        // Work out the bonnet camera's seats from the body (hood_profile): a race's cars, which a custom camera may ride.
+        bool hood_profile = false;
     };
     // `car_file`: car/lod/<model>; `pat`: the paint file next to it when the car file has none
     // inside. Throws FormatError.
@@ -249,6 +254,9 @@ public:
     const CarSpec& spec() const { return spec_; }
     bool gt3_file() const { return gt3_file_; } // a Gran Turismo 3 car file (Prologue's)
     int lods() const { return lods_; }
+    // The bonnet camera's seats on the body (engine race/hood_camera.h), in the model's frame; not valid unless
+    // Options::hood_profile asked for them.
+    const gt3r::race::HoodCameraProfile& hood_profile() const { return hood_; }
     // The body's box in the model's frame.
     const render::Vec3& bounds_min() const { return min_; }
     const render::Vec3& bounds_max() const { return max_; }
@@ -289,6 +297,7 @@ private:
     std::vector<float> lamp_powers_[3];
     render::GpuContext* ctx_ = nullptr;
     gt3r::race::Occluder occluder_;
+    gt3r::race::HoodCameraProfile hood_;
     const course::Runway* road_ = nullptr;
     // How a Gran Turismo 4 car's reflection passes are weighted (Options' fields).
     bool reflection_by_draw_ = false;

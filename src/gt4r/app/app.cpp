@@ -367,6 +367,17 @@ bool App::init(int argc, char** argv) {
         else if (start_ == "database") push(make_database_screen(*this));
         else if (start_ == "settings") push(make_settings_screen(*this));
         else if (start_ == "quickrace") push(make_quick_race_screen(*this));
+        else if (start_ == "cameraeditor") { // the camera editor: a new camera, or GT4R_CAMERA_EDITOR=<id>'s
+            std::vector<gt3r::race::CustomCamera> cams = gt3r::race::load_custom_cameras(config_);
+            const char* id = SDL_getenv("GT4R_CAMERA_EDITOR");
+            if (const gt3r::race::CustomCamera* saved = id ? gt3r::race::find_custom_camera(cams, std::atoi(id)) : nullptr) {
+                push(make_camera_editor_screen(*this, *saved, false));
+            } else {
+                gt3r::race::CustomCamera c;
+                c.id = gt3r::race::new_custom_camera_id(cams), c.name = gt3r::race::new_custom_camera_name(cams);
+                push(make_camera_editor_screen(*this, std::move(c), true));
+            }
+        }
         else if (start_ == "cars" || start_ == "courses") { // (Developer tools' first items: Cars, Courses)
             push(make_hub_screen(true));
             const std::vector<std::string> to = start_ == "cars" ? std::vector<std::string>{"cross"} : std::vector<std::string>{"down", "cross"};

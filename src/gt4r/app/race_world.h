@@ -353,6 +353,8 @@ public:
     }
     // The player's car put at the moment a free run's recording starts at (its record, formats/replay.md).
     bool resume(const replay::RecorderState& state);
+    // Its record now as such a recording keeps it (0x10A0 bytes: the car's and its driver's plan). Empty without a session.
+    Bytes car_record() const;
     // The player's car by a recording: its pit choices by its records alone (after the restart); the choice made in the last step
     // for a B-spec car whose wait ran out.
     void pits_by_record() {

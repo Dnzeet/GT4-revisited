@@ -1,8 +1,46 @@
 # GT4 Revisited 0.2.0
 
+Online races by region, a Discord Join button, your own race cameras, the Chinese releases and Prologue's Replay Theater, on GT3 Revisited 0.9.5's engine. How to start: [PLAYING.md](PLAYING.md).
+
 **Online races need 0.2.0 on every machine.** Copies of 0.1.x cannot create or join a lobby and are told to update.
 
 - Online: a lobby takes only discs of one region. The US (v1.01 and v2.00) and Korean releases race each other; the European, Japanese, Simplified Chinese and Traditional Chinese releases each race only their own, since their cars handle differently (a mixed lobby refused almost every car as "different on this disc"). A player turned away is told both discs' releases
+- Online: Discord shows a Join button and invites for online battles, with an option to show the join code; `--host` and `--join <code>` start the game in an online session; the race's messages are shorter and repeats are merged
+- Your own race cameras: the camera editor, and Settings > Views for the races
+- The Chinese releases: Gran Turismo 4 Simplified and Traditional Chinese, and Prologue Traditional Chinese; the app's pages show Japanese, Chinese and Korean names in the disc's own letters (thanks @gtpdz)
+- Prologue: the Replay Theater opens, Square in a replay goes through its displays, its own race cameras, showroom wheels in races, the arcade's car page skips locked cars and Grand Canyon races the chosen car, its cars' mud flaps and rising spoilers move (thanks @gtpdz)
+- Cars' moving parts: wipers, rising spoilers, steering wheels and gear levers
+- Ghosts and best laps: best lap replays and loaded ghosts keep to their lap and carry their run's picture; the ghost car is drawn see-through with its shadow; each game's Replay Theater lists its own replays (thanks @gtpdz)
+- The driving line on the road in the license tests and Prologue's lessons; touch screens get a racing line button and a ghost button while a run has either (thanks @gtpdz)
+- Japan: the time trial's and free run's Demonstration, with the car narrations
+- Race display: the tire diagram in the driver's views, the driver's dials in the roof view, a mission's gap to the leader at its checkpoints and lap line
+- Replays: the start's jingle and count, the free run's BGM ON plate, the followed car's name, the dials in the in-car view, no song caption over the display; Dive leaves the car's cameras; leaving a replay goes back to the theater
+- License tests: the replay ends as the run did, faded out with its jingle; a transferred license opens the events that ask for it
+- B-spec: the sound is heard from the car the camera follows
+- Menus: page transitions drawn as the original's; menu cars' shadows on the floor, their fading edges and reflections; the tick in Arcade's car list marks the favorites; what lies off the page cannot take the focus; the pause menu's words sit on their plates; the results page has no gap over its rows (thanks @gtpdz)
+- Faster menus: the showroom figures of every car worked out while the menus are idle, only the last few showroom models kept, music read a few seconds ahead (thanks @takamorita)
+- Cars: the Mazda 787B's headlamp covers shine over the lamps; the Impreza's grille draws dark; the Celica ST185 rally car's rear window is whole; showroom wheels blur behind cut-out body panels (thanks @gtpdz)
+- Mod cars: their configured default wheels in menus and races, and `[lamps]` places a body of its own's lamp glows (thanks @sxdot)
+- Car Database and the save editor show the car's icon
+- Photo mode: a tappable button on touch screens; Photo Travel shows the driven garage car with its fitted wheel
+- Wide screens: the title's logo keeps its shape, the replay's small logo sits at the right side, Stretch images to 16:9 widens each narrow picture, not the page
+- Options: Screen and the controller tiles ask before opening the app's own settings, on the race's menus too
+- Texture packs: font pictures over 4096 pixels are scaled down, not dropped
+- Courses: the flags and the people move through the countdown (thanks @gtpdz)
+- Controllers: triggers on gas and brake respond from the first 2 % of travel, not 12 %
+
+### From GT3 Revisited's engine (0.9.5)
+
+The engine changes that reach GT4 Revisited:
+
+- Discord Join button and invites, and `--host` / `--join <code>`. By Matthew Pulsipher ([GT3 Revisited #665](https://github.com/matt-pulsipher/GT3-revisited/pull/665), [#667](https://github.com/matt-pulsipher/GT3-revisited/pull/667))
+- Camera creator: a Roof anchor seated by each car's own shape. By Matthew Pulsipher ([GT3 Revisited #664](https://github.com/matt-pulsipher/GT3-revisited/pull/664))
+- UI text: letters the embedded font lacks come from the app's own font. By @gtpdz ([GT3 Revisited #662](https://github.com/matt-pulsipher/GT3-revisited/pull/662))
+- Touch controls: a ghost button and a racing line button. By @gtpdz ([GT3 Revisited #661](https://github.com/matt-pulsipher/GT3-revisited/pull/661))
+- Car reflections: a glass cover's clear texels weigh by what lies behind it, a cut-out's holes keep one surface's alpha, and a blended cut-out's clear texels write no depth. By Matthew Pulsipher and @gtpdz ([GT3 Revisited #655](https://github.com/matt-pulsipher/GT3-revisited/pull/655), [#656](https://github.com/matt-pulsipher/GT3-revisited/pull/656), [#663](https://github.com/matt-pulsipher/GT3-revisited/pull/663))
+- Mod cars: `[lamps]` places a body of its own's lamp glows. By @sxdot and Matthew Pulsipher ([GT3 Revisited #650](https://github.com/matt-pulsipher/GT3-revisited/pull/650))
+- Triggers on gas and brake press from their first 2 %. By Matthew Pulsipher ([GT3 Revisited #647](https://github.com/matt-pulsipher/GT3-revisited/pull/647))
+- Touch race display: corner blocks stop moving at a rounding hair. By Matthew Pulsipher ([GT3 Revisited #644](https://github.com/matt-pulsipher/GT3-revisited/pull/644))
 
 # GT4 Revisited 0.1.5
 

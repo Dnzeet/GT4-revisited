@@ -416,8 +416,10 @@ stop on a pause, a replay, the menus and the end of a run.
 ## Racing others (Online battle)
 
 *Online battle* on the home screen, or Arcade's *Multi-LAN Race*, opens the online lobby: up to six copies of the game
-race each other, each player with their own car. Every copy needs the same disc (a modified copy meets only the same modified
-copy), and Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where it was opened.
+race each other, each player with their own car. Every copy needs a disc of the same region: the US and Korean releases
+race each other, and the European, Japanese, Simplified Chinese and Traditional Chinese releases each race only their own
+(their cars handle differently). A modified copy, or a release the game has not been tested with, meets only the same files.
+Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where it was opened.
 
 1. The first page connects. *Create a session* and *Join with a code* go through a relay server, for players who are not
    on one network: the first time, the server's name is offered to confirm or change, and nothing is sent to any server

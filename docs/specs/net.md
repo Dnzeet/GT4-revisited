@@ -415,12 +415,26 @@ block carries the car's service after the record ("Service" above). Nothing is a
 
 ### The session's identity
 
-The disc's id is `gt4` for a release as it shipped (US SCUS-97328, Europe SCES-51719 and Japan SCPS-17001 alike),
-`gt4:<the files' digest>` for any other Gran Turismo 4 disc (`net/identity.*`); the releases race each other (every machine
-steps 60 times a second and runs its own car by its own release's rules), and their differences are met car by car
-(below: a car one disc lacks, or whose parameter block differs, such as a car Europe's inertia floor changes, is named
-with the reason and does not race); Prologue has none and no Multi-LAN Race. Two ids that differ never meet: the host refuses, and the refusal
-calls our disc "another game", whichever side hosts. Through a relay server a player joins only a host of the same x.y
+The disc's id is its release's region group for a release as it shipped, `gt4:<the files' digest>` for any other
+Gran Turismo 4 disc (a modified copy, an untested release; `net/identity.*`); Prologue has none and no Multi-LAN Race.
+The releases of one group build every car they share alike (`gt4tool car-digests <disc> all`), those of two groups do
+not, and a remote car's prediction runs on the receiver's own build of it:
+
+| Group | Releases | Name in a refusal |
+|---|---|---|
+| `gt4` | US SCUS-97328 v1.01 and v2.00, Korea SCKA-30001 | "another game" |
+| `gt4-eu` | Europe SCES-51719 | "another game (Europe)" |
+| `gt4-jp` | Japan SCPS-17001 | "another game (Japan)" |
+| `gt4-cn` | Simplified Chinese SCCS-60002 | "another game (China)" |
+| `gt4-tw` | Traditional Chinese SCAJ-30007 | "another game (Asia)" |
+
+US v1.01 and Korea build their 671 shared cars alike; US and Europe differ in 520 of 666 (Europe's converter scale
+bytes: +0x124 and +0x128 of the parameter block are half), US and Japan in 628 of 629 (Japan's tables). ❓ The two
+Chinese releases have not been compared with the others. Within a group a car one disc lacks, or whose parameter block
+differs, is still named with the reason and does not race (below). Two ids that differ never meet: the host refuses,
+and the refusal names our disc by the names above, whichever side hosts; between two of our discs the player reads both
+("The host's disc is the European release, this one the US or Korean release: only discs of one region race each
+other."). Through a relay server a player joins only a host of the same x.y
 of this game (the version in our game tag, below: 0.1.0 and 0.1.4 meet, 0.1.x and 0.2.x do not): an older player of a host on
 the relay's latest release line is told this copy must be updated, otherwise the page says both versions and which side
 must update ("The host has version 0.2.0 (you have 0.1.0): update to join."; test `updates_relay_joins_our_own_line`). A

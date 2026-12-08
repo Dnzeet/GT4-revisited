@@ -412,7 +412,8 @@ the turning one, it is drawn as copies of itself turned back about its axle over
 (`render::DrawItem::spin_turn`, with its filter's mask from the rim's disc and the tire's inner ring), plain where the
 renderer has no such copies (OpenGL ES). A rim the car's own body hides from the eye is drawn once, without copies
 (`race::rim_hidden`: no sight line from the eye reaches either face's centre or 18 points on two rings of it past the body's
-nearest level): the chase and roof views' own rims, whose copies cost the most and would not show (Paris, the chase view
+nearest level, less its glass and the see-through parts of its pictures, `race::body_cover`: the Audi R8 Race Car's
+body runs flat over its rear wheels and the Bentley Speed 8's over all four, the openings cut out by the picture): the chase and roof views' own rims, whose copies cost the most and would not show (Paris, the chase view
 at speed: 215,000 triangles a picture with them, 33,000 without). The menus never turn a rim, so light painted into a menus' rim image stays put
 there; turned with the wheel here, its bright side would turn too. A menus' rim (the showroom wheel's file or the showroom
 model's own set; not a mod's GLB rim, nor the race's set standing in) whose image is lit from one side past 0.02 (the shared engine's `rim_light_one_sidedness`: its brightness's

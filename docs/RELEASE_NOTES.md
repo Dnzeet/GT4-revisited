@@ -5,29 +5,37 @@ Online races by region, a Discord Join button, your own race cameras, the Chines
 **Online races need 0.2.0 on every machine.** Copies of 0.1.x cannot create or join a lobby and are told to update.
 
 - Online: a lobby takes only discs of one region. The US (v1.01 and v2.00) and Korean releases race each other; the European, Japanese, Simplified Chinese and Traditional Chinese releases each race only their own, since their cars handle differently (a mixed lobby refused almost every car as "different on this disc"). A player turned away is told both discs' releases
-- Online: Discord shows a Join button and invites for online battles, with an option to show the join code; `--host` and `--join <code>` start the game in an online session; the race's messages are shorter and repeats are merged
-- Your own race cameras: the camera editor, and Settings > Views for the races
-- The Chinese releases: Gran Turismo 4 Simplified and Traditional Chinese, and Prologue Traditional Chinese; the app's pages show Japanese, Chinese and Korean names in the disc's own letters (thanks @gtpdz)
-- Prologue: the Replay Theater opens, Square in a replay goes through its displays, its own race cameras, showroom wheels in races, the arcade's car page skips locked cars and Grand Canyon races the chosen car, its cars' mud flaps and rising spoilers move (thanks @gtpdz)
-- Cars' moving parts: wipers, rising spoilers, steering wheels and gear levers
-- Ghosts and best laps: best lap replays and loaded ghosts keep to their lap and carry their run's picture; the ghost car is drawn see-through with its shadow; each game's Replay Theater lists its own replays (thanks @gtpdz)
-- The driving line on the road in the license tests and Prologue's lessons; touch screens get a racing line button and a ghost button while a run has either (thanks @gtpdz)
-- Japan: the time trial's and free run's Demonstration, with the car narrations
-- Race display: the tire diagram in the driver's views, the driver's dials in the roof view, a mission's gap to the leader at its checkpoints and lap line
-- Replays: the start's jingle and count, the free run's BGM ON plate, the followed car's name, the dials in the in-car view, no song caption over the display; Dive leaves the car's cameras; leaving a replay goes back to the theater
-- License tests: the replay ends as the run did, faded out with its jingle; a transferred license opens the events that ask for it
+- Online: Discord shows a Join button and invites for online battles, with an option to show the join code (Settings > Discord); `--host` and `--join <code>` start the game in an online session
+- Online: messages over a race are up 2.5 s, and the same warning from several players joins one line
+- Your own race cameras: the camera editor (anchor, place, rotation, tilt, body roll, field of view, the HUD layout and mirror), Settings > Views > Your cameras to rename, reorder, import and export them, and in races and split-screen races after the built-in views
+- Race cameras: the places outside the wheels look in at the car (they faced away from it), and the replays' third ride-on camera is its own high chase view (it fell back to the in-car view)
+- The Chinese releases: Gran Turismo 4 Simplified Chinese (SCCS-60002) and Traditional Chinese (SCAJ-30007), and Prologue Traditional Chinese (SCAJ-20066) (thanks @gtpdz)
+- The app's pages (save editor, car picker, Quick race, online lobby) show Japanese, Chinese and Korean names in the disc's own letters (thanks @gtpdz)
+- Prologue: the Replay Theater opens; Square in a replay goes through its own displays; its own race cameras and opening shots; showroom wheels in races; the arcade's car page skips locked cars, Grand Canyon races the chosen car, and up and down move on the settings page; School Mode's guide films are heard; its cars' mud flaps and rising spoilers move (thanks @gtpdz)
+- Cars' moving parts: wipers, rising spoilers and air brakes, steering wheels and gear levers
+- The driving line on the road in the B and A license tests and Prologue's lessons, shown and hidden with R3; on touch screens, a racing line button and a ghost button while a run has either (thanks @gtpdz)
+- Ghosts and best laps: best lap replays and loaded time trial ghosts keep to their lap (they left the road); the ghost is drawn solid in half of each pixel's samples with its own shadow, and no longer jitters; best laps carry their run's picture, and a license test's has the license stripe; each game's Replay Theater lists its own replays (thanks @gtpdz)
+- Japan: the time trial's and free run's Demonstration is the chosen car driven by the computer, shown as a replay, with the disc's spoken car narrations
+- Race display: the tire diagram in the in-car views of a race that wears its tires, the driver's dials in the roof view, a mission's gap to the leader at its checkpoints and lap line
+- Replays: a standing start's jingle and count, the free run's BGM ON plate, the followed car's name when Up or Down changes it, the dials on the in-car place, no song caption over the display, no gap car picture with the display off; Square through Dive leaves the car's cameras; leaving a replay goes back to the Replay Theater
+- Replay Theater: no slowdown with large replays saved
+- License tests: the replay ends as the run did, faded out with its jingle; licenses transferred from a Gran Turismo 3 save open the events that ask for them
 - B-spec: the sound is heard from the car the camera follows
-- Menus: page transitions drawn as the original's; menu cars' shadows on the floor, their fading edges and reflections; the tick in Arcade's car list marks the favorites; what lies off the page cannot take the focus; the pause menu's words sit on their plates; the results page has no gap over its rows (thanks @gtpdz)
-- Faster menus: the showroom figures of every car worked out while the menus are idle, only the last few showroom models kept, music read a few seconds ahead (thanks @takamorita)
-- Cars: the Mazda 787B's headlamp covers shine over the lamps; the Impreza's grille draws dark; the Celica ST185 rally car's rear window is whole; showroom wheels blur behind cut-out body panels (thanks @gtpdz)
-- Mod cars: their configured default wheels in menus and races, and `[lamps]` places a body of its own's lamp glows (thanks @sxdot)
+- Results: the winner's gap no longer covers the first row, and the fade to the replay and the Race Monitor's background cover a wide screen
+- Menus: page transitions no longer show the next page twice; menu cars fade in evenly, with sharp reflections and their shadows on the floor; in a showroom, Down from the colors no longer goes back to the car row; the tick in Arcade's car list marks the favorites (the first one at once); the pause menu's words sit on their plates (thanks @gtpdz)
+- Options: Screen asks, then opens Settings > Display; the controller tiles become one Settings tile that opens Controller Settings; on the race's menus too (thanks @gtpdz)
+- Controls: Look left / right and Look ahead / behind rows for the right stick, so its look can be cleared or bound elsewhere
+- Faster: open cars and single-seaters in the hood and chase views (B-8's Miata, B-13's Barchetta) cost about what closed cars do; the first frame after start, the first race's load and its music reads; menus keep only the last few showroom models, built two at a time (thanks @takamorita)
+- Cars: the Mazda 787B's headlamp covers shine over the lamps (lamp glass on many cars); the Impreza's grille draws dark; the Celica ST185 rally car's rear window is whole; showroom wheels blur behind cut-out body panels (the Audi R8 Race Car, the Bentley Speed 8) (thanks @gtpdz)
+- Mod cars: their `[model] wheel` default wheels in menus and races, and `[lamps]` places a body of its own's lamp glows (thanks @sxdot)
 - Car Database and the save editor show the car's icon
 - Photo mode: a tappable button on touch screens; Photo Travel shows the driven garage car with its fitted wheel
-- Wide screens: the title's logo keeps its shape, the replay's small logo sits at the right side, Stretch images to 16:9 widens each narrow picture, not the page
-- Options: Screen and the controller tiles ask before opening the app's own settings, on the race's menus too
-- Texture packs: font pictures over 4096 pixels are scaled down, not dropped
+- Wide screens: the title's logo keeps its shape; the replay's small logo sits at the screen's right side; Stretch images to 16:9 widens each narrow picture of a texture pack, not the page
+- Texture packs: font pictures over 4096 pixels are scaled down, not dropped (sharper race lettering with the HD HUD & UI pack)
 - Courses: the flags and the people move through the countdown (thanks @gtpdz)
 - Controllers: triggers on gas and brake respond from the first 2 % of travel, not 12 %
+- Touch: the race display no longer hangs when a moved control sits against its corner groups
+- The log names the display settings, for performance reports
 
 ### From GT3 Revisited's engine (0.9.5)
 

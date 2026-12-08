@@ -379,7 +379,9 @@ started (the adaptor there on a disc with online races, `Runtime::network_adapto
 the `network` project; the app answers it with its lobby (`app/screen_online_lobby.cpp`), and when the lobby closes the
 menus open Arcade's own pages. The home screen's *Online battle* asks for the same project at once
 (`menu::ask_for_lan_battle`: the boot project's onLoad for a new game's open cars, then the saved game) and goes back to the
-home screen after.
+home screen after. `gt4r --host` and `gt4r --join <code>` take that way at launch, and the lobby opens the session from its
+first page (the engine's `LaunchSession`): Create session, or Host (IP) when no relay server is set, with the code printed
+on standard output and in the log (`Session code: ABCD-EFGH`) once the relay gives it; or Join with a code.
 
 The lobby is the shared engine's (`engine/gt3r/src/app/online_lobby.*`: the start page, the grid, RACE RULES, YOUR CAR,
 SESSION) with this game's side on our lobby records (`net/lobby.*`): each player's record is one block (at most 1 KB) in

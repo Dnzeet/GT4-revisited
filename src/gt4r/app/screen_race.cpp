@@ -6185,8 +6185,7 @@ private:
             p.course_label = pending->course, p.time_ms = pending->time_ms, p.submode = pending->submode, p.license = is_license(sequence_);
             for (size_t m = 0; m < std::size(save::kReplayModes); ++m)
                 if (pending->mode == save::kReplayModes[m]) p.mode = int(m);
-            const std::string icon = is_license(sequence_) ? "icon/GT4_Rep_to_license.ico" : sequence_ == "time_trial" ? "icon/GT4_Rep_tt1.ico" : "icon/GT4_Rep_to_race.ico";
-            pending->save = [&app, data, p, icon, this](const std::string& title, const std::string& path) {
+            pending->save = [&app, data, p, picture = replay_picture_, this](const std::string& title, const std::string& path) {
                 save::ReplayParticulars q = p;
                 q.title = title;
                 const std::string card = menus_->data_dir().empty() ? std::string() : menus_->data_dir() + "/memorycard";
@@ -6195,7 +6194,7 @@ private:
                 const save::GameSave::Reader disc = [vfs](const std::string& path) { return vfs->read(path); };
                 std::string folder;
                 const std::string over = path.empty() ? std::string() : std::filesystem::path(path).filename().string();
-                const save::Result r = save::write_best_lap(card, product, disc, data, q, icon, "Best lap replay", over, &folder);
+                const save::Result r = save::write_best_lap(card, product, disc, data, q, picture, "Best lap replay", over, &folder);
                 LOG_INFO("Drive: the best lap replay saved to %s/%s: %s (%zu bytes)", card.c_str(), folder.c_str(), save::result_name(r), data.size());
                 return r == save::Result::Ok;
             };

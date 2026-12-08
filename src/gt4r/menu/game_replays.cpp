@@ -96,8 +96,9 @@ std::shared_ptr<ListedFile> replay_object(GameNatives& n, const ReplayRow& r) {
     Database& d = n.db();
     std::string car;
     if (!r.car.empty() && d.car(r.car)) car = n.rt.vm().attribute(make_car_object(n.rt, r.car, 0), "short_name").to_string();
-    // (The list's icon by the file's class: a best lap's, labomode's bg_best, is neither of the two named.)
-    f->set("objectName", text(r.best_lap ? "FileReplayBest" : r.license ? "FileReplayLicense" : "FileReplayFull"));
+    // The stripe over the row's picture by this name (labomode's bg_license, bg_best, bg_full): a license test's first, a best lap
+    // of one too (0x1D0360, 0x1D03E8).
+    f->set("objectName", text(r.license ? "FileReplayLicense" : r.best_lap ? "FileReplayBest" : "FileReplayFull"));
     f->set("title", text(r.title));
     // (The course's label: the page's script translates it, CourseNameCaption.)
     f->set("carName", text(car)), f->set("courseName", text(r.course)), f->set("time", text(r.time_ms ? time_text(r.time_ms) : std::string()));

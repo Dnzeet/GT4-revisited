@@ -89,7 +89,7 @@ Triangle and Square go back). In races, unless you change it:
 | Look back | right stick pressed | X | the direction buttons' Down |
 | Look around (in-car and chase views) | right stick | Home, End, Page Up, Page Down | |
 | Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*); a touch screen's NOS |
-| The driving line (the B and A license tests, Prologue's lessons 1 to 25) | direction buttons' Down (*Gran Turismo 4* controls: R3) | | R3 |
+| The driving line (the B and A license tests, Prologue's lessons 1 to 25) | direction buttons' Down (*Gran Turismo 4* controls: R3) | | R3; a touch screen's racing line button |
 | Pause | Start | Escape, P | Start |
 
 Menus on a keyboard: arrows move, Enter (or W) is Cross, Escape and Backspace Triangle, Space Circle, S Square,
@@ -747,7 +747,10 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
   shared engine's (`input/touch_controls`, `app/screen_touch_overlay`): its D-pad and buttons over the game's menus and pauses,
   its driving controls while the player drives (`Screen::touch_layout`); the title's hint is a button there. Ours: NOS above
   shift down while the player's own car has nitrous (its meter shown), held the nitrous (`Screen::touch_nitrous`, the engine's
-  extra button for kNitrousControl, `[touch] drive.extra`; always shown in the layout editor); Select and
+  extra button for kNitrousControl, `[touch] drive.extra`; always shown in the layout editor); a racing line button and, under
+  it, a ghost button at the edge over the steering, which show or hide a test's driving line and the best lap's ghost, each only
+  while the run driven has one (`Screen::touch_switches`, the engine's `TouchControls::set_switches`, `[touch] drive.line`,
+  `drive.ghost`; one alone takes the upper place, each gray while what it switches is hidden; both always shown in the layout editor); Select and
   Start under L1 and R1 at the screen's sides over the menus, the four in one row at the top's middle over a race's display
   (`Screen::touch_top_row`: its pause, replays; clear of the place and the lap times at the corners); the race display's lower corner parts (meters, signs, fuel) moved
   sideways just clear of the controls (`race::set_touch_shift`; the upper blocks stay); the race's pause, PIT STOP menu and

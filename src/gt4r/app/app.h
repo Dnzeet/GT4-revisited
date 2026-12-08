@@ -85,6 +85,9 @@ public:
     // The driving layout shows NOS, held the nitrous (input/player_controls.h kNitrousControl): while the player's own car,
     // driven, has nitrous to fire.
     virtual bool touch_nitrous() const { return false; }
+    // The driving layout's ghost and racing line buttons (the engine's, TouchControls::set_switches): while the run driven has a
+    // ghost, a driving line.
+    virtual gt3r::TouchSwitches touch_switches() const { return {}; }
     // A finger that goes down at (x, y), UI units, on something of this screen's own drawn over the on-screen controls (the pit
     // stop menu's items over the driving controls): this screen gets it, the controls do not.
     virtual bool takes_touch(float /*x*/, float /*y*/) const { return false; }
@@ -210,6 +213,8 @@ public:
     }
     // The on-screen controls' CAM held this frame (input::take_touch_camera): the race's Change view.
     bool touch_camera() const { return touch_camera_; }
+    // An action of the on-screen controls held this frame (the ghost's, the racing line's: the race's kGhost, kBestLine).
+    bool touch_action(gt3r::TouchAction a) { return touch_ui_ && touch_.controls().action_held(a); }
     // A control of the on-screen controls held this frame, by its key ("drive.pause"); none without them.
     bool touch_held(std::string_view key) {
         if (!touch_ui_) return false;

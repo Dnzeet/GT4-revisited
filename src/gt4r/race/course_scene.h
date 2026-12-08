@@ -48,6 +48,7 @@ public:
     // The driving line on the road, drawn after the scenery: off until asked for. Prologue's is the course's own (slot 27), in the
     // mirror too; a Gran Turismo 4 license test's is a model set of its own (`crs/bestline/`), in the race view alone.
     void set_driving_line(bool on) { line_shown_ = on; }
+    bool has_driving_line() const { return line_ != nullptr; }
     void load_driving_line(render::GpuContext& ctx, ByteSpan set, const std::string& name);
     // The models drawn after the cars (slot 17), all of them.
     void add_after_items(std::vector<render::DrawItem>& items) const;

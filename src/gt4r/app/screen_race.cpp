@@ -1148,6 +1148,7 @@ public:
     race::ReplayFile replay_file(const std::string& sequence, const std::string& race_label) const {
         race::ReplayFile f;
         f.course = setup_.course, f.sequence = sequence, f.race = race_label, f.laps = setup_.laps;
+        if (db_) f.game = db_->prologue() ? race::ReplayFile::kPrologue : race::ReplayFile::kGt4;
         for (size_t i = 0; i < world_->car_count(); ++i) f.cars.push_back({world_->setup().entries[i].label, world_->setup().entries[i].paint});
         if (const std::shared_ptr<const WorldRecord> r = run_record()) f.other.emplace_back(race::ReplayFile::kWorldRecord, r->encode());
         if (recording_ && !records_.empty()) try {

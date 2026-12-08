@@ -651,7 +651,8 @@ void RaceHud::draw_movie(const race::StrobeMovie& movie, const race::StrobePlaye
                 v.push_back(x);
             }
             if (grad && tex) SDL_SetRenderTextureAddressMode(m.r, SDL_TEXTURE_ADDRESS_CLAMP, SDL_TEXTURE_ADDRESS_CLAMP);
-            if (tex) shape::fix(tex, v.data(), int(v.size()));
+            // (A shape keeps the outline the movie gives it, under Stretch images to 16:9 too: a picture drawn narrow
+            // fills it as any other, so the pause rows' plates stay inside their panel: picture_shape.h.)
             SDL_RenderGeometry(m.r, tex, v.data(), int(v.size()), nullptr, 0);
             if (grad && tex) SDL_SetRenderTextureAddressMode(m.r, SDL_TEXTURE_ADDRESS_AUTO, SDL_TEXTURE_ADDRESS_AUTO);
         } else if (d.text && !d.words.empty()) {

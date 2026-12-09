@@ -32,6 +32,7 @@
 #include "gt4r/race/license_scene.h"
 #include "gt4r/sim/program_prologue.h"
 #include "gt4r/race/picture_scale.h"
+#include "gt4r/race/race_particles.h"
 #include "gt4r/race/light_model.h"
 #include "gt4r/race/mod_car_body.h"
 #include "gt4r/race/pit_scene.h"
@@ -205,6 +206,8 @@ struct RaceWorld::Impl {
     std::vector<gt3r::race::CarLampGlows::Car> glow_cars;
     std::vector<std::pair<const gt3r::race::Occluder*, gt3r::render::Mat4>> glow_bodies; // the drawn cars' bodies, world to body
     gt3r::race::TyreSmoke smoke;
+    std::unique_ptr<race::RaceParticles> particles; // the sparks and the leaves
+    bool leaf_ground = false;                       // the road has ground with leaves on it
     race::RoadReflection wet; // the road reflection (GT4's blur and composite over the shared engine's picture)
     std::vector<race::CarLight> lights; // the cars', this frame
     race::CarLight ghost_light;         // the ghost's
@@ -521,7 +524,15 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         m.car_lamps_lit.load(app.renderer(), &gpu, lit, flare);
     }
     if (setup.reflection && !course_->reflection_course().empty()) m.wet.load(gpu, *app.vfs(), course_->reflection_course(), env0, !(app.db() && app.db()->prologue()));
-    if (setup.smoke) m.smoke.load(gpu, env0, course_->section(course::kSlotSmoke));
+    if (setup.smoke) {
+        m.smoke.load(gpu, env0, course_->section(course::kSlotSmoke));
+        const bool prologue = app.db()->prologue();
+        m.particles = std::make_unique<race::RaceParticles>(prologue);
+        const ByteSpan pictures = course_->section(course::kSlotParticles);
+        if (prologue) m.particles->load(gpu, app.vfs()->read("race/particle.img"));
+        else if (!pictures.empty()) m.particles->load(gpu, Bytes(pictures.begin(), pictures.end()));
+        for (const course::Runway::Triangle& t : course_->road().triangles) m.leaf_ground |= (t.kind & 0x20) != 0;
+    }
     LOG_INFO("Drive: %zu lamps, %zu billboards, sun %s", m.lamps.count(), m.billboards.count(), m.sun.params().enabled ? "on" : "off");
 }
 
@@ -1618,8 +1629,20 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
                 }
             car_visuals_[i]->step_motion(*m.motions[i], kStep, in);
         }
-    if (!m.smoke.loaded()) return;
     const course::Runway& road = course_->road();
+    if (m.particles) {
+        for (size_t c = 0; c < cars.size() && c < car_visuals_.size(); ++c)
+            if (m.leaf_ground) m.particles->emit_leaves(cars[c], road);
+        for (size_t c = 0; c < cars.size() && c < car_visuals_.size(); ++c) {
+            const race::CarVisual& v = *car_visuals_[c];
+            if (v.spark_points().empty()) continue;
+            render::Mat4 ground;
+            const bool on_road = v.ground_matrix(cars[c], ground, 0);
+            m.particles->emit_sparks(cars[c], v.body_matrix(cars[c]), v.spark_points(), on_road ? &ground : nullptr, road);
+        }
+        m.particles->update();
+    }
+    if (!m.smoke.loaded()) return;
     for (size_t c = 0; c < cars.size() && c < car_visuals_.size(); ++c) {
         const float radius = car_visuals_[c]->spec().tire_radius[0];
         for (int w = 0; w < 4; ++w) {
@@ -1646,7 +1669,10 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
     m.smoke.update(kStep);
 }
 
-void RaceWorld::clear_effects() { impl_->smoke.clear(); }
+void RaceWorld::clear_effects() {
+    impl_->smoke.clear();
+    if (impl_->particles) impl_->particles->clear();
+}
 
 void RaceWorld::quiet() {
     if (impl_->sound) impl_->sound->stop();
@@ -1950,6 +1976,9 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         light_items(m.items, first, m.ghost_light);
     }
     if (!split) course_->add_after_items(m.items);
+    // The sparks and the leaves: the one-player view and the photos, not a split screen's halves (0x33EAB8).
+    if (!split && m.particles)
+        m.particles->add_items(m.items, pose.view, effects_blend_, lens_.has_value(), env, race::engine_multiplies_picture() ? course_->color_scale() : 1.0f);
     if (m.smoke.loaded()) {
         // The puffs after everything else of the scene, facing the camera.
         gt3r::race::TyreSmoke::View sv;

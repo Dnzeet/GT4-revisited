@@ -12,6 +12,7 @@
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/picture_scale.h"
+#include "gt4r/race/race_particles.h"
 #include "gt4r/race/rim_texture_transfer.h"
 #include "gt4r/formats/model/mdls_skin.h"
 #include "gt4r/formats/model/car_model.h"
@@ -747,6 +748,9 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     exhausts_ = read_exhaust_ends(file);
     if (mod && mod->fit)
         for (ExhaustEnd& e : exhausts_) e.pos = fit_point(*mod->fit, e.pos);
+    spark_points_ = read_spark_points(file);
+    if (mod && mod->fit)
+        for (render::Vec3& p : spark_points_) p = fit_point(*mod->fit, p);
     build_driver(file, opt, name);
     // The lamps (info +0x18, +0x20, +0x28; car_lamps.h), a stretched body's moved as it is, a body of its own's
     // where its [lamps] puts them (each list written in place of the model's: car_lamp_list.h), in the body's frame

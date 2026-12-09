@@ -757,7 +757,8 @@ Code: `runway.*`. All 110 roads read (`gt4tool runway-survey`). Offsets from the
   0 on 57% of the triangles, the tarmac; 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12 the rest; 2, 3, 4
   and 6 are the soft ones, sand and grass, by the program's table). Its byte +0x07 is a set of
   flags: bit 0 the pit lane, bit 1 wet (the wheel is then on the material's wet variant:
-  [specs/physics.md](../specs/physics.md) "The ground"); ❓ bits 2-5. Triangles are wound so
+  [specs/physics.md](../specs/physics.md) "The ground"), bit 5 fallen leaves that a
+  sliding wheel throws up ("The sparks and the leaves" there); ❓ bits 2-4. Triangles are wound so
   that (b - a) x (c - a) points up.
 - **A vertex's bytes** +0x0E / 255 and +0x0F (bits 0-6) / 127 are **the light on the road**, the sun's and the sky's: the
   road query interpolates them across the triangle (1 and 1 in the open, 0 under a roof). They scale the lights of a car on

@@ -13,6 +13,7 @@
 #include "formats/model/brake_model.h"
 #include "formats/model/car_model.h"
 #include "gt4r/race/car_pose.h"
+#include "gt4r/race/race_particles.h"
 #include "race/lamp_glows.h"
 #include "race/wheel_fx.h"
 
@@ -84,6 +85,7 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
     far_wheel_face_ = false; // (the wheels are not the body's shapes at any level)
     try {
         lamps_ = gt3r::race::CarLampSet::parse(gt3r::CarFile::parse(file).info);
+        spark_points_ = read_spark_points_gt3(gt3r::CarFile::parse(file).info);
     } catch (const std::exception&) {
     }
     // The camera mounts: the info block's +0x68 count, +0x6C offset, 0x40 bytes each, their first 0x20 bytes Gran Turismo 4's

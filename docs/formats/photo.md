@@ -21,7 +21,7 @@ scripts, and the reference card with one photo (Times Square, a Ford GT). ❓ no
 | The USB memory | `menu/photo_natives.cpp` | the data folder's `photos/` stands for it: `img0001.jpg` on, the photo's JPEG (the program's `/GT4/img%04d.jpg`) |
 | The photo pause (its cameras, pad, steps, movie, finder, photo) | `race/photo_pause.*`, `app/race_photo.*` | Gran Turismo 4's; the random cameras' numbers ours 🔎 |
 | The free photo mode (R3 over a held replay, the photo pause or the race's pause, never online) | `app/race_free_photo.*`, the shared engine's `race/photo_camera.h` | ours: no part of Gran Turismo 4 |
-| Films: their data, saving, developing | `photo/film.*`, `save/photo_file.*`, `app/race_photo.*`, `screen_race.cpp` (sequence `photo_develop`) | Gran Turismo 4's chunks and card files, byte for byte on the original's film; a car's parameters from our drawn state (the ones the drawing does not use written as 0 🔎); the cones and boards (GDGT) as the program writes them, ✔ the same bytes as the original's film at Tsukuba; no particle emitter written (PTCL empty: the race's smoke is the shared engine's); the drivers' figures written and developed (DRVR / NAVI), skid marks not written (SMOK's marks: read and kept, not drawn) |
+| Films: their data, saving, developing | `photo/film.*`, `save/photo_file.*`, `app/race_photo.*`, `screen_race.cpp` (sequence `photo_develop`) | Gran Turismo 4's chunks and card files, byte for byte on the original's film; a car's parameters from our drawn state (the ones the drawing does not use written as 0 🔎); the cones and boards (GDGT) as the program writes them, ✔ the same bytes as the original's film at Tsukuba; the sparks and leaves (PTCL) as the program writes them and read back on developing (the smoke is not among them); the drivers' figures written and developed (DRVR / NAVI), skid marks not written (SMOK's marks: read and kept, not drawn) |
 
 ## The sequence
 
@@ -297,7 +297,14 @@ scrambled, icon) made again the same; developed here, its photo has the original
   - `GDGT` (0x3E5408), the last frame: u8 0, u16 160 (the rigid bodies' slots, RigidBodyManager 0x3E4CE0, the course's cones and
     boards in them in order, 0x3E4E50), each slot a bool in use (on the manager's list, 0x3E4F60), for one in use a bool moving
     (0x3E31E0: fewer than three of its hull points' counts at 2), for a moving one u8 its kind, its angles as u8 of trunc(a x 128 /
-    pi) and its place (0x3E55F8). `PTCL` (0x3C2990): u8 0, each emitter's kind + 1 and its record, u8 0. `DRVR` (0x339AD0, 960
+    pi) and its place (0x3E55F8). `PTCL` (0x3C2990, read by 0x3C2A58): u8 0, then each
+    particle of the ParticleManager's list (+0x04, newest first) as u8 its kind + 1 (its virtual 1: 0 a spark, 1 a leaf) and
+    its record (virtual 5 writes it, 6 reads it), u8 0. A spark (SparkParticle 0x3C1B50 / 0x3C1D78): f32 x3 its place, s8 x3
+    its velocity x 4, u8 its half-width x 256 / 0.02, u8 its life left x 128 (each truncated, held to the byte's range); read
+    back, its velocity the bytes / 4, its half-width the byte x 0.02 / 256, its life and whole life the byte x 2 / 256, its
+    mass 1, its plane y = 0, no earlier eye-space place. A leaf (LeafParticle 0x40B690 / 0x40B7E8): u8 its shape (0 .. 7),
+    u8 x3 its angles as trunc(a x 128 / pi) (the low byte), f32 x3 its place, u8 its shade x 255 (held to 0 .. 255); read
+    back, its angles the bytes x pi / 128, its shade the byte / 255, at rest (no velocity or spin) on the plane y = 0. `DRVR` (0x339AD0, 960
     bytes): u8 1, the figure's 20 bones in the name table's order (0x41A988; pdiRiderman's Bone 0x41B678: its place and quaternion,
     7 f32; a StickBone, 18 of them, 0x41BCC0: and its vector, 3 f32; a PlateBone, the pelvis and the scapula, 0x41C0B8: and its two
     joints, 6 f32), in course space; then the figure's 4 f32 at +0x680 (1, 1, 0, 0.5 in the original's), and the posture caller's
@@ -315,9 +322,11 @@ scrambled, icon) made again the same; developed here, its photo has the original
   wheels' places, spins and steering, the velocity, the rpm, the brake lamps at 18; the others 0 🔎), the driver's and co-driver's
   figures (`DRVR` / `NAVI`: the skeleton as drawn, a board's still posture or a torso's last, turned into course space as above;
   the figure's four floats and the caller's fields the original's constants, its changing word 0 ❓), an empty `SMOK`, the cones
-  and boards (`GDGT`, ✔ the original's bytes at Tsukuba: 18 in use, none moving) and no particle emitter (`PTCL` empty: the race's
-  smoke is the shared engine's, not the program's emitters). Developing puts each figure as its film's first frame holds it
-  (`RaceWorld::set_driver_skeleton`) in place of its posture. What it reads of the rest is kept and written again as it was.
+  and boards (`GDGT`, ✔ the original's bytes at Tsukuba: 18 in use, none moving) and the sparks and leaves (`PTCL`, as above; the
+  tire smoke is not the program's particles and is not kept). Developing puts each figure as its film's first frame holds it
+  (`RaceWorld::set_driver_skeleton`) in place of its posture, and the last frame's sparks and leaves in the race's pool, each
+  spark's earlier place (ours, for its streak) a step back along its velocity: 🔎 how the original draws a developed film's
+  sparks, having no earlier place for them, is not compared. What it reads of the rest is kept and written again as it was.
 - **Developing** (Photo Lab's Film folder, the first of its buttons, "Develop the selected film", "Do you wish to develop the selected
   film?"): the film is loaded (`load`), `photo_labo`'s result is `develop`, and 0x1C7BF8 runs `RacePhotoDevelop` (0x335248 reads
   the film into a race of its course and cars, steps it until loaded, 0x3C8AA8 draws the photo at the film's settings): black

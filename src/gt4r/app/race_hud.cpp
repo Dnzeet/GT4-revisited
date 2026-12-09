@@ -768,17 +768,18 @@ std::string RaceHud::word(const std::string& key) const {
 // RaceTimeDisplays (members 0x3F30 + 0x70 k, set up by vf9 0x3BD150, placed by vf34 0x3BD808): the time
 // ending at x 608, tied to the screen's right side (anchors 13, 0), baselines 110, 138, 166; the trophy
 // at its own size, its right bottom corner 15 units left of the time and 8 below the baseline (+0x44 / +0x45:
-// -15, 8). They are on faders of their own (`targets_opacity`), not the display's, and stay over the results page (the original's
-// pass page shows them over the live scene).
+// -15, 8). A grade with no time (the coffee breaks' bronze) keeps its line and trophy, its time dashes. They are on faders of
+// their own (`targets_opacity`), not the display's, and stay over the results page (the original's pass page shows them over
+// the live scene).
 void RaceHud::Impl::draw_targets(const HudState& s) {
     const float o = std::clamp(s.targets_opacity, 0.0f, 1.0f);
     if (o <= 0) return;
+    if (s.targets[0] <= 0 && s.targets[1] <= 0 && s.targets[2] <= 0) return; // (no times read: no lines)
     const FontSpec times = font("hn_20R");
     static const char* const kMarks[3] = {"mark_1st", "mark_2nd", "mark_3rd"};
     for (int k = 0; k < 3; ++k) {
-        if (s.targets[k] <= 0) continue;
         const DisplayPlace at{0, 608, 110 + 28 * k, 0, 0, 13, 0};
-        const float left = draw_text(times, race::place_x(at, true), float(at.y), kEndsAtPen | kPlain, kTextGray, o, race::format_lap_time(s.targets[k]));
+        const float left = draw_text(times, race::place_x(at, true), float(at.y), kEndsAtPen | kPlain, kTextGray, o, race::format_lap_time(s.targets[k] > 0 ? s.targets[k] : -1));
         const Picture& mark = picture(kMarks[k]);
         draw_picture(mark, {left - 15 - mark.w, float(at.y) + 8 - mark.h, mark.w, mark.h}, kNeutral, o);
     }

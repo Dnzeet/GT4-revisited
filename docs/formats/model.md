@@ -301,7 +301,8 @@ Offsets inside the block are from the block's start; the offsets it holds are fr
                          a formula car's single rear light is here too), 0x70 bytes each
 +0x20 u32 count, u32 -> tail lamps (0x70 bytes)
 +0x28 u32 count, u32 -> brake lamps (0x70 bytes)
-+0x30 u32 count, u32 -> 0x10-byte records (one per car): f32 x3 ❓ (R34: 0, 0, 1.329)
++0x30 u32 count, u32 -> spark points (one on 793 cars, two on peug0014; 0x10 bytes): f32 x3 position under
+                         the car (R34: 0, 0, 1.329), specs/physics.md "The sparks and the leaves"
 +0x38 u32 count, u32 -> exhaust ends (1 or 2; 0x18 bytes): f32 x3 position, f32 x3 direction
 +0x40 u32 count, u32 -> camera mounts (25 on every car; 0x20 bytes)
 +0x48 u32 count, u32 -> suspension links (six open-wheel cars; 0x38 bytes)

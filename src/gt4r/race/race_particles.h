@@ -56,6 +56,8 @@ public:
                    const gt3r::race::SunParams& env, float scale);
 
     const gt3r::sim::exact::Sparks& particles() const { return particles_; }
+    // The pool to put particles in (a developed film's, after clear()).
+    gt3r::sim::exact::Sparks& particles() { return particles_; }
 
 private:
     bool prologue_;

@@ -1998,6 +1998,8 @@ public:
                     if (const auto sk = photo::film::figure_of(*b, c.params.ground_at, st.right, st.up, st.forward, *base)) world_->set_driver_skeleton(i, seat, *sk);
                 }
             }
+        // The sparks and leaves as the film keeps them (its last frame's).
+        world_->restore_particles(f.frames.empty() ? std::nullopt : f.frames.back().particles);
         shown_past_.clear();
         replaying_ = !history_.empty(), replay_done_ = false, replay_at_ = 0, rerun_ = false; // (a film: its frames' states alone)
         prev_cars_.clear();
@@ -3561,8 +3563,7 @@ public:
                 g.kind = u8(b.kind), g.angles = b.angles, g.pos = {b.pos.x, b.pos.y, b.pos.z};
             }
             f.frames.back().gadgets = photo::film::gadgets_payload(slots);
-            // (no emitter written: the race's smoke is drawn by the shared engine, not by the program's emitters)
-            f.frames.back().particles = photo::film::no_particles();
+            f.frames.back().particles = world_->particles_payload(); // (the sparks and leaves; the smoke is not the program's particles)
         }
     }
     // The followed car's label and the course's file (the photo's record on the card).

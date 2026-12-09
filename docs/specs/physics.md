@@ -595,8 +595,10 @@ call the harness makes (§9).
 - **The wheels' emits (0x3668F0 / 0x3667A8, phase 19 after 0x344040).** Each wheel of the layout (a category 6 car: each of
   its two groups once, at the middle of the pair, by the wheel whose ground record +0x14 is larger) hands a 0x3C-byte
   record to the course's smoke (0x395C70) and, on a triangle whose flags have bit 5, to its leaf maker (0x395C98): +0x00 the
-  wheel, +0x04 its surface, +0x08 the point, +0x14 heading + steer, +0x18 .. +0x28 the ground (+0x28 less its normal y x
-  0.05), +0x2C wheel +0xBC, +0x30 the slip ratio, +0x34 the hub's and +0x38 the rim's speed. Nothing of the car is written.
+  wheel, +0x04 its surface, +0x08 the point (the hub's x and z, the car's +0x104 / +0x108 plus the wheel's +0x0C / +0x10, at
+  the wheel's ground height +0x8C: ours the hub's x and z on the road under it, for the smoke and the leaves), +0x14 heading +
+  steer, +0x18 .. +0x28 the ground (+0x28 less its normal y x 0.05), +0x2C wheel +0xBC, +0x30 the slip ratio, +0x34 the hub's
+  and +0x38 the rim's speed. Nothing of the car is written.
   The courses with such triangles: `autumn`, `r_autumn` (1,312 each), `mini`, `r_mini` (372 each); Prologue's `mini`.
 - **The sparks and the leaves** (`race/race_particles.*`; the ParticleManager: Gran Turismo 4 0x3C1EC0, its step 0x3C2780, its
   draw 0x3C2838; Prologue 0x3994B8, 0x399DB0, 0x399E68). One pool of 128 for both; a full pool makes no more. Drawn at the
@@ -614,7 +616,9 @@ call the harness makes (§9).
     plate that turns and falls in the air, gone below the ground.
   - A leaf's light: the course's car light 0 by the road's light under the wheel that threw it, over the picture's scale (`Env0`
     +0x38). 🔎 Prologue's, taken as the same.
-  - Here they follow the cars shown, so replays have them; their random numbers are their own, not the race's register.
+  - Here they follow the cars shown, so replays have them; their random numbers are their own, not the race's register. They
+    come with the tire smoke: the race's smoke setting off, there are none.
+  - A film keeps them (photo.md "Films", `PTCL`) and developing it puts them back.
 - **The course's smoke pool** (0x3E75E8 a puff, 0x3E7A58 the step from RacePS2Base::vf74, 0x3E8BA8 a puff's color) runs
   the shared engine's tire smoke rules (`TyreSmoke`): the kind by the surface from the table 0x6A3A00 (0, 0, 1, 2, 3, 4,
   5, then 0 to 11 and 5 from 12 on), none when the kind's opacity (Env0 +0x4D0 + 0x44 k + 0x0C) is under 0.01 or the

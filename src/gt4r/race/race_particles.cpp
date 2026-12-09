@@ -169,7 +169,8 @@ void RaceParticles::add_items(std::vector<render::DrawItem>& items, const Mat4& 
             const bool same_time = frames == last_frames_ && blend == last_blend_;
             fresh = moved > 3.0f * float(std::max<u32>(1, frames - last_frames_)) || turn < 0.7f || (same_time && (moved > 1e-4f || turn < 0.99999f));
         }
-        if (fresh) spark_draw_.add_items(items, particles_, view, 0.0f, true); // (draws nothing: no particle has an earlier place yet)
+        // (a step before `blend` along each particle's last motion: draws nothing, no particle having an earlier place yet)
+        if (fresh) spark_draw_.add_items(items, particles_, view, blend - 1.0f, true);
         spark_draw_.add_items(items, particles_, view, blend, false);
         last_view_ = view, last_frames_ = frames, last_blend_ = blend;
     }

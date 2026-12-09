@@ -517,6 +517,9 @@ public:
     unsigned gadget_hits() const { return gadget_hits_; }
     // The cones and boards as bodies (where they are now).
     const race::GadgetBodies& gadget_bodies() const { return gadget_bodies_; }
+    // The sparks and leaves as a film keeps them (PTCL: none without them), and a film's put back in their place.
+    Bytes particles_payload() const;
+    void restore_particles(const std::optional<Bytes>& payload);
     // The cones and boards car `i` met in the last step (each a contact report of kind 2).
     int gadget_contacts(size_t i) const;
     // The strongest impulse |j| of car i's contacts with the course's objects this step (0: none).

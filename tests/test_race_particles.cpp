@@ -1,10 +1,12 @@
 // The race's sparks and leaves (race/race_particles.h).
 
+#include "gt4r/photo/film.h"
 #include "gt4r/race/race_particles.h"
 #include "test_framework.h"
 
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 using namespace gt4r;
 namespace render = gt3r::render;
@@ -117,4 +119,54 @@ TEST(race_particles_car_file_points) {
     CHECK(p.size() == 1 && p[0].x == 0 && p[0].z == 1);
     w(0x74, 0xFC); // past the end
     CHECK(race::read_spark_points(f).empty());
+}
+
+// A film's particles (PTCL): each spark and leaf written as the original does, newest first, and read back in the file's order
+// at the bytes' precision; a payload that does not read leaves no particles.
+TEST(race_particles_film_round_trip) {
+    race::RaceParticles live;
+    const render::Vec3 point{0, 0, 0};
+    live.emit_sparks(car_at(200), render::translate({0, 1.95f, 0}), {&point, 1}, nullptr, flat_road(0, 0));
+    race::CarState s = car_at(0);
+    for (race::WheelState& w : s.wheels) w.slip_speed = 10;
+    live.emit_leaves(s, flat_road(2, 0x20));
+    live.update();
+    const gt3r::sim::exact::Sparks& a = live.particles();
+    const Bytes payload = photo::film::particles_payload(a);
+    size_t leaves = 0, sparks = 0;
+    for (int k = a.first(); k >= 0; k = a.pool()[size_t(k)].next) (a.is_leaf(k) ? leaves : sparks) += 1;
+    CHECK(leaves == 4 && sparks >= 5);
+    CHECK(payload.size() == 2 + leaves * 18 + sparks * 18);
+    CHECK(payload.front() == 0 && payload.back() == 0);
+    CHECK(payload[1] == (a.is_leaf(a.first()) ? 2 : 1));
+
+    race::RaceParticles back;
+    CHECK(photo::film::read_particles(payload, back.particles()));
+    const gt3r::sim::exact::Sparks& b = back.particles();
+    CHECK(b.active() == a.active());
+    // The file's first (the newest) is put first, so it is the oldest of the pool read back.
+    std::vector<int> order_a, order_b;
+    for (int k = a.first(); k >= 0; k = a.pool()[size_t(k)].next) order_a.push_back(k);
+    for (int k = b.first(); k >= 0; k = b.pool()[size_t(k)].next) order_b.push_back(k);
+    for (size_t i = 0; i < order_a.size() && i < order_b.size(); ++i) {
+        const int ka = order_a[i], kb = order_b[order_b.size() - 1 - i];
+        CHECK(a.is_leaf(ka) == b.is_leaf(kb));
+        if (a.is_leaf(ka)) {
+            const auto &x = a.leaves()[size_t(ka)], &y = b.leaves()[size_t(kb)];
+            CHECK(x.shape == y.shape && x.pos.y.host() == y.pos.y.host() && std::fabs(x.shade.host() - y.shade.host()) < 1.0f / 255);
+            CHECK(std::fabs(std::remainder(x.angle.x.host() - y.angle.x.host(), 6.2831853f)) < 3.1416f / 128 + 1e-5f);
+            CHECK(y.vel.x.host() == 0 && y.vel.y.host() == 0 && y.normal.y.host() == 1);
+        } else {
+            const auto &x = a.pool()[size_t(ka)], &y = b.pool()[size_t(kb)];
+            CHECK(x.pos.x.host() == y.pos.x.host() && x.pos.z.host() == y.pos.z.host());
+            CHECK(std::fabs(x.vel.z.host() - y.vel.z.host()) <= 0.25f || std::fabs(y.vel.z.host()) >= 31.75f);
+            CHECK(std::fabs(x.size.host() - y.size.host()) < 0.02f / 256 && std::fabs(x.life.host() - y.life.host()) < 1.0f / 128);
+            CHECK(y.life.host() == y.total.host() && y.inv_mass.host() == 1);
+        }
+    }
+    race::RaceParticles none;
+    Bytes bad = payload;
+    bad[1] = 7;
+    CHECK(!photo::film::read_particles(bad, none.particles()) && none.particles().active() == 0);
+    CHECK(photo::film::read_particles(photo::film::no_particles(), none.particles()) && none.particles().active() == 0);
 }

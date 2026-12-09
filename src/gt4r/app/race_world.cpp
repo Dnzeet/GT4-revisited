@@ -33,6 +33,7 @@
 #include "gt4r/sim/program_prologue.h"
 #include "gt4r/race/picture_scale.h"
 #include "gt4r/race/race_particles.h"
+#include "gt4r/photo/film.h"
 #include "gt4r/race/light_model.h"
 #include "gt4r/race/mod_car_body.h"
 #include "gt4r/race/pit_scene.h"
@@ -1650,10 +1651,13 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
         for (int w = 0; w < 4; ++w) {
             const race::WheelState& ws = cars[c].wheels[w];
             if (!ws.on_ground) continue;
-            const RVec contact{ws.center.x - cars[c].up.x * radius, ws.center.y - cars[c].up.y * radius, ws.center.z - cars[c].up.z * radius};
+            // The wheel's emit (physics.md "The wheels' emits"): the hub's x and z on the ground under it, the point the leaves
+            // take too; off the road, the tire's foot.
+            RVec contact{ws.center.x - cars[c].up.x * radius, ws.center.y - cars[c].up.y * radius, ws.center.z - cars[c].up.z * radius};
             int surface = 0;
             float light = 1; // the sun's on the road there: a puff made in a shadow stays darker
-            if (const std::optional<race::RoadPoint> g = race::road_point(road, contact.x, contact.z, contact.y + 1.0f)) {
+            if (const std::optional<race::RoadPoint> g = race::road_point(road, ws.center.x, ws.center.z, ws.center.y + 1.0f)) {
+                contact = {ws.center.x, g->height, ws.center.z};
                 surface = g->material, light = g->light;
                 if ((g->flags & 2) && surface == 0) surface = 12; // the wet road
             }
@@ -1667,6 +1671,16 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
         }
     }
     m.smoke.update(kStep);
+}
+
+Bytes RaceWorld::particles_payload() const {
+    return impl_->particles ? photo::film::particles_payload(impl_->particles->particles()) : photo::film::no_particles();
+}
+
+void RaceWorld::restore_particles(const std::optional<Bytes>& payload) {
+    if (!impl_->particles) return;
+    impl_->particles->clear();
+    if (payload && !photo::film::read_particles(*payload, impl_->particles->particles())) LOG_WARN("Photo: the film's particles do not read");
 }
 
 void RaceWorld::clear_effects() {

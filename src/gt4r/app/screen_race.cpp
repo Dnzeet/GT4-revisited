@@ -1998,6 +1998,8 @@ public:
                     if (const auto sk = photo::film::figure_of(*b, c.params.ground_at, st.right, st.up, st.forward, *base)) world_->set_driver_skeleton(i, seat, *sk);
                 }
             }
+        // The sparks and leaves as the film keeps them (its last frame's).
+        world_->restore_particles(f.frames.empty() ? std::nullopt : f.frames.back().particles);
         shown_past_.clear();
         replaying_ = !history_.empty(), replay_done_ = false, replay_at_ = 0, rerun_ = false; // (a film: its frames' states alone)
         prev_cars_.clear();
@@ -2826,6 +2828,7 @@ public:
             for (size_t i = 0; i < cars.size(); ++i) blended_[i] = race::blend_states(prev_cars_[i], cars[i], blend_);
             cars = blended_;
         }
+        world_->set_effects_blend(blend ? blend_ : 1.0f);
         if (ghost_now_) world_->set_ghost(blend && ghost_prev_ ? race::blend_states(*ghost_prev_, *ghost_now_, blend_) : *ghost_now_, kGhostAlpha);
         // The racing views' screen settings; the replays' and the B-spec race's their own.
         const bool dive = diving() && tv_valid_;
@@ -3333,6 +3336,7 @@ public:
             race::EffectView fx;
             fx.replay = true;
             world_->set_effects(fx, effect_settings_);
+            world_->set_effects_blend(1);
             world_->set_lens(lens);
             world_->set_animations(moment);
             world_->animate_on(opened, free_photo_cars(0));
@@ -3425,6 +3429,7 @@ public:
             for (size_t i = 0; i < cars.size(); ++i) blended_[i] = race::blend_states(history_[replay_at_][i], history_[replay_at_ + 1][i], std::min(ahead, 1.0f));
             cars = blended_;
         }
+        world_->set_effects_blend(1);
         world_->set_grade(grade);
         world_->set_trail(0);
         world_->set_dissolve(false, 0, false);
@@ -3558,8 +3563,7 @@ public:
                 g.kind = u8(b.kind), g.angles = b.angles, g.pos = {b.pos.x, b.pos.y, b.pos.z};
             }
             f.frames.back().gadgets = photo::film::gadgets_payload(slots);
-            // (no emitter written: the race's smoke is drawn by the shared engine, not by the program's emitters)
-            f.frames.back().particles = photo::film::no_particles();
+            f.frames.back().particles = world_->particles_payload(); // (the sparks and leaves; the smoke is not the program's particles)
         }
     }
     // The followed car's label and the course's file (the photo's record on the card).

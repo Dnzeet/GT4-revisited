@@ -221,6 +221,8 @@ public:
     bool ground_matrix(const CarState& s, render::Mat4& out, float lift = 0.02f) const;
     // The car's exhaust ends (info +0x38), in the model's frame.
     const std::vector<ExhaustEnd>& exhaust_ends() const { return exhausts_; }
+    // The places under the car that spark on the road (race_particles.h), in the model's frame.
+    const std::vector<render::Vec3>& spark_points() const { return spark_points_; }
     // The still figures' skeletons (the driver's, a co-driver's: in the figure's frame), and one set in place of a seat's
     // posture (a film's figure when it is developed).
     const posture::Skeleton* still_skeleton(size_t seat) const { return seat < still_.size() ? &still_[seat]->skeleton() : nullptr; }
@@ -305,6 +307,7 @@ private:
     Shadow shadow_look_;
     std::vector<CameraMount> mounts_;
     std::vector<ExhaustEnd> exhausts_;
+    std::vector<render::Vec3> spark_points_;
     render::Vec3 min_, max_;
     render::Vec3 lod_centre_{0, 0, 0}; // the body program's level switch (0x07): its centre and size
     float lod_size_ = 0;

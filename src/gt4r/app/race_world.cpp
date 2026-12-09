@@ -32,6 +32,8 @@
 #include "gt4r/race/license_scene.h"
 #include "gt4r/sim/program_prologue.h"
 #include "gt4r/race/picture_scale.h"
+#include "gt4r/race/race_particles.h"
+#include "gt4r/photo/film.h"
 #include "gt4r/race/light_model.h"
 #include "gt4r/race/mod_car_body.h"
 #include "gt4r/race/pit_scene.h"
@@ -205,6 +207,9 @@ struct RaceWorld::Impl {
     std::vector<gt3r::race::CarLampGlows::Car> glow_cars;
     std::vector<std::pair<const gt3r::race::Occluder*, gt3r::render::Mat4>> glow_bodies; // the drawn cars' bodies, world to body
     gt3r::race::TyreSmoke smoke;
+    bool smoke_fog = false; // the course's fog thins the smoke (Env0 +0x10 bit 18)
+    std::unique_ptr<race::RaceParticles> particles; // the sparks and the leaves
+    bool leaf_ground = false;                       // the road has ground with leaves on it
     race::RoadReflection wet; // the road reflection (GT4's blur and composite over the shared engine's picture)
     std::vector<race::CarLight> lights; // the cars', this frame
     race::CarLight ghost_light;         // the ghost's
@@ -521,7 +526,16 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         m.car_lamps_lit.load(app.renderer(), &gpu, lit, flare);
     }
     if (setup.reflection && !course_->reflection_course().empty()) m.wet.load(gpu, *app.vfs(), course_->reflection_course(), env0, !(app.db() && app.db()->prologue()));
-    if (setup.smoke) m.smoke.load(gpu, env0, course_->section(course::kSlotSmoke));
+    if (setup.smoke) {
+        m.smoke.load(gpu, env0, course_->section(course::kSlotSmoke));
+        m.smoke_fog = env0.size() >= 0x14 && (rd32(env0, 0x10) & 0x40000) != 0;
+        const bool prologue = app.db()->prologue();
+        m.particles = std::make_unique<race::RaceParticles>(prologue);
+        const ByteSpan pictures = course_->section(course::kSlotParticles);
+        if (prologue) m.particles->load(gpu, app.vfs()->read("race/particle.img"));
+        else if (!pictures.empty()) m.particles->load(gpu, Bytes(pictures.begin(), pictures.end()));
+        for (const course::Runway::Triangle& t : course_->road().triangles) m.leaf_ground |= (t.kind & 0x20) != 0;
+    }
     LOG_INFO("Drive: %zu lamps, %zu billboards, sun %s", m.lamps.count(), m.billboards.count(), m.sun.params().enabled ? "on" : "off");
 }
 
@@ -1618,21 +1632,34 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
                 }
             car_visuals_[i]->step_motion(*m.motions[i], kStep, in);
         }
-    if (!m.smoke.loaded()) return;
     const course::Runway& road = course_->road();
+    if (m.particles) {
+        for (size_t c = 0; c < cars.size() && c < car_visuals_.size(); ++c)
+            if (m.leaf_ground) m.particles->emit_leaves(cars[c], road);
+        for (size_t c = 0; c < cars.size() && c < car_visuals_.size(); ++c) {
+            const race::CarVisual& v = *car_visuals_[c];
+            if (v.spark_points().empty()) continue;
+            render::Mat4 ground;
+            const bool on_road = v.ground_matrix(cars[c], ground, 0);
+            m.particles->emit_sparks(cars[c], v.body_matrix(cars[c]), v.spark_points(), on_road ? &ground : nullptr, road);
+        }
+        m.particles->update();
+    }
+    if (!m.smoke.loaded()) return;
     for (size_t c = 0; c < cars.size() && c < car_visuals_.size(); ++c) {
         const float radius = car_visuals_[c]->spec().tire_radius[0];
         for (int w = 0; w < 4; ++w) {
             const race::WheelState& ws = cars[c].wheels[w];
             if (!ws.on_ground) continue;
-            const RVec contact{ws.center.x - cars[c].up.x * radius, ws.center.y - cars[c].up.y * radius, ws.center.z - cars[c].up.z * radius};
-            float y;
-            int tri = -1;
+            // The wheel's emit (physics.md "The wheels' emits"): the hub's x and z on the ground under it, the point the leaves
+            // take too; off the road, the tire's foot.
+            RVec contact{ws.center.x - cars[c].up.x * radius, ws.center.y - cars[c].up.y * radius, ws.center.z - cars[c].up.z * radius};
             int surface = 0;
-            if (road.height_at(contact.x, contact.z, contact.y + 1.0f, y, &tri) && tri >= 0) {
-                const course::Runway::Triangle& t = road.triangles[size_t(tri)];
-                surface = t.bits & 0x1F;
-                if ((t.kind & 2) && surface == 0) surface = 12; // the wet road
+            float light = 1; // the sun's on the road there: a puff made in a shadow stays darker
+            if (const std::optional<race::RoadPoint> g = race::road_point(road, ws.center.x, ws.center.z, ws.center.y + 1.0f)) {
+                contact = {ws.center.x, g->height, ws.center.z};
+                surface = g->material, light = g->light;
+                if ((g->flags & 2) && surface == 0) surface = 12; // the wet road
             }
             const float speed = std::fabs(ws.spin_rate) * radius;
             float amount = ws.smoke;
@@ -1640,13 +1667,26 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
                 amount = std::max(0.0f, ws.slip - 0.6f) * 1.25f;
                 if (surface != 0) amount = std::max(amount, std::min(0.25f, speed / 120.0f) * (w >= 2 ? 1.0f : 0.5f));
             }
-            m.smoke.emit(contact, surface, amount, 1.0f, (w & 1) != 0);
+            m.smoke.emit(contact, surface, amount, light, (w & 1) != 0);
         }
     }
     m.smoke.update(kStep);
 }
 
-void RaceWorld::clear_effects() { impl_->smoke.clear(); }
+Bytes RaceWorld::particles_payload() const {
+    return impl_->particles ? photo::film::particles_payload(impl_->particles->particles()) : photo::film::no_particles();
+}
+
+void RaceWorld::restore_particles(const std::optional<Bytes>& payload) {
+    if (!impl_->particles) return;
+    impl_->particles->clear();
+    if (payload && !photo::film::read_particles(*payload, impl_->particles->particles())) LOG_WARN("Photo: the film's particles do not read");
+}
+
+void RaceWorld::clear_effects() {
+    impl_->smoke.clear();
+    if (impl_->particles) impl_->particles->clear();
+}
 
 void RaceWorld::quiet() {
     if (impl_->sound) impl_->sound->stop();
@@ -1950,6 +1990,9 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         light_items(m.items, first, m.ghost_light);
     }
     if (!split) course_->add_after_items(m.items);
+    // The sparks and the leaves: the one-player view and the photos, not a split screen's halves (0x33EAB8).
+    if (!split && m.particles)
+        m.particles->add_items(m.items, pose.view, effects_blend_, lens_.has_value(), env, race::engine_multiplies_picture() ? course_->color_scale() : 1.0f);
     if (m.smoke.loaded()) {
         // The puffs after everything else of the scene, facing the camera.
         gt3r::race::TyreSmoke::View sv;
@@ -1958,6 +2001,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         // GT4's cull (0x3E7F08): a puff's centre deeper than 0.01 m and nearer than the course's far plane (Env0 +0x20, the
         // whole of it in a split half too), under two screen widths across and on the screen.
         sv.near_m = 0.01f, sv.far_m = course_far;
+        if (m.smoke_fog && env.has_env) sv.fog_a = env.fog_a, sv.fog_b = env.fog_b;
         m.smoke.add_items(m.items, pose.eye, cam_right, cam_up, sv);
     }
 

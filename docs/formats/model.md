@@ -410,8 +410,8 @@ lens's angle across a 4:3 picture, calibrated on the chase view, which this race
 90 degrees 🔎 the lens itself is judged: camera.md.)
 
 **Car detail in races** (ours; `[video] car_detail`, Settings → Display → Car detail in races, the shared engine's
-`render::CarDetail`): *Original* is the rule above, the default on phones and tablets. *Full*, the default elsewhere, draws every
-car at level 0 in every view, the mirror and a wet road's reflection too. *High* starts from that rule (the shared engine's
+`render::CarDetail`): *Original* is the rule above. *Full*, the default on computers, draws every
+car at level 0 in every view, the mirror and a wet road's reflection too. *High*, the default on phones and tablets, starts from that rule (the shared engine's
 `render/detail_budget.h`, `render/detail_plan.h`), with turning showroom rims at the fewest copies (4 on a car that rule draws
 at level 0, one a sample beyond; never more than 32, 16 on another car than the followed one), and finds by trying how many triangles the picture may have at 60 frames
 a second: each second without a missed frame adds some while a car could use them, missed frames take them away and that many

@@ -22,7 +22,7 @@
 //   loading_page = quick     ; quick | original: the pages between menu projects and before a race
 //   texture_packs = on       ; off: the game's own textures
 //   car_detail = full        ; original: the game's | high: more than that while the frame rate holds | full: every car's nearest model
-//                            ; (phones and tablets: original)
+//                            ; (phones and tablets: high)
 //   showroom_wheels = on     ; on: cars up close in races get the car menus' rims and tires (phones and tablets: off)
 
 #include "platform/aspect.h"

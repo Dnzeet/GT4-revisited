@@ -1368,12 +1368,13 @@ bool CarVisual::road_mirror(const CarState& s, Mat4& out) const {
     return true;
 }
 
-bool CarVisual::add_mirror_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, const Motion* motion) const {
+bool CarVisual::add_mirror_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, const Motion* motion, bool nearest) const {
     Mat4 m;
     if (!road_mirror(s, m)) return false;
     const size_t first = items.size();
     LodView view;
     view.forced = 2; // (0x341710; Prologue's 0x3801E8)
+    view.nearest = nearest;
     add_items(items, s, eye, 1.0f / 60, &view, true, motion);
     for (size_t i = first; i < items.size(); ++i) items[i].transform = m * items[i].transform;
     return true;

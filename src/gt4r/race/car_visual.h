@@ -205,8 +205,10 @@ public:
     void add_loose_wheel(std::vector<render::DrawItem>& items, int wheel, const render::Mat4& hub) const;
     // The shadow under the car: after the course, before any car.
     // The car mirrored in the road under it (a wet road's reflection, the course's flag): the plane
-    // through the ground under the four wheels. False when the car is not over a road it can mirror in.
-    bool add_mirror_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, const Motion* motion = nullptr) const;
+    // through the ground under the four wheels, at level 2 as the program draws it, or with `nearest` at the nearest level.
+    // False when the car is not over a road it can mirror in.
+    bool add_mirror_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, const Motion* motion = nullptr,
+                          bool nearest = false) const;
     // That mirror (course space to course space).
     bool road_mirror(const CarState& s, render::Mat4& out) const;
     // The view a race draws the shadows for: its eye and its projection's near plane (metres). The race's shadows are drawn

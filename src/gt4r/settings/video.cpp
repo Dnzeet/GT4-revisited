@@ -47,7 +47,7 @@ const char* gpu_value(Gpu g) {
     }
 }
 
-const char* word(CarDetail d) { return d == CarDetail::High ? "high" : "original"; }
+const char* word(CarDetail d) { return gt3r::render::car_detail_word(d); }
 } // namespace
 
 Video Video::load(const gt3r::IniDocument& c) {
@@ -59,11 +59,8 @@ Video Video::load(const gt3r::IniDocument& c) {
     v.dynamic_resolution = flag(c, "dynamic_resolution", v.dynamic_resolution);
     v.texture_packs = flag(c, "texture_packs", v.texture_packs);
     v.showroom_wheels = flag(c, "showroom_wheels", v.showroom_wheels);
-    if (const auto t = c.get(kSection, "car_detail")) {
-        const std::string d = gt3r::to_lower(gt3r::trim(*t));
-        for (CarDetail k : {CarDetail::Original, CarDetail::High})
-            if (d == word(k)) v.car_detail = k;
-    }
+    if (const auto t = c.get(kSection, "car_detail"))
+        if (const auto d = gt3r::render::parse_car_detail(*t)) v.car_detail = *d;
     {
         const std::string t = gt3r::to_lower(gt3r::trim(c.get(kSection, "stretch_images_to_16_9").value_or("auto")));
         v.stretch_16_9 = t == "on" ? Stretch::On : t == "off" ? Stretch::Off : Stretch::Automatic;

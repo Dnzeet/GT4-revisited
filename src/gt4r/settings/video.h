@@ -21,10 +21,12 @@
 //   gpu = auto               ; auto | gles | gles_driver | off (the 2D pages only); taken at the start
 //   loading_page = quick     ; quick | original: the pages between menu projects and before a race
 //   texture_packs = on       ; off: the game's own textures
-//   car_detail = high        ; high: more than the game's detail while the frame rate holds | original: the game's (phones and tablets: original)
+//   car_detail = full        ; original: the game's | high: more than that while the frame rate holds | full: every car's nearest model
+//                            ; (phones and tablets: original)
 //   showroom_wheels = on     ; on: cars up close in races get the car menus' rims and tires (phones and tablets: off)
 
 #include "platform/aspect.h"
+#include "render/detail_budget.h"
 #include "platform/render_scale.h"
 
 #include <optional>
@@ -40,9 +42,9 @@ namespace gt4r::settings {
 enum class Gpu { Automatic, Gles, GlesDriver, Off };
 // Stretch images to 16:9: Automatic while an enabled mod has pictures squeezed for a 16:9 TV (squeezed_for_16_9).
 enum class Stretch { Automatic, On, Off };
-// The race cars' models in the race view: the game's choice by their size on screen, or more than that while the
-// frame rate holds (the shared engine's render/detail_budget.h).
-enum class CarDetail { Original, High };
+// The race cars' models: the game's choice by their size on screen, more than that while the frame rate holds, or every car's
+// nearest model in every view (the shared engine's render::CarDetail, render/detail_budget.h).
+using CarDetail = gt3r::render::CarDetail;
 
 struct Video {
     bool fullscreen = false, vsync = true, limit_60fps = false, show_fps = false;
@@ -54,7 +56,7 @@ struct Video {
     // Race cars' nearest wheels and tires are their showroom models' (race::CarVisual::Options::showroom_car), read as a race
     // loads; off: the race models' (a picture on a disc for the rim).
     bool showroom_wheels = !gt3r::platform::is_mobile();
-    CarDetail car_detail = gt3r::platform::is_mobile() ? CarDetail::Original : CarDetail::High; // (taken at each picture)
+    CarDetail car_detail = gt3r::render::default_car_detail(gt3r::platform::is_mobile()); // (taken at each picture)
     int msaa = gt3r::platform::default_msaa(gt3r::platform::is_mobile()), anisotropy = 4;
     std::optional<float> render_scale; // none: automatic
     float gamma = 1.0f;

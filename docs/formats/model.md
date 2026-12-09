@@ -409,8 +409,9 @@ twice as far. (The race view here: K = 721.2 / tan(A / 2), A the
 lens's angle across a 4:3 picture, calibrated on the chase view, which this race view draws at
 90 degrees 🔎 the lens itself is judged: camera.md.)
 
-**Car detail in races** (ours; `[video] car_detail`, Settings → Display → Car detail in races): *Original* is the rule above,
-the default on phones and tablets. *High*, the default elsewhere, starts from that rule (the shared engine's
+**Car detail in races** (ours; `[video] car_detail`, Settings → Display → Car detail in races, the shared engine's
+`render::CarDetail`): *Original* is the rule above, the default on phones and tablets. *Full*, the default elsewhere, draws every
+car at level 0 in every view, the mirror and a wet road's reflection too. *High* starts from that rule (the shared engine's
 `render/detail_budget.h`, `render/detail_plan.h`), with turning showroom rims at the fewest copies (4 on a car that rule draws
 at level 0, one a sample beyond; never more than 32, 16 on another car than the followed one), and finds by trying how many triangles the picture may have at 60 frames
 a second: each second without a missed frame adds some while a car could use them, missed frames take them away and that many
@@ -421,7 +422,8 @@ it comes back by steps after a second (up to 4 s when it happens again), and the
 been raised or this happens three times. What is left over the course and the cars at the game's levels goes to level 0 for
 the cars largest on screen first (the followed car counts as twice its size), then to their showroom rims' copies. It goes before the dynamic resolution both ways: added
 detail goes first when frames are slow, and the resolution rises once the cars need no more or can have no more. A split
-screen, the mirror, photo mode and a VR headset keep the game's rule (photo mode its own).
+screen, the mirror, photo mode and a VR headset keep the game's rule (the free photo mode every car at level 0, a wet
+road's reflection too).
 
 **Showroom wheels in races** (ours; `[video] showroom_wheels`, Settings → Display → Showroom wheels in races): level 0's wheels
 and tires are the showroom model's (`car/menu/<model>`: its wheel set's four models and its tire sets, reshaped for the

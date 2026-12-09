@@ -1930,22 +1930,30 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     lod_view.forward = RVec{-pose.view.at(2, 0), -pose.view.at(2, 1), -pose.view.at(2, 2)};
     lod_view.k = (224.0f / 0.75f) * (10.0f / 7.0f) / std::max(std::tan(pose.fov * 0.5f), 1e-3f);
     if (split) lod_view.k *= lines / float(Ui::kHeight); // (its lines of the picture)
+    // Prologue's factor (0x4122C8) is one unit's width on a picture 640 across: 320 / tan(A / 2), 0.75 of the above.
+    if (app_.db()->prologue()) lod_view.across = 0.75f;
+    // The limit is the course's, half of it for the car the camera follows (0x340950; Prologue's 0x37F730).
+    lod_view.limit = env.car_lod_size;
     // Every car at its nearest level: the free photo mode's. The mirror keeps the game's rule.
     race::CarVisual::LodView near_view = lod_view;
     near_view.k *= 1.0e4f, near_view.nearest = true; // (the k: their drivers too)
     if (lens_ && lens_->full_detail) lod_view = near_view;
-    // Automatic car detail ([video] car_detail = auto, ours; the shared engine's render/detail_plan.h): the room the frame rate
+    race::CarVisual::LodView own_view = lod_view;
+    own_view.limit *= 0.5f;
+    const auto view_of = [&](size_t i) -> const race::CarVisual::LodView& { return i == focus ? own_view : lod_view; };
+    // High car detail ([video] car_detail = high, ours; the shared engine's render/detail_plan.h): the room the frame rate
     // leaves goes to the cars' nearest models here, and to their showroom rims' copies once the items are made. The one view's only.
-    if (app_.video().car_detail == settings::CarDetail::Automatic && !split && !lens_ && !app_.scripted() && app_.gpu() && v.view) {
+    if (app_.video().car_detail == settings::CarDetail::High && !split && !lens_ && !app_.scripted() && app_.gpu() && v.view) {
         const float fovy = pose.fovy(aspect);
         m.detail.begin(app_.detail_budget(), {*app_.gpu(), *v.view, pose.eye, pose.view, render::perspective(fovy, aspect, 0.1f, 100.0f)}, v.view->stats().triangles, n);
         const int copies = m.detail.view().far_copies();
         for (size_t i = 0; i < n; ++i) {
             if (int(i) == hidden || !m.detail.view().sees(RVec{cars[i].position.x, cars[i].position.y, cars[i].position.z}, 3.5f)) continue;
             const race::CarVisual& car = *car_visuals_[i];
-            const int level = car.level(cars[i], pose.eye, &lod_view), nearest = car.level(cars[i], pose.eye, &near_view);
+            const int level = car.level(cars[i], pose.eye, &view_of(i)), nearest = car.level(cars[i], pose.eye, &near_view);
             const bool same = level == nearest;
-            m.detail.car(i, car.screen_size(cars[i], pose.eye, lod_view), level == 0, same ? 0 : car.triangles(cars[i], nearest, copies), same ? 0 : car.triangles(cars[i], level, copies));
+            m.detail.car(i, car.screen_size(cars[i], pose.eye, lod_view), i == focus, level == 0, same ? 0 : car.triangles(cars[i], nearest, copies),
+                         same ? 0 : car.triangles(cars[i], level, copies));
         }
         m.detail.share_models();
     } else {
@@ -1954,7 +1962,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     for (size_t i = 0; i < n; ++i) {
         if (int(i) == hidden) continue;
         const size_t first = m.items.size();
-        const race::CarVisual::LodView& lod_view_of = m.detail.nearest(i) ? near_view : lod_view;
+        const race::CarVisual::LodView& lod_view_of = m.detail.nearest(i) ? near_view : view_of(i);
         m.add_drivers(m.items, i, cars[i], pose.eye, &lod_view_of);
         car_visuals_[i]->add_items(m.items, cars[i], pose.eye, dt, &lod_view_of, !(m.pit_live && m.pit_scene && int(i) == m.pit_shown && m.pit_scene->wheels_off(i)), m.motion(i));
         m.detail.add_items(i, first, m.items.size());
@@ -2290,11 +2298,12 @@ void RaceWorld::render_mirror(Ui& ui, const SDL_FRect& rect, std::span<const rac
     if (!v.mirror) v.mirror = std::make_unique<render::View3D>(*app_.gpu());
     const float kDepth = half >= 0 ? 60 : 120;
     const float t = std::tan(pose.fovy() * 0.5f) / zoom;
-    // The cars' levels of detail by the program's rule with the size factor recomputed for the mirror's projection (0x341E50
-    // calls 0x456918 after setting it: one unit's height at depth 1 in its `lines` x 10 / 7; 121.38 in the one view's).
+    // Every car at level 2 (0x341E50 gives it to the cars' pass; Prologue's 0x380638). The size factor is recomputed for the
+    // mirror's projection (0x456918: one unit's height at depth 1 in its `lines` x 10 / 7; 121.38 in the one view's): the drivers go by it.
     race::CarVisual::LodView lod_view;
     lod_view.forward = RVec{pose.view.at(2, 0), pose.view.at(2, 1), pose.view.at(2, 2)}; // (looking back)
     lod_view.k = (lines * 0.5f) * (10.0f / 7.0f) / std::max(t, 1e-3f);
+    lod_view.forced = 2;
     m.mirror_items.clear();
     course_->add_items(m.mirror_items, pose.eye, half >= 0 ? race::CourseScene::View::HalfMirror : race::CourseScene::View::Mirror);
     race::scenery_multiply(m.mirror_items, 0, m.mirror_items.size(), course_->scenery_fix()); // (its own second multiply, step 9)

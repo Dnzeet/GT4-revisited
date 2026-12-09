@@ -152,12 +152,15 @@ public:
     struct LodView {
         render::Vec3 forward{0, 0, -1};
         float k = 0;
+        float across = 1;     // the body's size is measured with k x this (Prologue's program measures across the picture: 0.75)
+        float limit = 220;    // the size above which the body is at level 0 (the course's Env0 +0x54, half of it for the followed car)
+        int forced = -1;      // the level the program gives every car in this view (2: the mirror, a wet road's reflection), or -1
         bool nearest = false; // ours: level 0 at any size
     };
     // The body's level of detail for a state seen from `eye`: the program's rule with a view, else by
     // the distance alone (30 m); a level that does not draw the body shows the nearest that does (the 1886 Benz's).
     int level(const CarState& s, const render::Vec3& eye, const LodView* view = nullptr) const;
-    // The program's value for that choice: the height on screen of the level switch's size (a file without one: 3 m).
+    // The program's value for that choice: the size on screen of the level switch's sphere (a file without one: 3 m).
     float screen_size(const CarState& s, const render::Vec3& eye, const LodView& view) const;
     // The triangles add_items draws at a level, the driver's left out; a turning showroom wheel `copies` times.
     size_t triangles(const CarState& s, int lod, int copies, float step = 1.0f / 60) const;

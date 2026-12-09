@@ -47,7 +47,7 @@ const char* gpu_value(Gpu g) {
     }
 }
 
-const char* word(CarDetail d) { return d == CarDetail::Automatic ? "auto" : "original"; }
+const char* word(CarDetail d) { return d == CarDetail::High ? "high" : "original"; }
 } // namespace
 
 Video Video::load(const gt3r::IniDocument& c) {
@@ -61,7 +61,7 @@ Video Video::load(const gt3r::IniDocument& c) {
     v.showroom_wheels = flag(c, "showroom_wheels", v.showroom_wheels);
     if (const auto t = c.get(kSection, "car_detail")) {
         const std::string d = gt3r::to_lower(gt3r::trim(*t));
-        for (CarDetail k : {CarDetail::Original, CarDetail::Automatic})
+        for (CarDetail k : {CarDetail::Original, CarDetail::High})
             if (d == word(k)) v.car_detail = k;
     }
     {

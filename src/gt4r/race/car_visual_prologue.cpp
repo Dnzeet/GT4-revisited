@@ -81,6 +81,7 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
     const Bytes named = with_info_named(file_in);
     const ByteSpan file(named);
     gt3_file_ = true;
+    far_wheel_face_ = false; // (the wheels are not the body's shapes at any level)
     try {
         lamps_ = gt3r::race::CarLampSet::parse(gt3r::CarFile::parse(file).info);
     } catch (const std::exception&) {

@@ -100,7 +100,7 @@ on the 110 courses fit Gran Turismo 3's field. Values f32 unless noted.
 | +0x3C | a second factor on what is drawn before the cars (below): 0.9999977 (0x3F7FFFDA) on 103 courses, 1.0 or a step over (1.00000024) on Paris, Route 5, its club layout (and their reverse layouts) and `ss_snow`; +0x38 is 1.999997 where +0x3C is 0.9999977 | read |
 | +0x4C | brake disc glow gain (the car's wheel code reads it with +0x38) | read |
 | +0x50 | texture-list threshold of the scenery ("The race view's frame"); 0 on all 110 | read |
-| +0x54 | 220 or 200 (one 440): the car LOD size threshold in the shared engine's layout | data |
+| +0x54 | the size on screen above which a car is at its nearest level of detail, half of it for the followed car ([model.md](model.md)): 220 on 57 courses, 200 on 52, 440 on `ss_gion` (Prologue's 62: 200 on 33, 220 on 29) | read (0x340950) |
 | +0x58 | headlamp pool strength (non-zero on 22 courses) | read |
 | +0x60..+0x68 | fog RGB (0..1), in the finished picture's units | read |
 | +0x70 / +0x74 | fog distance A / minimum visibility b, the shared engine's formula (per vertex from the view depth W: F = trunc(255 b + 0.1 + (255 - 255 b) min(W, A) / W)) | read |

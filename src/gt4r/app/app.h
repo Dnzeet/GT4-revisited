@@ -19,6 +19,7 @@
 #include "gt4r/settings/run_mode.h"
 #include "gt4r/settings/video.h"
 #include "input/input_manager.h"
+#include "render/detail_budget.h"
 #include "race/custom_cameras.h"
 #include "platform/display_insets.h"
 #include "platform/recent_discs.h"
@@ -131,6 +132,8 @@ public:
     void log_display();
     // The scale dynamic resolution has settled on now, null while it is off.
     const gt3r::render::DynamicScale* dynamic_scale() const { return dynamic_on_ ? &dynamic_ : nullptr; }
+    // Automatic car detail: how much the race view's picture may have.
+    gt3r::render::DetailBudget& detail_budget() { return detail_; }
     // The menus' cars and prizes as the console draws them (640 x 448) while Settings says so: the fixed size of a 3D view over
     // `dst` (UI units), 0 x 0 for the screen's own.
     SDL_Point menu_model_size(const SDL_FRect& dst) const;
@@ -339,6 +342,7 @@ private:
     PerformanceHint performance_hint_;
     gt3r::render::DynamicScale dynamic_;
     bool dynamic_on_ = false;
+    gt3r::render::DetailBudget detail_;
     std::unique_ptr<gt3r::render::GammaPass> gamma_pass_;
     bool gamma_frame_ = false;
     int fps_frames_ = 0;

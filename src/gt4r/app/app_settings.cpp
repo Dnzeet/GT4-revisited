@@ -175,6 +175,7 @@ void App::apply_frame_limit() {
 #if GT3R_XR
     if (xr_) return; // (a headset paces the frames: a rate under its refresh would make it miss frames)
 #endif
+    detail_.reset(float(refresh_rate()));
     const double rate = settings::limited_rate(refresh_rate(), video_.limit_60fps);
     if (rate == frame_limit_) return;
     frame_limit_ = rate;

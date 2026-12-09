@@ -621,6 +621,9 @@ private:
                    const gt3r::render::Mat4& proj, const gt3r::render::Frustum& frustum, const Scene& scene);
     void build_simulation();
     void arm_bspec(const sim::Program& program);
+    // Every car at its nearest level in every view, the mirror and a wet road's reflection too: the free photo mode's, and
+    // [video] car_detail = full's.
+    bool all_nearest() const;
 
     App& app_;
     WorldSetup setup_;

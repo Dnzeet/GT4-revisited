@@ -1120,16 +1120,44 @@ void CarVisual::set_still_skeleton(size_t seat, const posture::Skeleton& s) {
 }
 
 int CarVisual::level(const CarState& s, const render::Vec3& eye, const LodView* view) const {
-    const Mat4 body = body_matrix(s);
     const auto shown = [&](int level) { return shown_level(level, lods_, body_shown_.data(), int(body_shown_.size())); };
-    if (!view || lod_size_ <= 0) return shown(render::length(v3(s.position) - eye) < 30.0f ? 0 : 1);
-    // The program's choice (0x07 with the car's callback, 0x4539A8): v = K x size / depth of the switch's
-    // centre; v > T: 0, v > 0.33 T: 1, else 2, T = 200.
-    const render::Vec3 c = body.transform_point(lod_centre_);
-    const float depth = std::max(render::dot(c - eye, view->forward), 0.0001f);
-    const float v = view->k * lod_size_ / depth;
-    constexpr float kT = 200;
-    return shown(v > kT ? 0 : v > kT * 0.33f ? 1 : 2);
+    if (view && view->nearest) return shown(0);
+    if (!view) return shown(render::length(v3(s.position) - eye) < 30.0f ? 0 : 1);
+    // The program's choice (0x07 with the car's callback, 0x4539A8): the view's level if it gives one, else by the size
+    // K x size / depth of the switch's centre.
+    return shown(view->forced >= 0 ? view->forced : size_level(screen_size(s, eye, *view), view->limit));
+}
+
+float CarVisual::screen_size(const CarState& s, const render::Vec3& eye, const LodView& view) const {
+    const render::Vec3 c = body_matrix(s).transform_point(lod_centre_);
+    return view.k * view.across * (lod_size_ > 0 ? lod_size_ : 3.0f) / std::max(render::dot(c - eye, view.forward), 0.0001f);
+}
+
+size_t CarVisual::triangles(const CarState& s, int lod, int copies, float step) const {
+    size_t n = 0;
+    const auto add = [&n](const render::GpuModel* m, int level, int times = 1) {
+        if (!m) return;
+        for (const render::GpuModel::MeshInfo& mesh : m->meshes())
+            if (mesh.lod == level)
+                for (const gt3r::scene::Primitive& p : mesh.primitives) n += size_t(p.index_count / 3) * size_t(times);
+    };
+    const size_t b = s.brake_lamps ? 1 : 0;
+    add(wing_.get(), std::min(lod, wing_lods_ - 1));
+    add(body_[b].get(), lod);
+    if (moving_) {
+        add(moving_->band[b].gpu.get(), lod);
+        for (const auto& part : moving_->parts) add(part.gpu[b].get(), lod);
+    }
+    for (const auto& part : link_parts_) add(part.get(), lod);
+    for (size_t w = 0; w < 4; ++w) {
+        if (lod >= kWheelLevels && far_wheel_face_) break;
+        add(brakes_[w].get(), gt3_file_ ? 0 : lod);
+        if (!wheel_drawn_[w]) continue;
+        const bool turning = wheel_turning(s.wheels[w], step);
+        if (lod == 0 && showroom_wheels_[w]) add(showroom_wheels_[w].get(), 0, turning ? copies : 1);
+        else add(wheels_[w][turning && wheels_[w][1] ? 1 : 0].get(), std::min(lod, kWheelLevels - 1));
+    }
+    return n;
 }
 
 void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, float step, const LodView* view, bool wheels,
@@ -1344,11 +1372,14 @@ bool CarVisual::road_mirror(const CarState& s, Mat4& out) const {
     return true;
 }
 
-bool CarVisual::add_mirror_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, const Motion* motion) const {
+bool CarVisual::add_mirror_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, const Motion* motion, bool nearest) const {
     Mat4 m;
     if (!road_mirror(s, m)) return false;
     const size_t first = items.size();
-    add_items(items, s, eye, 1.0f / 60, nullptr, true, motion);
+    LodView view;
+    view.forced = 2; // (0x341710; Prologue's 0x3801E8)
+    view.nearest = nearest;
+    add_items(items, s, eye, 1.0f / 60, &view, true, motion);
     for (size_t i = first; i < items.size(); ++i) items[i].transform = m * items[i].transform;
     return true;
 }
@@ -1414,6 +1445,8 @@ void CarVisual::add_shadow_items(std::vector<render::DrawItem>& items, const Car
 // Judged: on the US disc's 807 race bodies every level has a quarter or more of level 0's triangles but the 1886
 // Benz's farther two (level 1 draws nothing, level 2 its wheels alone: 256 of 4520).
 bool draws_body(int triangles, int nearest) { return triangles > 0 && 10 * triangles >= nearest; }
+
+int size_level(float size, float limit) { return size > limit ? 0 : size > limit * 0.33f ? 1 : 2; }
 
 int shown_level(int level, int levels, const bool* drawn, int drawn_count) {
     level = std::max(0, std::min(level, levels - 1));

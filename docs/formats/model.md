@@ -379,7 +379,12 @@ switch reads; ids not listed do nothing and read 0. Uses counted on the 807 `car
 
 The second entry point (level of detail, command 0x07; 0x4539A8): a level forced by the race
 when model +0x8C is not negative (-1 when made); else, with T the car's threshold (model +0x90:
-220 when made, 200 set for every car at the race's start): v > T: 0, v > 0.33 T: 1, else 2.
+220 when made, 200 set for every car at the race's start, then set anew for each picture, below): v > T: 0, v > 0.33 T: 1,
+else 2. The cars' pass (`RacePS2Base::vf112` 0x340950) gives every car it draws both values: T is the course's (Env0 +0x54:
+200 on 52 courses of the US disc, 220 on 57, 440 on `ss_gion`), **half of it for the car the camera follows**
+(`CameraManager::vf44` 0x373DC0), which so keeps each level twice as far; the level is -1 in the race view and in a split
+screen's halves and **2 in the mirror** (vf120 0x341E50). The cars mirrored in a wet road have 2 (vf113 0x341710).
+❓ The photo mode's level.
 The race bodies' switch is the first 0x07 at the program's top level (outside every push). On 785
 of the US disc's 807 `car/lod` bodies it comes right after a 0x22 at the program's start and the
 far level calls callback 46 (below); on 16 it follows the four wheels' constructs, each of which
@@ -400,9 +405,26 @@ is drawn whole (level 0) at every distance (`CarVisual::level`). Every other bod
 **K** (the view's factor, kept at 0x8465E4) measured in the original's saved states: 721.2 in the
 chase view at Tsukuba's start, 121.4 in a wide start shot, 1851.6 in a replay shot, 3905.6 in a
 telephoto opening pass. A car 3.0 in size in the chase view is at level 0 nearer than 10.8 m
-of depth, level 1 to 32.8 m, level 2 beyond. (The race view here: K = 721.2 / tan(A / 2), A the
+of depth and level 1 to 32.8 m with T 200 (220: 9.8 and 29.8 m; 440: 4.9 and 14.9 m), level 2 beyond; the followed car
+twice as far. (The race view here: K = 721.2 / tan(A / 2), A the
 lens's angle across a 4:3 picture, calibrated on the chase view, which this race view draws at
 90 degrees 🔎 the lens itself is judged: camera.md.)
+
+**Car detail in races** (ours; `[video] car_detail`, Settings → Display → Car detail in races, the shared engine's
+`render::CarDetail`): *Original* is the rule above. *Full*, the default on computers, draws every
+car at level 0 in every view, the mirror and a wet road's reflection too. *High*, the default on phones and tablets, starts from that rule (the shared engine's
+`render/detail_budget.h`, `render/detail_plan.h`), with turning showroom rims at the fewest copies (4 on a car that rule draws
+at level 0, one a sample beyond; never more than 32, 16 on another car than the followed one), and finds by trying how many triangles the picture may have at 60 frames
+a second: each second without a missed frame adds some while a car could use them, missed frames take them away and that many
+are not tried again for 15 s (30 s, then up to 2 minutes after more; 15 s again in the next race and after a minute without a
+miss). The pixels a turning rim's copies paint count too, 32 as a triangle, so a wheel close to the camera gets fewer copies
+in the same picture. Frames that miss one after the other (two within a quarter of a second) halve the added detail at once;
+it comes back by steps after a second (up to 4 s when it happens again), and the limit itself goes down only when it had just
+been raised or this happens three times. What is left over the course and the cars at the game's levels goes to level 0 for
+the cars largest on screen first (the followed car counts as twice its size), then to their showroom rims' copies. It goes before the dynamic resolution both ways: added
+detail goes first when frames are slow, and the resolution rises once the cars need no more or can have no more. A split
+screen, the mirror, photo mode and a VR headset keep the game's rule (the free photo mode every car at level 0, a wet
+road's reflection too).
 
 **Showroom wheels in races** (ours; `[video] showroom_wheels`, Settings → Display → Showroom wheels in races): level 0's wheels
 and tires are the showroom model's (`car/menu/<model>`: its wheel set's four models and its tire sets, reshaped for the
@@ -411,7 +433,8 @@ none), on the race body and in the same places; level 1 and the far level keep t
 (`CarVisual::Options::showroom_car`, `showroom_wheel`). The showroom rim has no turning picture: while the race would show
 the turning one, it is drawn as copies of itself turned back about its axle over the last step's turn
 (`render::DrawItem::spin_turn`, with its filter's mask from the rim's disc and the tire's inner ring), plain where the
-renderer has no such copies (OpenGL ES). A rim the car's own body hides from the eye is drawn once, without copies
+renderer has no such copies (OpenGL ES). Phones and tablets draw half as many copies at every size on screen
+(`render::DrawOptions::spin_copy_gap`). A rim the car's own body hides from the eye is drawn once, without copies
 (`race::rim_hidden`: no sight line from the eye reaches either face's centre or 18 points on two rings of it past the body's
 nearest level, less its glass and the see-through parts of its pictures, `race::body_cover`: the Audi R8 Race Car's
 body runs flat over its rear wheels and the Bentley Speed 8's over all four, the openings cut out by the picture): the chase and roof views' own rims, whose copies cost the most and would not show (Paris, the chase view

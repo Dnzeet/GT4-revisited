@@ -44,6 +44,8 @@ BodyLods body_lods(ByteSpan car_file);
 
 // Whether a body level draws the body: at least a tenth of the nearest level's triangles.
 bool draws_body(int triangles, int nearest);
+// The programs' level for a car (0x4539A8; Prologue's 0x40EDD8): by its size on screen, 0 above the limit, 1 above 0.33 of it, else 2.
+int size_level(float size, float limit);
 // The level the race view shows for the program's `level` (clamped to `levels` - 1): a level that does not draw the
 // body (`drawn` false) is shown as the nearest that does, the farther one first. This departs from the program, which
 // draws such a level as it is (the 1886 Benz's levels 1 and 2: its wheels alone).

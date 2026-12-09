@@ -626,7 +626,11 @@ call the harness makes (§9).
   original's chase view off Tsukuba's first corner (reference `10-sound/tsukuba_start_chase_view_throttle_held.mp4`, the
   Ka at 31 mph on the dirt) shows a faint brown haze behind the car in a few frames only. Our wheels hand the pool the
   program's +0xBC (`WheelState::smoke`). ❓ The per-kind counter 0x3E75E8 keeps at the pool's +0x08 + 4 k (back to 0
-  past +0x40) has no reader found; the distance fade of a course with Env0 +0x10 bit 0x40000 is not read.
+  past +0x40) has no reader found.
+- **A puff's light and fade** (the same in Prologue: 0x39E818, 0x39FCC0). Its color is the kind's x (s + (1 - s) x a), s the
+  course's Env0 +0x910 and a the sun's light on the road under the wheel that made it (the emit's +0x18); it keeps it for its
+  life. On a course with Env0 +0x10 bit 18 (0x40000) its alpha is multiplied by the visibility of the course's fog at its depth
+  (course.md, Env0 +0x70 / +0x74), its color not fogged: 49 of Gran Turismo 4's courses, none of Prologue's.
 - **The spring rate (0x35D248)** is the axle's, but for a car of category 1 (none on the US disc) sitting down (car +0x788
   not 0): the wheels give up their springs in turn, seven steps apart, in an order by the car's index.
 - **Between phases 12 and 13**, 0x3F12B0 and 0x3F1368 run only while the race object's virtual 83 answers yes (0x3C0E78:

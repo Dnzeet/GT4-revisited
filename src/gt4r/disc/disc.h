@@ -87,6 +87,7 @@ private:
     std::unique_ptr<gt3r::Volume> volume_;
     std::vector<VolumeInfo> volumes_;
     std::unordered_map<std::string, size_t> by_path_;
+    std::string program_path_ = "CORE.GT4";
     DiscInfo info_;
     std::mutex program_mutex_;
     std::shared_future<std::shared_ptr<const gt3r::CoreImage>> program_;

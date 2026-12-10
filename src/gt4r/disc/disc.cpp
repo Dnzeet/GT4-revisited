@@ -104,7 +104,7 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
     }
 
     // The volumes: every *.VOL in the layers' roots with the volume magic, in layer order.
-    const auto core = disc->find_file("CORE.GT4");
+    auto core = disc->find_file("CORE.GT4");
     gt3r::Sha256 hash;
     if (core) hash.update(core->first->read(core->second));
     std::vector<ImageFile> files;
@@ -143,6 +143,15 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
             LOG_INFO("%s: %zu files (%s)", v.name.c_str(), v.files, v.paged ? "paged index" : "front table");
             disc->volumes_.push_back(std::move(v));
         }
+    // Some builds (such as GT4 Online Public Beta / Spec II, SCUS_974.36) ship an unpacked boot ELF instead of CORE.GT4.
+    if (!core && !disc->find_file("CORE.GT3") && !disc->volumes_.empty() && disc->volumes_[0].paged && !info.serial.empty()) {
+        if (auto elf = disc->find_file(info.serial)) {
+            core = elf;
+            disc->program_path_ = info.serial;
+            hash.update(core->first->read(core->second));
+            LOG_INFO("%s: using boot ELF %s in place of CORE.GT4", path.c_str(), info.serial.c_str());
+        }
+    }
     if (!core || disc->volumes_.empty()) {
         LOG_WARN("%s: no CORE.GT4 and GT4.VOL (%s)", path.c_str(), info.serial.empty() ? "no SYSTEM.CNF" : info.serial.c_str());
         throw DiscMessage(disc->find_file("CORE.GT3") ? kGt3Disc : kOtherGame);
@@ -196,14 +205,60 @@ const ImageFile* Disc::file(const std::string& path) const {
 }
 
 Bytes Disc::read_program() {
-    const auto core = find_file("CORE.GT4");
-    if (!core) throw FormatError("CORE.GT4 missing");
+    const auto core = find_file(program_path_);
+    if (!core) throw FormatError(program_path_ + " missing");
     return core->first->read(core->second);
 }
 
 namespace {
 
-std::shared_ptr<const gt3r::CoreImage> unpack(const Bytes& core) { return std::make_shared<const gt3r::CoreImage>(gt3r::CoreImage::decode(core)); }
+bool is_elf(ByteSpan d) {
+    return d.size() >= 0x34 && d[0] == 0x7F && d[1] == 'E' && d[2] == 'L' && d[3] == 'F';
+}
+
+gt3r::CoreImage decode_elf(ByteSpan elf) {
+    if (!is_elf(elf) || elf[4] != 1 || elf[5] != 1) throw FormatError("ELF: not a 32-bit little-endian ELF");
+    const u32 entry = rd32(elf, 0x18);
+    const u32 phoff = rd32(elf, 0x1C);
+    const u16 phentsize = rd16(elf, 0x2A);
+    const u16 phnum = rd16(elf, 0x2C);
+    if (phentsize < 0x20 || phnum == 0 || phoff > elf.size() || u64(phnum) * phentsize > elf.size() - phoff)
+        throw FormatError("ELF: bad program header table");
+    struct Segment {
+        u32 vaddr, offset, filesz;
+    };
+    std::vector<Segment> segs;
+    u32 lo = ~0u, hi = 0;
+    for (u16 i = 0; i < phnum; ++i) {
+        const size_t at = size_t(phoff) + size_t(i) * phentsize;
+        if (rd32(elf, at) != 1) continue; // PT_LOAD
+        const u32 offset = rd32(elf, at + 4);
+        const u32 vaddr = rd32(elf, at + 8);
+        const u32 filesz = rd32(elf, at + 16);
+        const u32 memsz = rd32(elf, at + 20);
+        if (offset > elf.size() || filesz > elf.size() - offset) throw FormatError("ELF: segment past the end");
+        const u32 span = std::max(filesz, memsz);
+        if (span == 0) continue;
+        if (vaddr > ~0u - span) throw FormatError("ELF: segment address overflow");
+        lo = std::min(lo, vaddr);
+        hi = std::max(hi, vaddr + span);
+        segs.push_back({vaddr, offset, filesz});
+    }
+    if (segs.empty() || hi <= lo || hi - lo > 0x04000000u) throw FormatError("ELF: segments out of range");
+    gt3r::CoreImage img;
+    img.entry_point = entry;
+    img.load_address = lo;
+    img.image_size = hi - lo;
+    img.program.assign(hi - lo, 0);
+    for (const Segment& s : segs)
+        std::copy_n(elf.begin() + s.offset, s.filesz, img.program.begin() + (s.vaddr - lo));
+    return img;
+}
+
+std::shared_ptr<const gt3r::CoreImage> unpack(const Bytes& core) {
+    if (is_elf(core)) return std::make_shared<const gt3r::CoreImage>(decode_elf(core));
+    return std::make_shared<const gt3r::CoreImage>(gt3r::CoreImage::decode(core));
+}
 
 } // namespace
 

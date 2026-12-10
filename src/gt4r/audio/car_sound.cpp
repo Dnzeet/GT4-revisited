@@ -135,7 +135,7 @@ constexpr float kAhead = 1.25f, kHere = 0.01f;
 // A held note's level rises at once and falls by this much a step; a rise of less is topped up.
 constexpr float kFall = 0.05f, kRise = 0.025f;
 constexpr float kNoteThreshold = 0.001f; // a single note weaker than this is not played
-constexpr float kBackfire = 3.0f, kLandingGain = 2.5f;
+constexpr float kBackfire = 3.0f, kBackfireLevel = 1.5f, kLandingGain = 2.5f;
 
 float lerp_clamped(float v, float lo, float hi, float at_lo, float at_hi) {
     if (v < lo) return at_lo;
@@ -574,7 +574,7 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
         in.boosted = car.boosted;
         in.chance = car.afterfire_chance;
         in.power_ps = car.power_ps;
-        in.intensity = backfire_intensity_;
+        in.intensity = kBackfireLevel;
         const race::RealisticBackfire::Output out = realistic_.step(in, kDt);
         float loud = 0.0f;
         for (int i = 0; i < out.count; ++i) {

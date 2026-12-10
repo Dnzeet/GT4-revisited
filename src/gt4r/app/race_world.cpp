@@ -71,6 +71,9 @@ namespace {
 // The pace car's label, which the race's set-up lights whatever the course (RaceBase::vf38, the program's string 0x68D018).
 const std::string kPaceCar = "r34_gtr_v_gtcolor_pc_01";
 
+// Backfire uses the game's original rule ("original") or the realistic model; any other saved value resolves to "realistic".
+std::string backfire_name(const std::string& saved) { return saved == "original" ? saved : "realistic"; }
+
 // A file of the pit folder: the European disc's names end in "_PAL" (pit/pit_001_PAL, pit/license_001_PAL).
 std::optional<Bytes> read_pit_file(gt3r::Vfs& vfs, const std::string& name) {
     if (std::optional<Bytes> file = vfs.read(name)) return file;
@@ -1549,9 +1552,7 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
     effects_.step();
     if (camera && m.sound) {
         m.sound->set_more_cameras(m.more_cameras);
-        m.sound->set_backfire_mode(race::ExhaustFlameLook::parse_backfire_mode(gt3r::to_lower(app_.config().get("video", "backfire").value_or("original"))));
-        const std::string bf_lvl = gt3r::to_lower(app_.config().get("video", "backfire_level").value_or("normal"));
-        m.sound->set_backfire_intensity(bf_lvl == "low" ? 0.6f : bf_lvl == "high" ? 1.5f : 1.0f);
+        m.sound->set_backfire_mode(race::ExhaustFlameLook::parse_backfire_mode(backfire_name(gt3r::to_lower(app_.config().get("video", "backfire").value_or("realistic")))));
         for (size_t i = 0; i < car_visuals_.size(); ++i)
             m.sound->set_exhaust_count(i, int(std::max<size_t>(1, car_visuals_[i]->exhaust_ends().size())));
         if (live && session_) m.sound->update(*session_, *camera, target);
@@ -1963,7 +1964,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     }
     // The afterfire's glow on the road under each exhaust end, with the shadows.
     const race::ExhaustFlameLook::BackfireScale backfire =
-        race::ExhaustFlameLook::parse_backfire(gt3r::to_lower(app_.config().get("video", "backfire").value_or("original")));
+        race::ExhaustFlameLook::parse_backfire(backfire_name(gt3r::to_lower(app_.config().get("video", "backfire").value_or("realistic"))));
     const auto flames_of = [&](size_t i) -> const race::ExhaustFlames* {
         if (!m.flame_look || !m.sound || int(i) == hidden) return nullptr;
         const race::ExhaustFlames* f = m.sound->flames(i);

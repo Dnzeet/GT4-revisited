@@ -55,13 +55,15 @@ struct ExhaustEnd {
 };
 std::vector<ExhaustEnd> read_exhaust_ends(ByteSpan car_file);
 
+struct BackfireScale {
+    float width = 1.0f;
+    float length = 1.0f;
+    float glow = 1.0f;
+};
+
 class ExhaustFlameLook {
 public:
-    struct BackfireScale {
-        float width = 1.0f;
-        float length = 1.0f;
-        float glow = 1.0f;
-    };
+    using BackfireScale = gt4r::race::BackfireScale;
     static BackfireScale parse_backfire(std::string_view value);
 
     // `set`: race/after_fire.mdl; `env0`: the course's environment block (its flame color and sizes). Throws FormatError.

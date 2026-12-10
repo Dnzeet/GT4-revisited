@@ -166,6 +166,10 @@ void RaceSound::set_backfire_mode(race::BackfireMode mode) {
     for (auto& c : cars_) c->set_backfire_mode(mode);
 }
 
+void RaceSound::set_exhaust_count(size_t i, int n) {
+    if (i < cars_.size()) cars_[i]->set_exhaust_count(n);
+}
+
 void RaceSound::fade(float target, float seconds) {
     fade_target_ = target;
     fade_step_ = seconds > 0 ? std::fabs(target - fade_) / (seconds * 60.0f) : 1.0f;

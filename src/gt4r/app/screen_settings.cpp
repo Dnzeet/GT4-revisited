@@ -553,7 +553,7 @@ private:
                    {{"original", "Original (1.0x)"}, {"medium", "Medium (1.25x)"}, {"far", "Far (1.5x)"}, {"very_far", "Very far (1.85x)"}, {"ultra", "Ultra far (2.25x)"}},
                    "original");
         config_row(app, "In-car camera", "cameras", "in_car_shake", {{"off", "Steady"}, {"on", "Shakes as the game's"}}, "on");
-        config_row(app, "Backfire", "video", "backfire", {{"original", "Original"}, {"enhanced", "Enhanced"}, {"dramatic", "Dramatic"}}, "original");
+        config_row(app, "Backfire", "video", "backfire", {{"original", "Original"}, {"realistic", "Realistic"}, {"enhanced", "Enhanced"}, {"dramatic", "Dramatic"}}, "original");
         your_cameras(app, cams);
         rows_.heading("Replays");
         const std::vector<std::pair<std::string, std::string>> drawn{{"off", "Not drawn"}, {"on", "As the game draws it"}};

@@ -88,6 +88,7 @@ public:
     // Car i's afterfire flames (null without the car): heard and drawn as one.
     const race::ExhaustFlames* flames(size_t i) const { return i < cars_.size() ? &cars_[i]->flames() : nullptr; }
     void set_backfire_mode(race::BackfireMode mode);
+    void set_exhaust_count(size_t i, int n);
 
     // The course's ambience emitters (its CRSS section) and road (for the tunnels and the gates).
     void set_course(ByteSpan crss, std::shared_ptr<const course::Runway> road);

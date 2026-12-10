@@ -25,6 +25,7 @@
 #include "gt4r/audio/race_tables.h"
 #include "gt4r/audio/sound_driver.h"
 #include "gt4r/audio/sound_library.h"
+#include "gt4r/race/backfire_model.h"
 #include "gt4r/race/exhaust_flames.h"
 #include "gt4r/race/simulation.h"
 
@@ -222,8 +223,9 @@ public:
     // The afterfire's flames this car's steps have started (what the race draws at its exhausts).
     const race::ExhaustFlames& flames() const { return flames_; }
     void set_backfire_mode(race::BackfireMode mode) { backfire_mode_ = mode; }
+    void set_exhaust_count(int n) { flames_.set_slot_count(n); }
     // Back to the flame object's start (a replay of the run steps it again from the recorded inputs).
-    void restart_flames() { flames_.reset(), backfire_state_ = {}; }
+    void restart_flames() { flames_.reset(), backfire_state_ = {}, realistic_.reset(); }
     // The three layer players: the engine's, the exhaust's, the wind's.
     const LayerPlayer& engine() const { return engine_; }
     const LayerPlayer& exhaust() const { return exhaust_; }
@@ -266,11 +268,13 @@ private:
     int engine_level_ = 0, exhaust_level_ = 0;
     race::ExhaustFlames flames_; // the afterfire's flames: the sound's moment and what the race draws
     race::BackfireMode backfire_mode_ = race::BackfireMode::Original;
+    race::RealisticBackfire realistic_;
     struct BackfireState {
         int prev_gear = 0;
         int last_shift_dir = 0; // +1 upshift, -1 downshift
         float prev_pedal = 0;
         float on_throttle_time = 0;
+        float loaded_hold = 0;
         float overrun_timer = 0;
         float downshift_timer = 0;
         float pop_cooldown = 0;

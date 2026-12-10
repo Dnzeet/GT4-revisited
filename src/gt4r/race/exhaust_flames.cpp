@@ -101,6 +101,36 @@ void ExhaustFlames::trigger_flame(float rate_min, float rate_max, float size_min
     if (any) started_ = true;
 }
 
+bool ExhaustFlames::trigger_pop(float strength, float twin) {
+    const float s = std::clamp(strength, 0.0f, 1.0f);
+    const int n = std::clamp(slots_, 1, 4);
+    const auto find_empty = [&](int from) -> int {
+        for (int k = 0; k < n; ++k) {
+            const int idx = (from + k) % n;
+            if (!flames_[size_t(idx)].on) return idx;
+        }
+        return -1;
+    };
+    const int start = std::min(n - 1, int(flame_random(seed_) * float(n)));
+    const int first = find_empty(start);
+    if (first < 0) return false;
+    const auto light = [&](int idx, float delay) {
+        Flame& f = flames_[size_t(idx)];
+        f.on = true;
+        f.rate = (8.5f - 4.0f * s) + flame_random(seed_) * (2.0f + 0.5f * s);
+        f.t = -f.rate * delay;
+        f.roll = flame_random(seed_) * 360.0f;
+        f.size = (0.70f + 0.35f * s) + flame_random(seed_) * (0.20f + 0.15f * s);
+    };
+    light(first, 0.0f);
+    started_ = true;
+    if (n > 1 && flame_random(seed_) < twin) {
+        const int second = find_empty((first + 1) % n);
+        if (second >= 0) light(second, flame_random(seed_) * 0.03f);
+    }
+    return true;
+}
+
 bool ExhaustFlames::showing() const {
     for (const Flame& f : flames_)
         if (f.t > 0) return true;
@@ -180,6 +210,7 @@ ExhaustFlameLook::~ExhaustFlameLook() = default;
 BackfireMode ExhaustFlameLook::parse_backfire_mode(std::string_view value) {
     if (value == "enhanced") return BackfireMode::Enhanced;
     if (value == "dramatic") return BackfireMode::Dramatic;
+    if (value == "realistic") return BackfireMode::Realistic;
     return BackfireMode::Original;
 }
 
@@ -187,6 +218,7 @@ ExhaustFlameLook::BackfireScale ExhaustFlameLook::parse_backfire(std::string_vie
     switch (parse_backfire_mode(value)) {
     case BackfireMode::Enhanced: return {1.2f, 1.65f, 1.5f};
     case BackfireMode::Dramatic: return {1.45f, 2.35f, 2.1f};
+    case BackfireMode::Realistic: return {1.1f, 1.3f, 1.2f};
     case BackfireMode::Original: return {};
     }
     return {};

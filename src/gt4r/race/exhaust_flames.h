@@ -35,8 +35,11 @@ public:
     void reset();
     // One step with the flame's strength (the car's chance at the end of a shift at full throttle, else 0).
     void step(float strength, float seconds = kStep);
-    // Start a flame burst directly (used by modern upshift/downshift/overrun backfire modes).
+    // Start a flame burst directly (used by enhanced/dramatic backfire modes).
     void trigger_flame(float rate_min, float rate_max, float size_min, float size_max, bool stagger = false);
+    // Light one independent exhaust slot (and optionally a twin slot) with life scaled by strength (0..1).
+    void set_slot_count(int n) { slots_ = n < 1 ? 1 : (n > 4 ? 4 : n); }
+    bool trigger_pop(float strength, float twin = 0.0f);
     float next_random() { return flame_random(seed_); }
     // Whether flames started since the last call (the sound's latch; cleared here).
     bool take_started();
@@ -46,6 +49,7 @@ public:
 
 private:
     std::array<Flame, 4> flames_{};
+    int slots_ = 4;
     bool strong_ = false;  // the strength was over 0.1 last step
     bool started_ = false; // the latch
     u32 seed_ = 0;
@@ -58,7 +62,7 @@ struct ExhaustEnd {
 };
 std::vector<ExhaustEnd> read_exhaust_ends(ByteSpan car_file);
 
-enum class BackfireMode : u8 { Original, Enhanced, Dramatic };
+enum class BackfireMode : u8 { Original, Enhanced, Dramatic, Realistic };
 
 struct BackfireScale {
     float width = 1.0f;

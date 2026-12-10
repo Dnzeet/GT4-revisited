@@ -1550,6 +1550,8 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
     if (camera && m.sound) {
         m.sound->set_more_cameras(m.more_cameras);
         m.sound->set_backfire_mode(race::ExhaustFlameLook::parse_backfire_mode(gt3r::to_lower(app_.config().get("video", "backfire").value_or("original"))));
+        for (size_t i = 0; i < car_visuals_.size(); ++i)
+            m.sound->set_exhaust_count(i, int(std::max<size_t>(1, car_visuals_[i]->exhaust_ends().size())));
         if (live && session_) m.sound->update(*session_, *camera, target);
         else if (heard) m.sound->update(*heard, *camera, target);
         else m.sound->update(cars, *camera, target);

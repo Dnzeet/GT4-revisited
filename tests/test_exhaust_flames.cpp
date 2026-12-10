@@ -4,6 +4,7 @@
 #include "test_framework.h"
 
 #include "gt4r/formats/model/mdls.h"
+#include "gt4r/race/backfire_model.h"
 #include "gt4r/race/exhaust_flames.h"
 
 #include <cmath>
@@ -71,6 +72,7 @@ TEST(exhaust_flames_backfire_scale) {
     CHECK(race::ExhaustFlameLook::parse_backfire_mode("original") == race::BackfireMode::Original);
     CHECK(race::ExhaustFlameLook::parse_backfire_mode("enhanced") == race::BackfireMode::Enhanced);
     CHECK(race::ExhaustFlameLook::parse_backfire_mode("dramatic") == race::BackfireMode::Dramatic);
+    CHECK(race::ExhaustFlameLook::parse_backfire_mode("realistic") == race::BackfireMode::Realistic);
     CHECK(race::ExhaustFlameLook::parse_backfire_mode("unknown") == race::BackfireMode::Original);
     const Scale orig = race::ExhaustFlameLook::parse_backfire("original");
     CHECK(orig.width == 1.0f && orig.length == 1.0f && orig.glow == 1.0f);
@@ -85,6 +87,109 @@ TEST(exhaust_flames_backfire_scale) {
     f.trigger_flame(5.0f, 7.0f, 0.9f, 1.2f, false);
     CHECK(f.take_started());
     CHECK(f.showing());
+}
+
+TEST(exhaust_flames_trigger_pop) {
+    race::ExhaustFlames f;
+    f.set_slot_count(2);
+    CHECK(f.trigger_pop(0.5f, 0.0f));
+    CHECK(f.take_started());
+    int lit = 0;
+    for (const auto& fl : f.flames()) lit += fl.on ? 1 : 0;
+    CHECK(lit == 1);
+
+    f.reset();
+    f.set_slot_count(2);
+    CHECK(f.trigger_pop(0.5f, 2.0f));
+    lit = 0;
+    for (const auto& fl : f.flames()) lit += fl.on ? 1 : 0;
+    CHECK(lit == 2);
+    CHECK(!f.trigger_pop(0.5f, 0.0f));
+
+    race::ExhaustFlames weak, strong;
+    weak.set_slot_count(1);
+    strong.set_slot_count(1);
+    CHECK(weak.trigger_pop(0.1f, 0.0f));
+    CHECK(strong.trigger_pop(1.0f, 0.0f));
+    CHECK(weak.flames()[0].rate > strong.flames()[0].rate);
+}
+
+TEST(realistic_backfire_model) {
+    constexpr float kDt = 1.0f / 60.0f;
+    for (uint32_t seed = 1; seed <= 50; ++seed) {
+        race::RealisticBackfire m;
+        m.set_seed(seed);
+        race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, false, 0.5f};
+        int pops_during_throttle = 0;
+        for (int i = 0; i < 180; ++i) pops_during_throttle += m.step(in, kDt).count;
+        CHECK(pops_during_throttle == 0);
+
+        in.pedal = 0.0f;
+        int pops_after = 0;
+        int first_pop_step = -1;
+        for (int i = 0; i < 120; ++i) {
+            const int c = m.step(in, kDt).count;
+            if (c > 0 && first_pop_step < 0) first_pop_step = i;
+            pops_after += c;
+        }
+        CHECK(pops_after >= 3);
+        CHECK(first_pop_step >= 0 && first_pop_step < 18);
+    }
+
+    // Short full-throttle pull (0.5 s) does not heat the exhaust enough to pop on lift-off.
+    {
+        race::RealisticBackfire m;
+        race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, false, 0.5f};
+        for (int i = 0; i < 30; ++i) CHECK(m.step(in, kDt).count == 0);
+        in.pedal = 0.0f;
+        int pops = 0;
+        for (int i = 0; i < 120; ++i) pops += m.step(in, kDt).count;
+        CHECK(pops == 0);
+    }
+
+    // Gradual pedal release (~0.67 s) after 3 s full throttle still triggers lift-off pops.
+    {
+        race::RealisticBackfire m;
+        race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, false, 0.5f};
+        for (int i = 0; i < 180; ++i) m.step(in, kDt);
+        int pops = 0;
+        for (int i = 1; i <= 40; ++i) {
+            in.pedal = 1.0f - float(i) / 40.0f;
+            pops += m.step(in, kDt).count;
+        }
+        in.pedal = 0.0f;
+        for (int i = 0; i < 120; ++i) pops += m.step(in, kDt).count;
+        CHECK(pops >= 3);
+    }
+
+    // Zero chance without boost stays silent; with boost pops on lift-off.
+    {
+        race::RealisticBackfire na, turbo;
+        race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, false, 0.0f};
+        for (int i = 0; i < 180; ++i) na.step(in, kDt);
+        in.pedal = 0.0f;
+        int na_pops = 0;
+        for (int i = 0; i < 120; ++i) na_pops += na.step(in, kDt).count;
+        CHECK(na_pops == 0);
+
+        in = {1.0f, 0.9f, 50.0f, 4, 1, true, 0.0f};
+        for (int i = 0; i < 180; ++i) turbo.step(in, kDt);
+        in.pedal = 0.0f;
+        int turbo_pops = 0;
+        for (int i = 0; i < 120; ++i) turbo_pops += turbo.step(in, kDt).count;
+        CHECK(turbo_pops >= 3);
+    }
+
+    // Full-throttle downshift does not pop.
+    {
+        race::RealisticBackfire m;
+        race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, true, 0.75f};
+        for (int i = 0; i < 180; ++i) m.step(in, kDt);
+        in.gear = 3;
+        int pops = 0;
+        for (int i = 0; i < 60; ++i) pops += m.step(in, kDt).count;
+        CHECK(pops == 0);
+    }
 }
 
 namespace {

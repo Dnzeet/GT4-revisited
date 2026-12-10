@@ -561,6 +561,29 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
             random_ = random_ * 1103515245u + 12345u;
             play_once(backfire_fx_[(random_ >> 16) & 1], kBackfire, g_exhaust, at_exhaust);
         }
+    } else if (backfire_mode_ == race::BackfireMode::Realistic) {
+        constexpr float kDt = race::ExhaustFlames::kStep;
+        backfire_state_.sound_cooldown = std::max(0.0f, backfire_state_.sound_cooldown - kDt);
+        flames_.step(0.0f, kDt);
+        race::RealisticBackfire::Input in;
+        in.pedal = car.pedal_throttle;
+        in.rpm = car.rpm_ratio;
+        in.speed = car.speed;
+        in.gear = car.gear;
+        in.clutch = car.clutch;
+        in.boosted = car.boosted;
+        in.chance = car.afterfire_chance;
+        const race::RealisticBackfire::Output out = realistic_.step(in, kDt);
+        for (int i = 0; i < out.count; ++i) {
+            const float s = out.strength[size_t(i)];
+            flames_.trigger_pop(s, 0.15f + 0.5f * s);
+        }
+        const bool flame = flames_.take_started() || car.afterfire;
+        if (flame && backfire_state_.sound_cooldown <= 0.0f) {
+            random_ = random_ * 1103515245u + 12345u;
+            play_once(backfire_fx_[(random_ >> 16) & 1], kBackfire, g_exhaust, at_exhaust);
+            backfire_state_.sound_cooldown = 0.05f;
+        }
     } else {
         constexpr float kDt = race::ExhaustFlames::kStep;
         const bool dramatic = backfire_mode_ == race::BackfireMode::Dramatic;
@@ -580,10 +603,13 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
         else if (car.gear <= 0)
             bs.last_shift_dir = 0;
 
-        if (car.pedal_throttle > 0.55f && car.rpm_ratio > 0.45f)
+        if (car.pedal_throttle > 0.55f && car.rpm_ratio > 0.45f) {
             bs.on_throttle_time = std::min(bs.on_throttle_time + kDt, 5.0f);
-        else if (car.pedal_throttle < 0.25f)
-            bs.on_throttle_time = std::max(0.0f, bs.on_throttle_time - kDt * 2.0f);
+            bs.loaded_hold = 0.8f;
+        } else {
+            bs.loaded_hold = std::max(0.0f, bs.loaded_hold - kDt);
+            if (car.pedal_throttle < 0.25f) bs.on_throttle_time = std::max(0.0f, bs.on_throttle_time - kDt * 2.0f);
+        }
 
         flames_.step(0.0f, kDt);
 
@@ -607,13 +633,19 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
             }
         }
 
-        // 3. Lift-off / deceleration overrun: sustained flame spitting after high-load, high-RPM driving.
-        if (bs.on_throttle_time > 0.35f && bs.prev_pedal > 0.55f && car.pedal_throttle < 0.12f && car.rpm_ratio > 0.65f && car.speed > 18.0f &&
-            car.gear > 0) {
-            if (flames_.next_random() < std::min(1.0f, base_chance * (car.boosted ? 1.25f : 0.95f))) {
-                const float high = std::clamp((car.rpm_ratio - 0.65f) / 0.35f, 0.0f, 1.0f);
-                bs.overrun_timer = (dramatic ? 0.95f : 0.60f) + (dramatic ? 0.85f : 0.50f) * high;
-                bs.on_throttle_time = 0.0f;
+        // 3. Lift-off / deceleration overrun: one decision per lift after sustained load, including gradual pedal release.
+        if (bs.on_throttle_time > 0.35f && bs.loaded_hold > 0.0f && car.pedal_throttle < 0.18f) {
+            bs.loaded_hold = 0.0f;
+            if (car.rpm_ratio > 0.65f && car.speed > 18.0f && car.gear > 0) {
+                const float p = std::min(1.0f, base_chance * (car.boosted ? 1.25f : 0.95f));
+                const float twice = 1.0f - (1.0f - p) * (1.0f - p);
+                const float sustained = std::clamp((bs.on_throttle_time - 0.35f) / 2.0f, 0.0f, 1.0f);
+                const float chance = std::max(twice, twice + (0.95f - twice) * sustained);
+                if (flames_.next_random() < chance) {
+                    const float high = std::clamp((car.rpm_ratio - 0.65f) / 0.35f, 0.0f, 1.0f);
+                    bs.overrun_timer = (dramatic ? 0.95f : 0.60f) + (dramatic ? 0.85f : 0.50f) * high;
+                    bs.on_throttle_time = 0.0f;
+                }
             }
         }
 

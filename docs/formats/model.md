@@ -868,7 +868,7 @@ StandardComputeDriverPostureCaller → 0x3B19F0 → 0x3B2568, with a flag that i
 0x390F70 → 0x38DB30). The class of a figure by the cockpit kind (0x38D710 ...): 0 none, 0x10 / 0x11 *torso* (the
 single-seaters), 0x20 / 0x21 *board* (the closed cars' head and shoulders), else whole.
 - **A board sits still**: one posture when the car is made (0x3B4040: hands on the wheel, feet on the pedals, the eyes 5 m
-  ahead), in the car's frame. ✔ Every bone of the six closed cars of `03-race/state_before_first_corner_chase`.
+  ahead), in the car's frame. ✔ Every bone of the six closed cars of `03-race/state_before_first_corner_chase`. Its draw program turns culling off (GTM1 command 0x2E), so the board shows from behind as well as from the front and sides; ours keeps that (`DriverModels`, `program_cull`).
 - **A torso moves** (0x3B2708), in the **course's** frame: the legs off, plain hands on the wheel, no twist of the body, the
   head by the gaze. So the feet keep (+-0.089, -0.920, 0) in saved states, as if never posed, and the upper body holds places
   in the course.

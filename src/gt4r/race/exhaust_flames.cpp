@@ -163,6 +163,12 @@ ExhaustFlameLook::ExhaustFlameLook(render::GpuContext& ctx, ByteSpan set, ByteSp
 
 ExhaustFlameLook::~ExhaustFlameLook() = default;
 
+ExhaustFlameLook::BackfireScale ExhaustFlameLook::parse_backfire(std::string_view value) {
+    if (value == "enhanced") return {1.2f, 1.65f, 1.5f};
+    if (value == "dramatic") return {1.45f, 2.35f, 2.1f};
+    return {};
+}
+
 const render::GpuModel* ExhaustFlameLook::frame(int model, float t) const {
     // The callback's answer, int(6 t), picks the frame (past the sixth: none); the rest of 6 t is the blend.
     const float x = t * kFrames;
@@ -175,7 +181,7 @@ const render::GpuModel* ExhaustFlameLook::frame(int model, float t) const {
 }
 
 void ExhaustFlameLook::add_flame_items(std::vector<render::DrawItem>& items, const Mat4& body, const std::vector<ExhaustEnd>& ends,
-                                       const ExhaustFlames& flames) const {
+                                       const ExhaustFlames& flames, BackfireScale scale) const {
     for (size_t i = 0; i < ends.size(); ++i) {
         const ExhaustFlames::Flame& f = flames.flames()[i & 3];
         if (!(f.t > 0)) continue;
@@ -187,13 +193,14 @@ void ExhaustFlameLook::add_flame_items(std::vector<render::DrawItem>& items, con
         z = ends[i].dir;
         const RVec y = render::cross(z, x);
         const float s = size_[0] * f.size;
-        const Mat4 m = body * columns(x, y, z, ends[i].pos) * render::rotate_z(f.roll * (3.14159265f / 180)) * render::scale({s, s, s});
+        const Mat4 m = body * columns(x, y, z, ends[i].pos) * render::rotate_z(f.roll * (3.14159265f / 180)) *
+                       render::scale({s * scale.width, s * scale.width, s * scale.length});
         items.push_back({g, m, 0});
     }
 }
 
 void ExhaustFlameLook::add_glow_items(std::vector<render::DrawItem>& items, const Mat4& ground, const std::vector<ExhaustEnd>& ends,
-                                      const ExhaustFlames& flames) const {
+                                      const ExhaustFlames& flames, BackfireScale scale) const {
     for (size_t i = 0; i < ends.size(); ++i) {
         const ExhaustFlames::Flame& f = flames.flames()[i & 3];
         if (!(f.t > 0)) continue;
@@ -202,7 +209,7 @@ void ExhaustFlameLook::add_glow_items(std::vector<render::DrawItem>& items, cons
         // On the road under the end, turned about y to its heading only.
         RVec x, z;
         heading(ends[i].dir, x, z);
-        const float s = size_[1] * f.size;
+        const float s = size_[1] * f.size * scale.glow;
         const Mat4 m = ground * columns(x, {0, 1, 0}, z, {ends[i].pos.x, 0, ends[i].pos.z}) * render::scale({s, s, s});
         items.push_back({g, m, 0});
     }

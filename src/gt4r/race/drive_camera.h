@@ -112,6 +112,10 @@ public:
     void set_stick(float x, float y) { stick_x_ = x, stick_y_ = y; }
     // The in-car view's shake with the speed and the tires' slips (0x37A7A8); off: steady.
     void set_shake(bool on) { shake_on_ = on; }
+    // Multiplier for the chase view's distance and height from the car (1.0: the game's own).
+    void set_chase_scale(float scale) { chase_scale_ = std::clamp(scale, 0.5f, 3.0f); }
+    float chase_scale() const { return chase_scale_; }
+    static float parse_chase_distance(std::string_view value);
     // Turned aside (no mirror).
     bool aside() const;
     // The view from the car's place `mount` of `mounts`, for the body's frame `body`
@@ -166,6 +170,7 @@ private:
     Shaker shake_side_, shake_heave_;
     float shake_speed_ = 0;
     bool shake_on_ = true;
+    float chase_scale_ = 1.0f;
     u32 seed_ = 0x87654321u;
     float draw();
 };

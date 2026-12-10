@@ -1957,6 +1957,8 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         set_ghost_share(m.items, first, ghost_share_, v.frame);
     }
     // The afterfire's glow on the road under each exhaust end, with the shadows.
+    const race::ExhaustFlameLook::BackfireScale backfire =
+        race::ExhaustFlameLook::parse_backfire(gt3r::to_lower(app_.config().get("video", "backfire").value_or("original")));
     const auto flames_of = [&](size_t i) -> const race::ExhaustFlames* {
         if (!m.flame_look || !m.sound || int(i) == hidden) return nullptr;
         const race::ExhaustFlames* f = m.sound->flames(i);
@@ -1965,7 +1967,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     for (size_t i = 0; i < n; ++i)
         if (const race::ExhaustFlames* f = flames_of(i); f) {
             render::Mat4 ground;
-            if (car_visuals_[i]->ground_matrix(cars[i], ground)) m.flame_look->add_glow_items(m.items, ground, car_visuals_[i]->exhaust_ends(), *f);
+            if (car_visuals_[i]->ground_matrix(cars[i], ground)) m.flame_look->add_glow_items(m.items, ground, car_visuals_[i]->exhaust_ends(), *f, backfire);
         }
     // The cars' levels of detail by their size on screen (race::CarVisual::level): K, the program's
     // factor of the view (0x456918), one unit's height at depth 1 on a picture 448 lines high x 10 / 7:
@@ -2019,7 +2021,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         if (m.pit_live && i == 0 && m.license_scene) m.license_scene->add_items(m.items);
         light_items(m.items, first, m.lights[i]);
         // The flames at its exhaust ends, in the body's frame.
-        if (const race::ExhaustFlames* f = flames_of(i); f) m.flame_look->add_flame_items(m.items, car_visuals_[i]->body_matrix(cars[i]), car_visuals_[i]->exhaust_ends(), *f);
+        if (const race::ExhaustFlames* f = flames_of(i); f) m.flame_look->add_flame_items(m.items, car_visuals_[i]->body_matrix(cars[i]), car_visuals_[i]->exhaust_ends(), *f, backfire);
     }
     m.detail.finish(m.items);
     if (ghost_state_ && !cars_hidden_ && !car_visuals_.empty()) { // (the ghost: the player's car's model again)

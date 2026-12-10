@@ -66,6 +66,18 @@ TEST(exhaust_flames_rule) {
     CHECK(starts > 700 && starts < 1300);
 }
 
+TEST(exhaust_flames_backfire_scale) {
+    using Scale = race::ExhaustFlameLook::BackfireScale;
+    const Scale orig = race::ExhaustFlameLook::parse_backfire("original");
+    CHECK(orig.width == 1.0f && orig.length == 1.0f && orig.glow == 1.0f);
+    const Scale enh = race::ExhaustFlameLook::parse_backfire("enhanced");
+    CHECK(enh.width > 1.0f && enh.length > enh.width && enh.glow > 1.0f);
+    const Scale dram = race::ExhaustFlameLook::parse_backfire("dramatic");
+    CHECK(dram.width > enh.width && dram.length > enh.length && dram.glow > enh.glow);
+    const Scale fallback = race::ExhaustFlameLook::parse_backfire("unknown");
+    CHECK(fallback.width == 1.0f && fallback.length == 1.0f && fallback.glow == 1.0f);
+}
+
 namespace {
 
 Disc* gt4_disc() {

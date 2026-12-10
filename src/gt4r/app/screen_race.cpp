@@ -2800,8 +2800,8 @@ public:
         if (mount_ == kTvView) replay_camera_.reset();
         view_cut_ = true;
     }
-    // [cameras] race_views: the game's three views, or ours as well; in_car_shake.
-    void set_view_options(bool all, bool shake) { all_views_ = all, camera_.set_shake(shake); }
+    // [cameras] race_views: the game's three views, or ours as well; in_car_shake; chase_distance.
+    void set_view_options(bool all, bool shake, float chase_scale = 1.0f) { all_views_ = all, camera_.set_shake(shake), camera_.set_chase_scale(chase_scale); }
     // Looking aside: the controller's left and right views, and a free right stick.
     void set_look(bool left, bool right, float x, float y) { camera_.set_sideways(left, right), camera_.set_stick(x, y); }
 
@@ -4328,7 +4328,8 @@ public:
         if (editor_) return update_camera_editor(app, dt);
         if (race_) {
             const auto word = [&](const char* key, const char* otherwise) { return gt3r::to_lower(app.config().get("cameras", key).value_or(otherwise)); };
-            race_->set_view_options(word("race_views", "original") == "all", word("in_car_shake", "on") != "off");
+            race_->set_view_options(word("race_views", "original") == "all", word("in_car_shake", "on") != "off",
+                                    race::DriveCamera::parse_chase_distance(word("chase_distance", "original")));
         }
         if (race_) race_->set_lap_named(settings_.display.config), race_->age_notice(dt);
         if (race_) race_->set_effect_settings(race::ReplayEffectSettings::load(app.config())), race_->set_replay_style(settings_.replay_mode == "DIVE" ? race::ReplayStyle::Dive : settings_.replay_display ? race::ReplayStyle::Display : race::ReplayStyle::Plain);

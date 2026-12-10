@@ -348,6 +348,9 @@ public:
     }
     int mount(size_t i) const { return half_[i].mount; }
     void set_look_back(size_t i, bool on) { half_[i].look_back = on; }
+    void set_chase_scale(float scale) {
+        for (Half& h : half_) h.camera.set_chase_scale(scale);
+    }
     void set_blend(float t) { blend_ = std::clamp(t, 0.0f, 1.0f); }
 
     // (A picture narrower than 16:9 has no room for two displays beside each other.)
@@ -688,6 +691,7 @@ public:
             return;
         }
         if (!playing_any()) stop_feedback();
+        race_->set_chase_scale(race::DriveCamera::parse_chase_distance(gt3r::to_lower(app.config().get("cameras", "chase_distance").value_or("original"))));
         if (paused_) {
             read_controls(app);
             return update_pause(app, m, dt);

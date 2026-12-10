@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace gt4r::race {
 
@@ -45,6 +47,20 @@ RVec turn(const RVec& v, const RVec& k, float angle) {
 
 float car_heading(const CarState& car) { return std::atan2(car.forward.x, car.forward.z); }
 float car_pitch(const CarState& car) { return std::asin(std::clamp(car.forward.y, -1.0f, 1.0f)); }
+
+float DriveCamera::parse_chase_distance(std::string_view value) {
+    if (value == "medium") return 1.25f;
+    if (value == "far") return 1.5f;
+    if (value == "very_far") return 1.85f;
+    if (value == "ultra") return 2.25f;
+    if (value.empty() || value == "original") return 1.0f;
+    // Allow numeric overrides in gt4r.ini (e.g. chase_distance = 1.6).
+    std::string buf(value);
+    char* end = nullptr;
+    const float parsed = std::strtof(buf.c_str(), &end);
+    if (end != buf.c_str() && *end == '\0' && std::isfinite(parsed) && parsed > 0.0f) return std::clamp(parsed, 0.5f, 3.0f);
+    return 1.0f;
+}
 
 void DriveCamera::reset(const CarState& car) {
     heading_ = car_heading(car), pitch_ = car_pitch(car);
@@ -184,7 +200,7 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
         // The high chase view, at no place of the car's: behind the car and above it, level but for a look down, turning with
         // the car's own heading at once (its heading between the last two steps), half round when looking back. Gran Turismo
         // 4's (0x37B918, view 20): 6.5 m behind, 2.4 m up, 9 degrees down. Prologue's (0x2F9460 in SCAJ-20066): 7 m, 2.7 m, 15.
-        const float back = prologue_ ? 7.0f : 6.5f, high = prologue_ ? 2.7f : 2.4f, down = prologue_ ? 15.0f : 9.0f;
+        const float back = (prologue_ ? 7.0f : 6.5f) * chase_scale_, high = (prologue_ ? 2.7f : 2.4f) * chase_scale_, down = prologue_ ? 15.0f : 9.0f;
         const float heading = car_heading(car) + (look_back ? kPi : -look_);
         const RVec level{std::sin(heading), 0, std::cos(heading)};
         const RVec right = render::cross(level, {0, 1, 0});
@@ -203,7 +219,7 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
         // place in it, looking straight along it. Looking back turns the frame half round.
         // (The stick's look goes round the car.)
         const float heading = look_back ? heading_ + kPi : heading_ - look_, pitch = look_back ? -pitch_ : pitch_ * std::cos(look_);
-        if (far_chase) m.pos = m.pos * 1.45f;
+        m.pos = m.pos * (chase_scale_ * (far_chase ? 1.45f : 1.0f));
         const RVec level{std::sin(heading), 0, std::cos(heading)};
         const RVec right = render::cross(level, {0, 1, 0});
         const RVec ahead = turn(level, right, pitch), up = render::cross(right, ahead);

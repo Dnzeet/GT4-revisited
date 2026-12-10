@@ -11,6 +11,7 @@
 
 #include <array>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace gt4r::race {
@@ -56,14 +57,21 @@ std::vector<ExhaustEnd> read_exhaust_ends(ByteSpan car_file);
 
 class ExhaustFlameLook {
 public:
+    struct BackfireScale {
+        float width = 1.0f;
+        float length = 1.0f;
+        float glow = 1.0f;
+    };
+    static BackfireScale parse_backfire(std::string_view value);
+
     // `set`: race/after_fire.mdl; `env0`: the course's environment block (its flame color and sizes). Throws FormatError.
     ExhaustFlameLook(render::GpuContext& ctx, ByteSpan set, ByteSpan env0);
     ~ExhaustFlameLook();
     // The flames of one car (`body`: the model's frame as drawn; `ground`: the body's axes at the road under it).
     void add_flame_items(std::vector<render::DrawItem>& items, const render::Mat4& body, const std::vector<ExhaustEnd>& ends,
-                         const ExhaustFlames& flames) const;
+                         const ExhaustFlames& flames, BackfireScale scale = {}) const;
     void add_glow_items(std::vector<render::DrawItem>& items, const render::Mat4& ground, const std::vector<ExhaustEnd>& ends,
-                        const ExhaustFlames& flames) const;
+                        const ExhaustFlames& flames, BackfireScale scale = {}) const;
     float flame_size() const { return size_[0]; }
     float glow_size() const { return size_[1]; }
 

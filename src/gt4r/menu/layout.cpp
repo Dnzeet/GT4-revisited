@@ -1,5 +1,7 @@
 #include "gt4r/menu/layout.h"
 
+#include "base/log.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -90,8 +92,10 @@ Property read_property(Lexer& lx, std::string name, int depth) {
             if (p.items.size() + p.widgets.size() > kMaxItems) throw FormatError("layout: too many items");
         }
         lx.next();
-        if (size_t(std::strtoul(n.text.c_str(), nullptr, 10)) != p.items.size() + p.widgets.size())
-            throw FormatError("layout: a list's count does not match its items");
+        const size_t declared = size_t(std::strtoul(n.text.c_str(), nullptr, 10));
+        const size_t actual = p.items.size() + p.widgets.size();
+        if (declared != actual)
+            LOG_WARN("layout: %s declared %zu items, found %zu (continuing)", p.name.c_str(), declared, actual);
         return p;
     }
     const Token type = lx.next();

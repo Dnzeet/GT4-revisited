@@ -20,6 +20,7 @@ public:
         bool boosted = false;
         float chance = 0;    // car table afterfire_chance
         float power_ps = 0;  // peak engine power in PS (0 = unknown)
+        float rev_limit_rpm = 0; // engine rev limit in RPM (0 = unknown)
         float intensity = 1; // 0.6 low, 1.0 normal, 1.5 high
     };
 
@@ -38,6 +39,9 @@ public:
 
     Output step(const Input& in, float dt) {
         Output out;
+        const float grade = in.power_ps > 0.0f ? smooth(90.0f, 600.0f, in.power_ps) : 0.5f;
+        const float punch = 0.7f + 0.6f * grade;
+        const float rev_k = in.rev_limit_rpm > 0.0f ? std::clamp(7000.0f / in.rev_limit_rpm, 0.75f, 1.3f) : 1.0f;
         if (!initialized_) {
             prev_clutch_ = in.clutch;
             prev_gear_ = in.gear;
@@ -94,7 +98,7 @@ public:
             if (limiter_time_ > 0.12f) {
                 limiter_gap_ -= dt;
                 if (limiter_gap_ <= 0.0f) {
-                    limiter_gap_ = 0.05f + randf() * 0.07f;
+                    limiter_gap_ = (0.05f + randf() * 0.07f) * rev_k;
                     const float s = std::clamp(heat * (0.45f + 0.55f * cap) * 0.8f, 0.0f, 1.0f);
                     if (s > 0.15f && randf() < 0.8f && out.count < 4) out.strength[size_t(out.count++)] = s;
                 }
@@ -156,6 +160,7 @@ public:
 
         prev_clutch_ = in.clutch;
         prev_gear_ = in.gear;
+        for (int i = 0; i < out.count; ++i) out.strength[size_t(i)] = std::clamp(out.strength[size_t(i)] * punch, 0.0f, 1.0f);
         return out;
     }
 

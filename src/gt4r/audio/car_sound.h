@@ -127,6 +127,7 @@ struct CarSoundState {
     bool shift_flame = false;
     float afterfire_chance = 0;
     float power_ps = 0;
+    float rev_limit_rpm = 0;
     int gear = 0;
     float rpm_ratio = 0;
     float pedal_throttle = 0;

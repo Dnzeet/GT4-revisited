@@ -200,7 +200,7 @@ TEST(realistic_backfire_adapts) {
         for (uint32_t seed = 1; seed <= 20; ++seed) {
             race::RealisticBackfire m;
             m.set_seed(seed);
-            race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, boosted, chance, ps, intensity};
+            race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, boosted, chance, ps, 0.0f, intensity};
             for (int i = 0; i < 180; ++i) m.step(in, kDt);
             in.pedal = 0.0f;
             for (int i = 0; i < lift_steps; ++i) total += m.step(in, kDt).count;
@@ -232,7 +232,7 @@ TEST(realistic_backfire_adapts) {
     // Rev limiter crackle at full throttle without lifting off.
     const auto limiter_pops = [&](float rpm, float ps) {
         race::RealisticBackfire m;
-        race::RealisticBackfire::Input in{1.0f, rpm, 50.0f, 4, 1, true, 0.5f, ps, 1.0f};
+        race::RealisticBackfire::Input in{1.0f, rpm, 50.0f, 4, 1, true, 0.5f, ps, 0.0f, 1.0f};
         int total = 0;
         for (int i = 0; i < 180; ++i) total += m.step(in, kDt).count;
         return total;
@@ -240,6 +240,43 @@ TEST(realistic_backfire_adapts) {
     CHECK(limiter_pops(0.99f, 300.0f) > 0);
     CHECK(limiter_pops(0.90f, 300.0f) == 0);
     CHECK(limiter_pops(0.99f, 60.0f) == 0);
+}
+
+TEST(realistic_backfire_power_and_revs) {
+    constexpr float kDt = 1.0f / 60.0f;
+    const auto avg_lift_strength = [&](float ps) {
+        double sum = 0.0;
+        int count = 0;
+        for (uint32_t seed = 1; seed <= 20; ++seed) {
+            race::RealisticBackfire m;
+            m.set_seed(seed);
+            race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, false, 0.5f, ps, 0.0f, 1.5f};
+            for (int i = 0; i < 180; ++i) m.step(in, kDt);
+            in.pedal = 0.0f;
+            for (int i = 0; i < 120; ++i) {
+                const auto out = m.step(in, kDt);
+                for (int k = 0; k < out.count; ++k) sum += out.strength[size_t(k)], ++count;
+            }
+        }
+        return count > 0 ? sum / double(count) : 0.0;
+    };
+    const double s700 = avg_lift_strength(700.0f);
+    const double s300 = avg_lift_strength(300.0f);
+    const double s120 = avg_lift_strength(120.0f);
+    CHECK(s700 > s300 && s300 > s120 && s120 > 0.0);
+
+    const auto limiter_count = [&](float rev_limit_rpm) {
+        int total = 0;
+        for (uint32_t seed = 1; seed <= 20; ++seed) {
+            race::RealisticBackfire m;
+            m.set_seed(seed);
+            race::RealisticBackfire::Input in{1.0f, 0.99f, 50.0f, 4, 1, false, 0.5f, 300.0f, rev_limit_rpm, 1.0f};
+            for (int i = 0; i < 180; ++i) total += m.step(in, kDt).count;
+        }
+        return total;
+    };
+    CHECK(limiter_count(9000.0f) > limiter_count(7000.0f));
+    CHECK(limiter_count(7000.0f) > limiter_count(5500.0f));
 }
 
 namespace {

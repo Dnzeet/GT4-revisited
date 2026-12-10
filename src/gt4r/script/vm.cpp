@@ -1018,6 +1018,16 @@ Vm::Step Vm::execute(Task& t, Frame& f) {
                 st.push_back(reference(slot));
                 break;
             }
+            case Op::VariableEval: {
+                if (in.value >= f.slots.size()) f.slots.resize(in.value + 1);
+                std::shared_ptr<Reference>& slot = f.slots[in.value];
+                if (!slot) slot = in.symbols.size() < 2 ? std::make_shared<Variable>() : resolve(f, in.symbols);
+                f.evaluated = slot, f.evaluated_at = pc;
+                const auto cell = std::dynamic_pointer_cast<Variable>(slot);
+                if (cell && cell->value.kind == Kind::Reference && dynamic_cast<Pointer*>(cell->value.p.get())) st.push_back(cell->value);
+                else st.push_back(deref(*this, reference(slot)));
+                break;
+            }
             case Op::Eval:
                 if (st.empty()) fail(f, pc, "the value stack is empty");
                 if (st.back().kind == Kind::Reference) {
@@ -1047,6 +1057,33 @@ Vm::Step Vm::execute(Task& t, Frame& f) {
                 st.push_back(reference(std::move(r)));
                 break;
             }
+            case Op::AttributeEval: {
+                if (in.symbols.empty()) fail(f, pc, "attribute eval with no name");
+                for (size_t i = 0; i < in.symbols.size(); ++i) {
+                    const std::string& attr = in.symbols[i];
+                    if (i == 0 && attr == "value" && f.evaluated && f.evaluated_at + 1 == pc && !st.empty()) {
+                        const Kind k = st.back().kind;
+                        if (k == Kind::Nil || k == Kind::Int || k == Kind::Float || k == Kind::String) {
+                            st.back() = reference(f.evaluated);
+                            continue;
+                        }
+                    }
+                    const Value of = deref(*this, pop());
+                    std::shared_ptr<Reference> r = of.p ? of.p->dotted(*this, of, attr) : nullptr;
+                    if (!r) r = member(of, attr);
+                    if (!r) fail(f, pc, "no \"" + attr + "\" in " + of.to_string());
+                    st.push_back(reference(std::move(r)));
+                }
+                if (st.back().kind == Kind::Reference) {
+                    f.evaluated = std::static_pointer_cast<Reference>(st.back().p), f.evaluated_at = pc;
+                    const auto cell = std::dynamic_pointer_cast<Variable>(st.back().p);
+                    if (cell && cell->value.kind == Kind::Reference && dynamic_cast<Pointer*>(cell->value.p.get())) st.back() = cell->value;
+                    else st.back() = deref(*this, std::move(st.back()));
+                }
+                break;
+            }
+            case Op::SourceFile:
+                break;
             case Op::Assign: {
                 Value v = keep_variable(*this, pop());
                 const Value to = pop();

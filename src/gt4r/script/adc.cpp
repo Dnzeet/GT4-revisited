@@ -12,7 +12,8 @@ constexpr const char* kNames[] = {
     "CLASS_DEFINE", "EVAL", "FLOAT_CONST", "FUNCTION_DEFINE", "IMPORT", "INT_CONST", "JUMP", "JUMP_NOT_ZERO", "JUMP_ZERO",
     "LIST_ASSIGN", "LOCAL_DEFINE", "LOGICAL_AND", "LOGICAL_OR", "METHOD_DEFINE", "MODULE_DEFINE", "NIL_CONST", "NOP", "POP",
     "PRINT", "REQUIRE", "SET_STATE", "STATIC_DEFINE", "STRING_CONST", "STRING_PUSH", "THROW", "TRY_CATCH",
-    "UNARY_ASSIGN_OPERATOR", "UNARY_OPERATOR", "UNDEF", "VARIABLE_PUSH"};
+    "UNARY_ASSIGN_OPERATOR", "UNARY_OPERATOR", "UNDEF", "VARIABLE_PUSH",
+    "ATTRIBUTE_EVAL", "VARIABLE_EVAL", "SOURCE_FILE"};
 
 constexpr int kMaxDepth = 32;
 constexpr u32 kMaxNames = 64, kMaxInstructions = 1u << 20;
@@ -73,6 +74,7 @@ Code read_code(Reader& r, int depth) {
             break;
         case Op::AttributeDefine: case Op::AttributePush: case Op::BinaryAssignOperator: case Op::BinaryOperator:
         case Op::StaticDefine: case Op::StringConst: case Op::UnaryAssignOperator: case Op::UnaryOperator:
+        case Op::SourceFile:
             in.text = r.name();
             break;
         case Op::FloatConst: {
@@ -96,13 +98,13 @@ Code read_code(Reader& r, int depth) {
             in.text = r.name();
             in.value = r.word();
             break;
-        case Op::ModuleDefine: case Op::Undef:
+        case Op::ModuleDefine: case Op::Undef: case Op::AttributeEval:
             in.symbols = r.names();
             break;
         case Op::SetState:
             in.value = r.byte();
             break;
-        case Op::VariablePush: // a path and its local slot
+        case Op::VariablePush: case Op::VariableEval: // a path and its local slot
             in.symbols = r.names();
             in.value = r.word();
             break;
@@ -132,7 +134,7 @@ Script Script::parse(ByteSpan file) {
     Script s;
     s.version = version_of(file);
     if (!s.version) throw FormatError("not an ADCH script");
-    if (s.version != 5) throw FormatError("ADCH: bytecode version " + std::to_string(s.version) + " is not read");
+    if (s.version != 5 && s.version != 7) throw FormatError("ADCH: bytecode version " + std::to_string(s.version) + " is not read");
     Reader r{file, 8};
     s.code = read_code(r, 0);
     if (r.o != file.size()) throw FormatError("ADCH: data after the code");
@@ -164,7 +166,7 @@ std::string disassemble(const Code& code, int indent) {
         default:
             for (const std::string& s : in.symbols) out += " " + s;
             if (!in.text.empty()) out += (in.symbols.empty() ? " " : " : ") + in.text;
-            if ((in.symbols.empty() && in.text.empty()) || in.op == Op::VariablePush || in.op == Op::LocalDefine) {
+            if ((in.symbols.empty() && in.text.empty()) || in.op == Op::VariablePush || in.op == Op::VariableEval || in.op == Op::LocalDefine) {
                 std::snprintf(b, sizeof b, " %u", in.value);
                 out += b;
             }

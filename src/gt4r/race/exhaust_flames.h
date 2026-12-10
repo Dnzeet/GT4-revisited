@@ -28,6 +28,7 @@ public:
         float size = 0; // 0.8 .. 1.2
         float roll = 0; // degrees about its axis
         float rate = 0; // of its life a second
+        float strength = -1.0f; // pop strength 0..1 (-1: non-pop)
         bool on = false;
     };
     static constexpr float kStep = 1.0f / 60;

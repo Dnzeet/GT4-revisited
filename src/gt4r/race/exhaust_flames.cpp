@@ -76,6 +76,7 @@ void ExhaustFlames::step(float strength, float seconds) {
             f.t = -f.rate * (flame_random(seed_) * 0.02f + 0.01f);
             f.roll = flame_random(seed_) * 360.0f;
             f.size = flame_random(seed_) * 0.4f + 0.8f;
+            f.strength = -1.0f;
             started_ = true;
         }
     }
@@ -96,6 +97,7 @@ void ExhaustFlames::trigger_flame(float rate_min, float rate_max, float size_min
         f.t = stagger ? -f.rate * (flame_random(seed_) * 0.025f) : 0.0f;
         f.roll = flame_random(seed_) * 360.0f;
         f.size = size_min + flame_random(seed_) * (size_max - size_min);
+        f.strength = -1.0f;
         any = true;
     }
     if (any) started_ = true;
@@ -121,6 +123,7 @@ bool ExhaustFlames::trigger_pop(float strength, float twin) {
         f.t = -f.rate * delay;
         f.roll = flame_random(seed_) * 360.0f;
         f.size = (0.70f + 0.35f * s) + flame_random(seed_) * (0.20f + 0.15f * s);
+        f.strength = s;
     };
     light(first, 0.0f);
     started_ = true;
@@ -248,8 +251,9 @@ void ExhaustFlameLook::add_flame_items(std::vector<render::DrawItem>& items, con
         z = ends[i].dir;
         const RVec y = render::cross(z, x);
         const float s = size_[0] * f.size;
+        const float stretch = f.strength >= 0.0f ? 0.75f + 0.5f * f.strength : 1.0f;
         const Mat4 m = body * columns(x, y, z, ends[i].pos) * render::rotate_z(f.roll * (3.14159265f / 180)) *
-                       render::scale({s * scale.width, s * scale.width, s * scale.length});
+                       render::scale({s * scale.width, s * scale.width, s * scale.length * stretch});
         items.push_back({g, m, 0});
     }
 }

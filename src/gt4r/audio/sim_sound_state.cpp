@@ -119,7 +119,9 @@ CarSoundState sound_state(const sim::Session& session, size_t i, const RaceSound
     s.shift_ending = c.shift_lockout == 11;
     s.rpm_ratio = s.rpm / std::max(float(c.p.e.rev_limit), 1000.0f);
     s.shift_flame = s.shift_ending && s.pedal_throttle > 0.9f;
-    if (tables) s.afterfire_chance = tables->afterfire_chance(session.spec(i).b(0x120), s.boosted, spec_figures(session.spec(i)).ps);
+    const float ps = spec_figures(session.spec(i)).ps;
+    s.power_ps = ps;
+    if (tables) s.afterfire_chance = tables->afterfire_chance(session.spec(i).b(0x120), s.boosted, ps);
     // The step's strongest contact as the hit sound's recorder keeps it (0x350328 from the collision
     // step), and the landings as the seam publishes them.
     if (i < session.cars().size()) {

@@ -18,7 +18,9 @@ public:
         int gear = 0;      // 0 neutral, 1+ forward
         int clutch = 1;    // 3 during shift
         bool boosted = false;
-        float chance = 0;  // car table afterfire_chance
+        float chance = 0;    // car table afterfire_chance
+        float power_ps = 0;  // peak engine power in PS (0 = unknown)
+        float intensity = 1; // 0.6 low, 1.0 normal, 1.5 high
     };
 
     struct Output {
@@ -45,8 +47,9 @@ public:
         const float target = 0.15f + 0.85f * std::clamp(in.pedal, 0.0f, 1.0f) * std::min(std::max(in.rpm, 0.0f), 1.0f);
         const float tau = target > egt_ ? 1.5f : 3.5f;
         egt_ += (target - egt_) * std::min(dt / tau, 1.0f);
-        const float heat = smooth(0.35f, 0.80f, egt_);
-        const float cap = std::clamp(std::max(in.chance, in.boosted ? 0.45f : 0.0f) / 0.75f, 0.0f, 1.0f);
+        shift_ = (1.0f - std::clamp(in.intensity, 0.5f, 1.5f)) * 0.2f;
+        float heat = readiness();
+        const float cap = chance_cap(in.chance, in.power_ps, in.boosted, in.intensity);
 
         if (in.pedal > 0.55f && in.rpm > 0.45f) loaded_ = 0.8f;
         else loaded_ = std::max(0.0f, loaded_ - dt);
@@ -86,6 +89,21 @@ public:
             }
         }
 
+        if (in.pedal > 0.8f && in.rpm > 0.96f && in.gear > 0 && in.clutch != 3 && heat > 0.3f && cap > 0.0f) {
+            limiter_time_ += dt;
+            if (limiter_time_ > 0.12f) {
+                limiter_gap_ -= dt;
+                if (limiter_gap_ <= 0.0f) {
+                    limiter_gap_ = 0.05f + randf() * 0.07f;
+                    const float s = std::clamp(heat * (0.45f + 0.55f * cap) * 0.8f, 0.0f, 1.0f);
+                    if (s > 0.15f && randf() < 0.8f && out.count < 4) out.strength[size_t(out.count++)] = s;
+                }
+            }
+        } else {
+            limiter_time_ = 0.0f;
+            limiter_gap_ = 0.0f;
+        }
+
         if (burst_left_ > 0) {
             burst_wait_ -= dt;
             if (burst_wait_ <= 0.0f) {
@@ -111,20 +129,26 @@ public:
             if (in.pedal > 0.25f || in.rpm < 0.35f || in.gear <= 0 || in.speed < 8.0f || heat < 0.08f || lift_time_ > 3.0f) {
                 lift_ = false;
             } else {
+                if (in.boosted && lift_time_ < 1.5f) {
+                    egt_ = std::max(egt_, 0.60f);
+                    heat = readiness();
+                }
                 lift_time_ += dt;
                 if (lift_wait_ > 0.0f) {
                     lift_wait_ -= dt;
                 } else {
                     lift_gap_ -= dt;
                     if (lift_gap_ <= 0.0f) {
-                        const float s = std::clamp(heat * smooth(0.40f, 0.70f, in.rpm) * (0.45f + 0.55f * cap), 0.0f, 1.0f);
+                        const float s = std::clamp(heat * smooth(0.40f, 0.70f, in.rpm) * (0.45f + 0.55f * cap) +
+                                                       (in.boosted ? 0.12f * heat * cap : 0.0f),
+                                                   0.0f, 1.0f);
                         if (s > 0.12f && (lift_first_ || randf() < 0.3f + 0.7f * s)) {
                             if (out.count < 4) out.strength[size_t(out.count++)] = s;
                             lift_first_ = false;
                             egt_ = std::min(1.0f, egt_ + (in.boosted ? 0.04f : 0.02f) * s);
                         }
                         const float r = randf();
-                        lift_gap_ = (0.06f + r * r * 0.30f) * (1.6f - 0.9f * s);
+                        lift_gap_ = (0.06f + r * r * 0.30f) * (1.6f - 0.9f * s) * (in.boosted ? 0.6f : 1.0f);
                     }
                 }
             }
@@ -138,6 +162,17 @@ public:
     float egt() const { return egt_; }
 
 private:
+    float readiness() const { return smooth(0.35f + shift_, 0.80f + shift_, egt_); }
+
+    static float chance_cap(float chance, float power_ps, bool boosted, float intensity) {
+        const float level = std::clamp(intensity, 0.5f, 1.5f);
+        if (power_ps > 0.0f && power_ps < 90.0f) return 0.0f;
+        const float by_power = power_ps > 0.0f ? smooth(90.0f, 260.0f, power_ps) : 1.0f;
+        float floor = boosted ? 0.45f * by_power : 0.0f;
+        if (level > 1.2f) floor = std::max(floor, 0.25f * by_power);
+        return std::clamp(std::max(chance, floor) * level / 0.75f, 0.0f, 1.0f);
+    }
+
     static float smooth(float a, float b, float x) {
         const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
@@ -163,7 +198,10 @@ private:
 
     uint32_t seed_ = 0x9E3779B9u;
     float egt_ = 0.15f;
+    float shift_ = 0.0f;
     float loaded_ = 0.0f;
+    float limiter_time_ = 0.0f;
+    float limiter_gap_ = 0.0f;
     int prev_clutch_ = 1;
     int prev_gear_ = 0;
     bool initialized_ = false;

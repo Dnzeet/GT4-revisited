@@ -554,6 +554,7 @@ private:
                    "original");
         config_row(app, "In-car camera", "cameras", "in_car_shake", {{"off", "Steady"}, {"on", "Shakes as the game's"}}, "on");
         config_row(app, "Backfire", "video", "backfire", {{"original", "Original"}, {"realistic", "Realistic"}, {"enhanced", "Enhanced"}, {"dramatic", "Dramatic"}}, "original");
+        config_row(app, "Realistic level", "video", "backfire_level", {{"low", "Low"}, {"normal", "Normal"}, {"high", "High"}}, "normal");
         your_cameras(app, cams);
         rows_.heading("Replays");
         const std::vector<std::pair<std::string, std::string>> drawn{{"off", "Not drawn"}, {"on", "As the game draws it"}};

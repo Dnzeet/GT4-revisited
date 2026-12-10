@@ -121,6 +121,7 @@ bool RaceSound::add_car(const std::string& label, const CarSoundFiles& files) {
     auto s = std::make_unique<CarSound>(vfs_, mixer_, &driver_, library_);
     s->set_mix(mix_);
     s->set_backfire_mode(backfire_mode_);
+    s->set_backfire_intensity(backfire_intensity_);
     s->share_banks(banks_);
     const bool ok = s->load(files);
     if (!ok) LOG_WARN("Race sound: no engine sound for %s", label.c_str());
@@ -133,6 +134,7 @@ bool RaceSound::add_car(int sound_id, int variant) {
     auto s = std::make_unique<CarSound>(vfs_, mixer_, &driver_, library_);
     s->set_mix(mix_);
     s->set_backfire_mode(backfire_mode_);
+    s->set_backfire_intensity(backfire_intensity_);
     s->share_banks(banks_);
     const bool ok = s->load(sound_id, variant);
     cars_.push_back(std::move(s));
@@ -164,6 +166,12 @@ void RaceSound::set_backfire_mode(race::BackfireMode mode) {
     if (backfire_mode_ == mode) return;
     backfire_mode_ = mode;
     for (auto& c : cars_) c->set_backfire_mode(mode);
+}
+
+void RaceSound::set_backfire_intensity(float v) {
+    if (backfire_intensity_ == v) return;
+    backfire_intensity_ = v;
+    for (auto& c : cars_) c->set_backfire_intensity(v);
 }
 
 void RaceSound::set_exhaust_count(size_t i, int n) {

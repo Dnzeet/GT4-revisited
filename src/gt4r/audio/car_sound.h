@@ -126,6 +126,7 @@ struct CarSoundState {
     // 0.1 a flame starts when a random number under 1 falls under it.
     bool shift_flame = false;
     float afterfire_chance = 0;
+    float power_ps = 0;
     int gear = 0;
     float rpm_ratio = 0;
     float pedal_throttle = 0;
@@ -223,6 +224,7 @@ public:
     // The afterfire's flames this car's steps have started (what the race draws at its exhausts).
     const race::ExhaustFlames& flames() const { return flames_; }
     void set_backfire_mode(race::BackfireMode mode) { backfire_mode_ = mode; }
+    void set_backfire_intensity(float v) { backfire_intensity_ = v; }
     void set_exhaust_count(int n) { flames_.set_slot_count(n); }
     // Back to the flame object's start (a replay of the run steps it again from the recorded inputs).
     void restart_flames() { flames_.reset(), backfire_state_ = {}, realistic_.reset(); }
@@ -268,6 +270,7 @@ private:
     int engine_level_ = 0, exhaust_level_ = 0;
     race::ExhaustFlames flames_; // the afterfire's flames: the sound's moment and what the race draws
     race::BackfireMode backfire_mode_ = race::BackfireMode::Original;
+    float backfire_intensity_ = 1.0f;
     race::RealisticBackfire realistic_;
     struct BackfireState {
         int prev_gear = 0;

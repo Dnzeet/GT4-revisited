@@ -573,15 +573,20 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
         in.clutch = car.clutch;
         in.boosted = car.boosted;
         in.chance = car.afterfire_chance;
+        in.power_ps = car.power_ps;
+        in.intensity = backfire_intensity_;
         const race::RealisticBackfire::Output out = realistic_.step(in, kDt);
+        float loud = 0.0f;
         for (int i = 0; i < out.count; ++i) {
             const float s = out.strength[size_t(i)];
+            loud = std::max(loud, s);
             flames_.trigger_pop(s, 0.15f + 0.5f * s);
         }
+        if (out.count == 0) loud = 0.6f;
         const bool flame = flames_.take_started() || car.afterfire;
         if (flame && backfire_state_.sound_cooldown <= 0.0f) {
             random_ = random_ * 1103515245u + 12345u;
-            play_once(backfire_fx_[(random_ >> 16) & 1], kBackfire, g_exhaust, at_exhaust);
+            play_once(backfire_fx_[(random_ >> 16) & 1], kBackfire * (0.5f + 0.5f * loud), g_exhaust, at_exhaust);
             backfire_state_.sound_cooldown = 0.05f;
         }
     } else {
@@ -613,7 +618,12 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
 
         flames_.step(0.0f, kDt);
 
-        float base_chance = std::max(car.afterfire_chance, car.boosted ? 0.65f : 0.35f);
+        float floor = car.boosted ? 0.65f : 0.35f;
+        if (car.power_ps > 0.0f) {
+            const float u = std::clamp((car.power_ps - 90.0f) / 170.0f, 0.0f, 1.0f);
+            floor *= u * u * (3.0f - 2.0f * u);
+        }
+        float base_chance = std::max(car.afterfire_chance, floor);
         if (dramatic) base_chance = std::min(1.0f, base_chance * 1.3f);
 
         // 1. Upshift (ignition cut / flat-shift): single sharp, high-pressure burst at shift completion.

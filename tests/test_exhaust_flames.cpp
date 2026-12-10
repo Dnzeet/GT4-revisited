@@ -192,6 +192,56 @@ TEST(realistic_backfire_model) {
     }
 }
 
+TEST(realistic_backfire_adapts) {
+    constexpr float kDt = 1.0f / 60.0f;
+    const auto sum_lift = [&](float ps, bool boosted, float chance, float intensity, float lift_seconds = 2.0f) {
+        int total = 0;
+        const int lift_steps = int(lift_seconds * 60.0f + 0.5f);
+        for (uint32_t seed = 1; seed <= 20; ++seed) {
+            race::RealisticBackfire m;
+            m.set_seed(seed);
+            race::RealisticBackfire::Input in{1.0f, 0.9f, 50.0f, 4, 1, boosted, chance, ps, intensity};
+            for (int i = 0; i < 180; ++i) m.step(in, kDt);
+            in.pedal = 0.0f;
+            for (int i = 0; i < lift_steps; ++i) total += m.step(in, kDt).count;
+        }
+        return total;
+    };
+
+    // Small cars (< 90 PS) never pop, even if boosted or at high level.
+    CHECK(sum_lift(60.0f, true, 0.5f, 1.0f) == 0);
+    CHECK(sum_lift(80.0f, true, 0.5f, 1.5f) == 0);
+
+    // Zero-chance turbo cars scale with power.
+    CHECK(sum_lift(400.0f, true, 0.0f, 1.0f) > sum_lift(150.0f, true, 0.0f, 1.0f));
+
+    // Intensity level scales pop count monotonically for 300 PS NA.
+    const int low = sum_lift(300.0f, false, 0.5f, 0.6f);
+    const int normal = sum_lift(300.0f, false, 0.5f, 1.0f);
+    const int high = sum_lift(300.0f, false, 0.5f, 1.5f);
+    CHECK(low < normal && normal < high);
+
+    // Zero-chance 300 PS NA pops only at high level; 70 PS NA stays silent even at high level.
+    CHECK(sum_lift(300.0f, false, 0.0f, 1.0f) == 0);
+    CHECK(sum_lift(300.0f, false, 0.0f, 1.5f) > 0);
+    CHECK(sum_lift(70.0f, false, 0.0f, 1.5f) == 0);
+
+    // Turbo anti-lag produces more lift-off pops than NA at equal power and chance.
+    CHECK(sum_lift(300.0f, true, 0.5f, 1.0f) > sum_lift(300.0f, false, 0.5f, 1.0f));
+
+    // Rev limiter crackle at full throttle without lifting off.
+    const auto limiter_pops = [&](float rpm, float ps) {
+        race::RealisticBackfire m;
+        race::RealisticBackfire::Input in{1.0f, rpm, 50.0f, 4, 1, true, 0.5f, ps, 1.0f};
+        int total = 0;
+        for (int i = 0; i < 180; ++i) total += m.step(in, kDt).count;
+        return total;
+    };
+    CHECK(limiter_pops(0.99f, 300.0f) > 0);
+    CHECK(limiter_pops(0.90f, 300.0f) == 0);
+    CHECK(limiter_pops(0.99f, 60.0f) == 0);
+}
+
 namespace {
 
 Disc* gt4_disc() {

@@ -1549,6 +1549,7 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
     effects_.step();
     if (camera && m.sound) {
         m.sound->set_more_cameras(m.more_cameras);
+        m.sound->set_backfire_mode(race::ExhaustFlameLook::parse_backfire_mode(gt3r::to_lower(app_.config().get("video", "backfire").value_or("original"))));
         if (live && session_) m.sound->update(*session_, *camera, target);
         else if (heard) m.sound->update(*heard, *camera, target);
         else m.sound->update(cars, *camera, target);

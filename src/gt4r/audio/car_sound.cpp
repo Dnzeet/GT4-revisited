@@ -554,11 +554,90 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
         play_once(landing_fx_, landing * gain(SoundChannel::OnBound) * kLandingGain, g_body, at_body);
     }
     // An afterfire: given, or as the car's flames start (the flame object's latch, stepped by the program's rule).
-    flames_.step(car.shift_flame ? car.afterfire_chance : 0.0f);
-    const bool flame = flames_.take_started() || car.afterfire;
-    if (flame) {
-        random_ = random_ * 1103515245u + 12345u;
-        play_once(backfire_fx_[(random_ >> 16) & 1], kBackfire, g_exhaust, at_exhaust);
+    if (backfire_mode_ == race::BackfireMode::Original) {
+        flames_.step(car.shift_flame ? car.afterfire_chance : 0.0f);
+        const bool flame = flames_.take_started() || car.afterfire;
+        if (flame) {
+            random_ = random_ * 1103515245u + 12345u;
+            play_once(backfire_fx_[(random_ >> 16) & 1], kBackfire, g_exhaust, at_exhaust);
+        }
+    } else {
+        constexpr float kDt = race::ExhaustFlames::kStep;
+        const bool dramatic = backfire_mode_ == race::BackfireMode::Dramatic;
+        BackfireState& bs = backfire_state_;
+        if (!bs.initialized) {
+            bs.prev_gear = car.gear;
+            bs.prev_pedal = car.pedal_throttle;
+            bs.initialized = true;
+        }
+        bs.overrun_timer = std::max(0.0f, bs.overrun_timer - kDt);
+        bs.downshift_timer = std::max(0.0f, bs.downshift_timer - kDt);
+        bs.pop_cooldown = std::max(0.0f, bs.pop_cooldown - kDt);
+        bs.sound_cooldown = std::max(0.0f, bs.sound_cooldown - kDt);
+
+        if (car.gear != bs.prev_gear && car.gear > 0 && bs.prev_gear > 0)
+            bs.last_shift_dir = car.gear > bs.prev_gear ? 1 : -1;
+        else if (car.gear <= 0)
+            bs.last_shift_dir = 0;
+
+        if (car.pedal_throttle > 0.55f && car.rpm_ratio > 0.45f)
+            bs.on_throttle_time = std::min(bs.on_throttle_time + kDt, 5.0f);
+        else if (car.pedal_throttle < 0.25f)
+            bs.on_throttle_time = std::max(0.0f, bs.on_throttle_time - kDt * 2.0f);
+
+        flames_.step(0.0f, kDt);
+
+        float base_chance = std::max(car.afterfire_chance, car.boosted ? 0.65f : 0.35f);
+        if (dramatic) base_chance = std::min(1.0f, base_chance * 1.3f);
+
+        // 1. Upshift (ignition cut / flat-shift): single sharp, high-pressure burst at shift completion.
+        if (car.shift_ending && bs.last_shift_dir > 0) {
+            bs.last_shift_dir = 0;
+            if (car.pedal_throttle > 0.85f && car.rpm_ratio > 0.65f && flames_.next_random() < base_chance)
+                flames_.trigger_flame(7.5f, 10.5f, 0.95f, 1.35f, false);
+        }
+
+        // 2. Downshift (rev-match / engine braking): crackling multi-pop burst when dropping gears at high revs.
+        if (car.gear > 0 && car.gear < bs.prev_gear && car.rpm_ratio > 0.52f && car.speed > 10.0f) {
+            bs.last_shift_dir = 0;
+            if (flames_.next_random() < std::min(1.0f, base_chance * 1.15f)) {
+                bs.downshift_timer = dramatic ? 0.35f : 0.22f;
+                flames_.trigger_flame(6.0f, 8.5f, 0.75f, 1.15f, true);
+                bs.pop_cooldown = 0.07f;
+            }
+        }
+
+        // 3. Lift-off / deceleration overrun: sustained flame spitting after high-load, high-RPM driving.
+        if (bs.on_throttle_time > 0.35f && bs.prev_pedal > 0.55f && car.pedal_throttle < 0.12f && car.rpm_ratio > 0.65f && car.speed > 18.0f &&
+            car.gear > 0) {
+            if (flames_.next_random() < std::min(1.0f, base_chance * (car.boosted ? 1.25f : 0.95f))) {
+                const float high = std::clamp((car.rpm_ratio - 0.65f) / 0.35f, 0.0f, 1.0f);
+                bs.overrun_timer = (dramatic ? 0.95f : 0.60f) + (dramatic ? 0.85f : 0.50f) * high;
+                bs.on_throttle_time = 0.0f;
+            }
+        }
+
+        if (car.pedal_throttle > 0.25f || car.rpm_ratio < 0.40f || car.gear <= 0)
+            bs.overrun_timer = bs.downshift_timer = 0.0f;
+
+        if ((bs.overrun_timer > 0.0f || bs.downshift_timer > 0.0f) && bs.pop_cooldown <= 0.0f) {
+            const float p = bs.overrun_timer > 0.0f ? (dramatic ? 0.80f : 0.55f) : (dramatic ? 0.85f : 0.65f);
+            if (flames_.next_random() < p) {
+                flames_.trigger_flame(4.2f, 6.8f, 0.85f, 1.30f, true);
+                bs.pop_cooldown = (dramatic ? 0.06f : 0.09f) + flames_.next_random() * 0.04f;
+            } else {
+                bs.pop_cooldown = 0.05f;
+            }
+        }
+
+        const bool flame = flames_.take_started() || car.afterfire;
+        if (flame && bs.sound_cooldown <= 0.0f) {
+            random_ = random_ * 1103515245u + 12345u;
+            play_once(backfire_fx_[(random_ >> 16) & 1], kBackfire, g_exhaust, at_exhaust);
+            bs.sound_cooldown = 0.08f;
+        }
+        bs.prev_gear = car.gear;
+        bs.prev_pedal = car.pedal_throttle;
     }
 }
 

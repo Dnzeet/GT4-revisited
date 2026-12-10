@@ -125,6 +125,11 @@ struct CarSoundState {
     // 0.1 a flame starts when a random number under 1 falls under it.
     bool shift_flame = false;
     float afterfire_chance = 0;
+    int gear = 0;
+    float rpm_ratio = 0;
+    float pedal_throttle = 0;
+    bool boosted = false;
+    bool shift_ending = false;
     float contact = 0;                  // the strongest contact this step, 0..1 (under 0.2: none)
     int contact_kind = 0;               // 0, 1, 2: which of the three contact sounds
     std::array<WheelSoundState, 4> wheels{}; // front left, front right, rear left, rear right
@@ -216,8 +221,9 @@ public:
     const Report& report() const { return report_; }
     // The afterfire's flames this car's steps have started (what the race draws at its exhausts).
     const race::ExhaustFlames& flames() const { return flames_; }
+    void set_backfire_mode(race::BackfireMode mode) { backfire_mode_ = mode; }
     // Back to the flame object's start (a replay of the run steps it again from the recorded inputs).
-    void restart_flames() { flames_.reset(); }
+    void restart_flames() { flames_.reset(), backfire_state_ = {}; }
     // The three layer players: the engine's, the exhaust's, the wind's.
     const LayerPlayer& engine() const { return engine_; }
     const LayerPlayer& exhaust() const { return exhaust_; }
@@ -259,6 +265,18 @@ private:
     bool wind_tried_ = false, resolved_ = false;
     int engine_level_ = 0, exhaust_level_ = 0;
     race::ExhaustFlames flames_; // the afterfire's flames: the sound's moment and what the race draws
+    race::BackfireMode backfire_mode_ = race::BackfireMode::Original;
+    struct BackfireState {
+        int prev_gear = 0;
+        int last_shift_dir = 0; // +1 upshift, -1 downshift
+        float prev_pedal = 0;
+        float on_throttle_time = 0;
+        float overrun_timer = 0;
+        float downshift_timer = 0;
+        float pop_cooldown = 0;
+        float sound_cooldown = 0;
+        bool initialized = false;
+    } backfire_state_{};
     u32 random_ = 0x2545F491;
     int heart_count_ = 0;
     float heart_phase_ = 0; // the heartbeat's phase (car + 0x788 for a car of category 3)

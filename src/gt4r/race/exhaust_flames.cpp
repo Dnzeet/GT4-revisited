@@ -87,6 +87,20 @@ bool ExhaustFlames::take_started() {
     return s;
 }
 
+void ExhaustFlames::trigger_flame(float rate_min, float rate_max, float size_min, float size_max, bool stagger) {
+    bool any = false;
+    for (Flame& f : flames_) {
+        if (f.on) continue;
+        f.on = true;
+        f.rate = rate_min + flame_random(seed_) * (rate_max - rate_min);
+        f.t = stagger ? -f.rate * (flame_random(seed_) * 0.025f) : 0.0f;
+        f.roll = flame_random(seed_) * 360.0f;
+        f.size = size_min + flame_random(seed_) * (size_max - size_min);
+        any = true;
+    }
+    if (any) started_ = true;
+}
+
 bool ExhaustFlames::showing() const {
     for (const Flame& f : flames_)
         if (f.t > 0) return true;
@@ -163,9 +177,18 @@ ExhaustFlameLook::ExhaustFlameLook(render::GpuContext& ctx, ByteSpan set, ByteSp
 
 ExhaustFlameLook::~ExhaustFlameLook() = default;
 
+BackfireMode ExhaustFlameLook::parse_backfire_mode(std::string_view value) {
+    if (value == "enhanced") return BackfireMode::Enhanced;
+    if (value == "dramatic") return BackfireMode::Dramatic;
+    return BackfireMode::Original;
+}
+
 ExhaustFlameLook::BackfireScale ExhaustFlameLook::parse_backfire(std::string_view value) {
-    if (value == "enhanced") return {1.2f, 1.65f, 1.5f};
-    if (value == "dramatic") return {1.45f, 2.35f, 2.1f};
+    switch (parse_backfire_mode(value)) {
+    case BackfireMode::Enhanced: return {1.2f, 1.65f, 1.5f};
+    case BackfireMode::Dramatic: return {1.45f, 2.35f, 2.1f};
+    case BackfireMode::Original: return {};
+    }
     return {};
 }
 

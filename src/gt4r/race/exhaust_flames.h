@@ -35,6 +35,9 @@ public:
     void reset();
     // One step with the flame's strength (the car's chance at the end of a shift at full throttle, else 0).
     void step(float strength, float seconds = kStep);
+    // Start a flame burst directly (used by modern upshift/downshift/overrun backfire modes).
+    void trigger_flame(float rate_min, float rate_max, float size_min, float size_max, bool stagger = false);
+    float next_random() { return flame_random(seed_); }
     // Whether flames started since the last call (the sound's latch; cleared here).
     bool take_started();
     const std::array<Flame, 4>& flames() const { return flames_; }
@@ -55,6 +58,8 @@ struct ExhaustEnd {
 };
 std::vector<ExhaustEnd> read_exhaust_ends(ByteSpan car_file);
 
+enum class BackfireMode : u8 { Original, Enhanced, Dramatic };
+
 struct BackfireScale {
     float width = 1.0f;
     float length = 1.0f;
@@ -64,6 +69,7 @@ struct BackfireScale {
 class ExhaustFlameLook {
 public:
     using BackfireScale = gt4r::race::BackfireScale;
+    static BackfireMode parse_backfire_mode(std::string_view value);
     static BackfireScale parse_backfire(std::string_view value);
 
     // `set`: race/after_fire.mdl; `env0`: the course's environment block (its flame color and sizes). Throws FormatError.

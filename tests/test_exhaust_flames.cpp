@@ -68,6 +68,10 @@ TEST(exhaust_flames_rule) {
 
 TEST(exhaust_flames_backfire_scale) {
     using Scale = race::ExhaustFlameLook::BackfireScale;
+    CHECK(race::ExhaustFlameLook::parse_backfire_mode("original") == race::BackfireMode::Original);
+    CHECK(race::ExhaustFlameLook::parse_backfire_mode("enhanced") == race::BackfireMode::Enhanced);
+    CHECK(race::ExhaustFlameLook::parse_backfire_mode("dramatic") == race::BackfireMode::Dramatic);
+    CHECK(race::ExhaustFlameLook::parse_backfire_mode("unknown") == race::BackfireMode::Original);
     const Scale orig = race::ExhaustFlameLook::parse_backfire("original");
     CHECK(orig.width == 1.0f && orig.length == 1.0f && orig.glow == 1.0f);
     const Scale enh = race::ExhaustFlameLook::parse_backfire("enhanced");
@@ -76,6 +80,11 @@ TEST(exhaust_flames_backfire_scale) {
     CHECK(dram.width > enh.width && dram.length > enh.length && dram.glow > enh.glow);
     const Scale fallback = race::ExhaustFlameLook::parse_backfire("unknown");
     CHECK(fallback.width == 1.0f && fallback.length == 1.0f && fallback.glow == 1.0f);
+
+    race::ExhaustFlames f;
+    f.trigger_flame(5.0f, 7.0f, 0.9f, 1.2f, false);
+    CHECK(f.take_started());
+    CHECK(f.showing());
 }
 
 namespace {

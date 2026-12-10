@@ -87,6 +87,7 @@ public:
     CarSound& car(size_t i) { return *cars_[i]; }
     // Car i's afterfire flames (null without the car): heard and drawn as one.
     const race::ExhaustFlames* flames(size_t i) const { return i < cars_.size() ? &cars_[i]->flames() : nullptr; }
+    void set_backfire_mode(race::BackfireMode mode);
 
     // The course's ambience emitters (its CRSS section) and road (for the tunnels and the gates).
     void set_course(ByteSpan crss, std::shared_ptr<const course::Runway> road);
@@ -214,6 +215,7 @@ private:
     Held ambience_[CourseSound::kChannels], tunnel_[4], heri_, refueling_;
     std::vector<SoundListener> more_cameras_;
     bool helicopter_ = false, refueling_on_ = false, paused_ = false, music_held_ = false, racing_ = false, started_ = false;
+    race::BackfireMode backfire_mode_ = race::BackfireMode::Original;
     float fade_ = 0, fade_target_ = 1, fade_step_ = 1.0f / 18.0f;
     RaceSong song_;       // the racing song last started
     RaceSong first_song_; // the race's first racing song (a replay plays it again)

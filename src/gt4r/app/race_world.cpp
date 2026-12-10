@@ -375,7 +375,7 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             if (setup.drivers && car::CarFile::is_car(*file) && !car::CarFile::parse(*file).driver) try {
                     // A car without a driver of its own: a character file by its cockpit kind (0x3B5438).
                     const race::CockpitBytes cp = race::read_cockpit_bytes(*file);
-                    const std::string path = race::character_driver_file(cp.kind, cp.co_driver, int(index));
+                    const std::string path = race::character_driver_file(cp.kind, cp.co_driver, race::kCharacterFigure);
                     if (!path.empty()) {
                         auto [it, fresh] = character_files.try_emplace(path);
                         if (fresh) it->second = app.vfs()->read(path);

@@ -1,0 +1,51 @@
+# Reverts one or more commits of the branch it is run on (a new commit that undoes them), and pushes.
+# Run it from the Actions tab: "Revert commit" -> "Run workflow", on the branch to fix. Leave dry_run on first:
+# it shows what would change and pushes nothing.
+name: Revert commit
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit SHA(s) to revert, separated by spaces, newest first"
+        required: true
+        type: string
+      dry_run:
+        description: "Only show what would change (push nothing)"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  revert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Revert
+        env:
+          SHAS: ${{ inputs.sha }}
+          DRY: ${{ inputs.dry_run }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for sha in $SHAS; do
+            git cat-file -e "$sha^{commit}" || { echo "No such commit: $sha"; exit 1; }
+            echo "== Will revert:"; git show --stat --format='%h %s' "$sha"
+          done
+          START=$(git rev-parse HEAD)
+          git revert --no-edit $SHAS
+          echo "== Net change of the revert:"
+          git diff --stat "$START" HEAD
+          if [ "$DRY" = "true" ]; then
+            echo "Dry run: nothing pushed."
+          else
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi

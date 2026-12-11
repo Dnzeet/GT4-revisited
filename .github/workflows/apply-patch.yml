@@ -1,0 +1,49 @@
+# Applies (or reverts) a patch file that is already in the repo, then commits the result and removes the patch file.
+# Run it from the Actions tab: "Apply patch" -> "Run workflow".
+name: Apply patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      patch:
+        description: "Path of the patch file in the repo, e.g. patches/gt4-turbo-flutter-v6.patch"
+        required: true
+        type: string
+      reverse:
+        description: "Revert the patch (git apply -R)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the patch fits
+        env:
+          PATCH: ${{ inputs.patch }}
+          REVERSE: ${{ inputs.reverse }}
+        run: |
+          set -e
+          test -f "$PATCH" || { echo "No such file: $PATCH"; exit 1; }
+          if [ "$REVERSE" = "true" ]; then git apply -R --check -v "$PATCH"; else git apply --check -v "$PATCH"; fi
+
+      - name: Apply, commit and push
+        env:
+          PATCH: ${{ inputs.patch }}
+          REVERSE: ${{ inputs.reverse }}
+        run: |
+          set -e
+          if [ "$REVERSE" = "true" ]; then git apply -R "$PATCH"; else git apply "$PATCH"; fi
+          git rm -q --cached "$PATCH" 2>/dev/null || true
+          rm -f "$PATCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "$([ "$REVERSE" = "true" ] && echo Revert || echo Apply) patch $(basename "$PATCH")"
+          git push

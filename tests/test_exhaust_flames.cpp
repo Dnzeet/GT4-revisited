@@ -279,6 +279,42 @@ TEST(realistic_backfire_power_and_revs) {
     CHECK(limiter_count(7000.0f) > limiter_count(5500.0f));
 }
 
+TEST(realistic_backfire_swinging_limiter) {
+    constexpr float kDt = 1.0f / 60.0f;
+    int total = 0;
+    int while_cutting = 0;
+    int below_limit_no_cut = 0;
+    for (uint32_t seed = 1; seed <= 20; ++seed) {
+        race::RealisticBackfire m;
+        m.set_seed(seed);
+        float rpm = 0.93f;
+        bool limiter = false;
+        for (int i = 0; i < 360; ++i) {
+            if (!limiter) {
+                rpm += 0.07f / 9.0f;
+                if (rpm >= 1.0f) {
+                    rpm = 1.0f;
+                    limiter = true;
+                }
+            } else {
+                rpm -= 0.07f / 6.0f;
+                if (rpm <= 0.93f) {
+                    rpm = 0.93f;
+                    limiter = false;
+                }
+            }
+            race::RealisticBackfire::Input in{1.0f, rpm, 0.0f, 1, 1, false, 0.5f, 300.0f, 7000.0f, 1.5f, limiter};
+            const int c = m.step(in, kDt).count;
+            total += c;
+            if (limiter) while_cutting += c;
+            if (!limiter && rpm < 0.96f) below_limit_no_cut += c;
+        }
+    }
+    CHECK(total > 0);
+    CHECK(while_cutting * 2 >= total);
+    CHECK(below_limit_no_cut == 0);
+}
+
 namespace {
 
 Disc* gt4_disc() {

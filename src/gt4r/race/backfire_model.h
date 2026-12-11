@@ -22,6 +22,7 @@ public:
         float power_ps = 0;  // peak engine power in PS (0 = unknown)
         float rev_limit_rpm = 0; // engine rev limit in RPM (0 = unknown)
         float intensity = 1; // 0.6 low, 1.0 normal, 1.5 high
+        bool limiter = false; // the rev limiter is cutting the engine
     };
 
     struct Output {
@@ -93,11 +94,16 @@ public:
             }
         }
 
-        if (in.pedal > 0.8f && in.rpm > 0.96f && in.gear > 0 && in.clutch != 3 && heat > 0.3f && cap > 0.0f) {
+        // The game's limiter engages at the rev limit and cuts out 500 rpm below it, so RPM swings when held
+        // on the limiter; keep the limiter state for 0.3 s across the swing and fire pops while cutting or at the limit.
+        const bool at_limit = in.limiter || in.rpm > 0.96f;
+        if (in.pedal > 0.8f && at_limit) limiter_hold_ = 0.3f;
+        else limiter_hold_ = std::max(0.0f, limiter_hold_ - dt);
+        if (limiter_hold_ > 0.0f && in.pedal > 0.8f && in.gear > 0 && in.clutch != 3 && heat > 0.3f && cap > 0.0f) {
             limiter_time_ += dt;
             if (limiter_time_ > 0.12f) {
-                limiter_gap_ -= dt;
-                if (limiter_gap_ <= 0.0f) {
+                if (at_limit) limiter_gap_ -= dt;
+                if (limiter_gap_ <= 0.0f && at_limit) {
                     limiter_gap_ = (0.05f + randf() * 0.07f) * rev_k;
                     const float s = std::clamp(heat * (0.45f + 0.55f * cap) * 0.8f, 0.0f, 1.0f);
                     if (s > 0.15f && randf() < 0.8f && out.count < 4) out.strength[size_t(out.count++)] = s;
@@ -205,6 +211,7 @@ private:
     float egt_ = 0.15f;
     float shift_ = 0.0f;
     float loaded_ = 0.0f;
+    float limiter_hold_ = 0.0f;
     float limiter_time_ = 0.0f;
     float limiter_gap_ = 0.0f;
     int prev_clutch_ = 1;

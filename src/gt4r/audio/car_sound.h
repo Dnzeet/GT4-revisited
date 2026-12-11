@@ -128,6 +128,7 @@ struct CarSoundState {
     float afterfire_chance = 0;
     float power_ps = 0;
     float rev_limit_rpm = 0;
+    bool rev_limiter = false; // the rev limiter is cutting the engine
     int gear = 0;
     float rpm_ratio = 0;
     float pedal_throttle = 0;

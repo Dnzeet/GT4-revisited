@@ -575,6 +575,7 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
         in.chance = car.afterfire_chance;
         in.power_ps = car.power_ps;
         in.rev_limit_rpm = car.rev_limit_rpm;
+        in.limiter = car.rev_limiter;
         in.intensity = kBackfireLevel;
         const race::RealisticBackfire::Output out = realistic_.step(in, kDt);
         float loud = 0.0f;

@@ -6,8 +6,11 @@
 #include "gt4r/formats/model/mdls.h"
 #include "gt4r/race/backfire_model.h"
 #include "gt4r/race/exhaust_flames.h"
+#include "gt4r/race/turbo_flutter.h"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 using namespace gt4r;
 
@@ -313,6 +316,82 @@ TEST(realistic_backfire_swinging_limiter) {
     CHECK(total > 0);
     CHECK(while_cutting * 2 >= total);
     CHECK(below_limit_no_cut == 0);
+}
+
+TEST(turbo_flutter) {
+    constexpr float kDt = 1.0f / 60.0f;
+
+    // Abrupt lift after 1 s full throttle at spool 1.0, 400 PS turbo.
+    {
+        race::TurboFlutter f;
+        for (int i = 0; i < 60; ++i) CHECK(!f.step({1.0f, 1.0f, true, 400.0f}, kDt).active);
+        std::vector<float> levels;
+        for (int i = 0; i < 90; ++i) {
+            const float spool = std::max(0.2f, 1.0f - float(i) * 0.04f);
+            const auto o = f.step({0.0f, spool, true, 400.0f}, kDt);
+            if (!o.active) break;
+            CHECK(o.level_mul >= 0.2f && o.level_mul <= 1.0f);
+            levels.push_back(o.level_mul);
+        }
+        const float active_seconds = float(levels.size()) * kDt;
+        CHECK(active_seconds >= 0.3f && active_seconds <= 1.0f);
+        const float min_level = *std::min_element(levels.begin(), levels.end());
+        CHECK(min_level < 0.7f);
+
+        auto count_dips = [](const float* data, size_t n) {
+            int dips = 0;
+            for (size_t i = 1; i + 1 < n; ++i)
+                if (data[i] < data[i - 1] && data[i] <= data[i + 1]) ++dips;
+            return dips;
+        };
+        const size_t half = levels.size() / 2;
+        CHECK(count_dips(levels.data(), half) >= count_dips(levels.data() + half, levels.size() - half));
+    }
+
+    // Lower spool (0.6) and power (150 PS) stays active for a shorter time.
+    const auto active_steps = [&](float spool, float ps, bool turbo) {
+        race::TurboFlutter f;
+        for (int i = 0; i < 60; ++i) f.step({1.0f, spool, turbo, ps}, kDt);
+        int n = 0;
+        for (int i = 0; i < 90; ++i) {
+            const float s = std::max(0.1f, spool - float(i) * 0.04f);
+            if (!f.step({0.0f, s, turbo, ps}, kDt).active) break;
+            ++n;
+        }
+        return n;
+    };
+    const int full_steps = active_steps(1.0f, 400.0f, true);
+    const int mild_steps = active_steps(0.6f, 150.0f, true);
+    CHECK(mild_steps > 0 && mild_steps < full_steps);
+
+    // Inactive for NA, low spool (0.3), small car (60 PS), and slow lift (2 s).
+    CHECK(active_steps(1.0f, 400.0f, false) == 0);
+    CHECK(active_steps(0.3f, 400.0f, true) == 0);
+    CHECK(active_steps(1.0f, 60.0f, true) == 0);
+    {
+        race::TurboFlutter f;
+        for (int i = 0; i < 60; ++i) f.step({1.0f, 1.0f, true, 400.0f}, kDt);
+        int n = 0;
+        for (int i = 1; i <= 120; ++i) {
+            if (f.step({1.0f - float(i) / 120.0f, 1.0f, true, 400.0f}, kDt).active) ++n;
+        }
+        CHECK(n == 0);
+    }
+
+    // Re-applying throttle (0.8) ends flutter immediately with default output.
+    {
+        race::TurboFlutter f;
+        for (int i = 0; i < 60; ++i) f.step({1.0f, 1.0f, true, 400.0f}, kDt);
+        CHECK(f.step({0.0f, 1.0f, true, 400.0f}, kDt).active);
+        const auto o = f.step({0.8f, 0.5f, true, 400.0f}, kDt);
+        CHECK(!o.active && o.spool_hold == 0.0f && o.level_mul == 1.0f && o.pitch_mul == 1.0f);
+    }
+
+    // Constant half throttle (0.5) never activates flutter.
+    {
+        race::TurboFlutter f;
+        for (int i = 0; i < 180; ++i) CHECK(!f.step({0.5f, 1.0f, true, 400.0f}, kDt).active);
+    }
 }
 
 namespace {

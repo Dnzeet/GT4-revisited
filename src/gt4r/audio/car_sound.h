@@ -27,6 +27,7 @@
 #include "gt4r/audio/sound_library.h"
 #include "gt4r/race/backfire_model.h"
 #include "gt4r/race/exhaust_flames.h"
+#include "gt4r/race/turbo_flutter.h"
 #include "gt4r/race/simulation.h"
 
 #include <array>
@@ -228,7 +229,7 @@ public:
     void set_backfire_mode(race::BackfireMode mode) { backfire_mode_ = mode; }
     void set_exhaust_count(int n) { flames_.set_slot_count(n); }
     // Back to the flame object's start (a replay of the run steps it again from the recorded inputs).
-    void restart_flames() { flames_.reset(), backfire_state_ = {}, realistic_.reset(); }
+    void restart_flames() { flames_.reset(), backfire_state_ = {}, realistic_.reset(), flutter_.reset(); }
     // The three layer players: the engine's, the exhaust's, the wind's.
     const LayerPlayer& engine() const { return engine_; }
     const LayerPlayer& exhaust() const { return exhaust_; }
@@ -272,6 +273,7 @@ private:
     race::ExhaustFlames flames_; // the afterfire's flames: the sound's moment and what the race draws
     race::BackfireMode backfire_mode_ = race::BackfireMode::Original;
     race::RealisticBackfire realistic_;
+    race::TurboFlutter flutter_;
     struct BackfireState {
         int prev_gear = 0;
         int last_shift_dir = 0; // +1 upshift, -1 downshift

@@ -454,7 +454,19 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
 
     // The turbo's spool and the gearbox's whine, at the engine.
     report_.turbine = g_engine * gain(SoundChannel::Turbine) * float(car.live ? car.turbine_level : 0) / 128.0f;
-    send(turbine_, turbine_fx_, report_.turbine, at_engine, float(car.turbine_pitch) / 6144.0f);
+    float turbine_pitch = float(car.turbine_pitch) / 6144.0f;
+    if (backfire_mode_ == race::BackfireMode::Realistic) {
+        const race::TurboFlutter::Input fi{car.pedal_throttle, float(car.live ? car.turbine_level : 0) / 128.0f,
+                                           car.live && car.boosted && files_.turbo, car.power_ps};
+        const race::TurboFlutter::Output fo = flutter_.step(fi, race::ExhaustFlames::kStep);
+        if (fo.active) {
+            report_.turbine = std::max(report_.turbine, g_engine * gain(SoundChannel::Turbine) * fo.spool_hold) * fo.level_mul;
+            turbine_pitch *= fo.pitch_mul;
+        }
+    } else if (flutter_.active()) {
+        flutter_.reset();
+    }
+    send(turbine_, turbine_fx_, report_.turbine, at_engine, turbine_pitch);
     {
         float level = 0, pitch = 1.0f;
         if (car.live && car.whine_given) {

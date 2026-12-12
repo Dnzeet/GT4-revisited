@@ -1,5 +1,6 @@
 # Upload a .patch file to the repo root (Add file -> Upload files) and it is applied, committed and removed by itself.
-# A file named revert-*.patch is applied in reverse (an undo). Nothing to run by hand.
+# A file named revert-*.patch is applied in reverse (an undo). Only patch files added by the push are used, so an old
+# patch left in the repo is ignored. Nothing to run by hand.
 name: Apply patch
 
 on:
@@ -18,18 +19,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Apply the patch, commit and push
+      - name: Apply the new patch, commit and push
         env:
           BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
           set -e
-          shopt -s nullglob
-          files=(*.patch)
-          if [ ${#files[@]} -eq 0 ]; then echo "No patch in the repo root."; exit 0; fi
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            mapfile -t files < <(ls -1 *.patch 2>/dev/null || true)
+          else
+            mapfile -t files < <(git diff --name-only --diff-filter=A "$BEFORE" "$SHA" -- '*.patch' | grep -v / || true)
+          fi
+          if [ ${#files[@]} -eq 0 ]; then echo "No new patch in the repo root."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          applied=()
           for p in "${files[@]}"; do
+            [ -f "$p" ] || continue
             mode=""
             case "$p" in revert-*) mode="-R" ;; esac
             echo "== $p ${mode:+(reverse)}"
@@ -39,7 +49,9 @@ jobs:
             fi
             git apply $mode "$p"
             rm -f "$p"
+            applied+=("$p")
           done
+          if [ ${#applied[@]} -eq 0 ]; then echo "Nothing to apply."; exit 0; fi
           git add -A
-          git commit -m "Apply patch: ${files[*]}"
+          git commit -m "Apply patch: ${applied[*]}"
           git push origin "HEAD:refs/heads/$BRANCH"

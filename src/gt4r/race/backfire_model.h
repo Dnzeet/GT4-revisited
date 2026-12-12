@@ -14,6 +14,13 @@ public:
     // Held on the limiter at or above this speed (m/s, about 150 km/h) in this gear or higher counts as a top speed.
     static constexpr float kCruiseSpeed = 42.0f;
     static constexpr int kCruiseGear = 4;
+    // Deceleration pops are for a sudden lift-off from a hard, high-revving drive and for an aggressive downshift only: a
+    // hard drive is the pedal past kHardPedal at revs past kHardRpm, a lift-off needs revs above kLiftRpm, and a downshift
+    // revs above kDownshiftRpm (before or after the shift). An easy lift or an easy downshift at low revs pops nothing.
+    static constexpr float kHardPedal = 0.80f;
+    static constexpr float kHardRpm = 0.65f;
+    static constexpr float kLiftRpm = 0.70f;
+    static constexpr float kDownshiftRpm = 0.70f;
 
     struct Input {
         float pedal = 0;   // 0..1 driver throttle
@@ -62,7 +69,7 @@ public:
         float heat = readiness();
         const float cap = chance_cap(in.chance, in.power_ps, in.boosted, in.intensity);
 
-        if (in.pedal > 0.55f && in.rpm > 0.45f) loaded_ = 0.8f;
+        if (in.pedal > kHardPedal && in.rpm > kHardRpm) loaded_ = 0.7f;
         else loaded_ = std::max(0.0f, loaded_ - dt);
 
         if (in.clutch == 3 && prev_clutch_ != 3) {
@@ -88,8 +95,8 @@ public:
                     }
                 }
             } else {
-                if (in.pedal < 0.35f && in.rpm > 0.50f && in.speed > 10.0f) {
-                    const float rf = smooth(0.50f, 0.90f, in.rpm);
+                if (in.pedal < 0.35f && r_ref > kDownshiftRpm && in.speed > 15.0f) {
+                    const float rf = smooth(0.65f, 0.95f, r_ref);
                     const float prob = std::clamp(cap * heat * (0.5f + 0.5f * rf) * 1.1f, 0.0f, 1.0f);
                     if (randf() < prob) {
                         const int n = 2 + std::min(2, int(randf() * 3.0f));
@@ -144,7 +151,7 @@ public:
 
         if (loaded_ > 0.0f && in.pedal < 0.18f) {
             loaded_ = 0.0f;
-            if (!lift_ && in.rpm > 0.55f && in.speed > 15.0f && in.gear > 0 && heat > 0.25f && cap > 0.0f) {
+            if (!lift_ && in.rpm > kLiftRpm && in.speed > 15.0f && in.gear > 0 && heat > 0.25f && cap > 0.0f) {
                 lift_ = true;
                 lift_wait_ = 0.08f + randf() * 0.07f;
                 lift_gap_ = 0.0f;
@@ -154,7 +161,7 @@ public:
         }
 
         if (lift_) {
-            if (in.pedal > 0.25f || in.rpm < 0.35f || in.gear <= 0 || in.speed < 8.0f || heat < 0.08f || lift_time_ > 3.0f) {
+            if (in.pedal > 0.25f || in.rpm < 0.45f || in.gear <= 0 || in.speed < 8.0f || heat < 0.08f || lift_time_ > 3.0f) {
                 lift_ = false;
             } else {
                 if (in.boosted && lift_time_ < 1.5f) {
@@ -167,7 +174,7 @@ public:
                 } else {
                     lift_gap_ -= dt;
                     if (lift_gap_ <= 0.0f) {
-                        const float s = std::clamp(heat * smooth(0.40f, 0.70f, in.rpm) * (0.45f + 0.55f * cap) +
+                        const float s = std::clamp(heat * smooth(0.55f, 0.90f, in.rpm) * (0.45f + 0.55f * cap) +
                                                        (in.boosted ? 0.12f * heat * cap : 0.0f),
                                                    0.0f, 1.0f);
                         if (s > 0.12f && (lift_first_ || randf() < 0.3f + 0.7f * s)) {

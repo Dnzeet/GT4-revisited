@@ -1,0 +1,473 @@
+--- a/src/gt4r/race/backfire_model.h
++++ b/src/gt4r/race/backfire_model.h
+@@ -11,6 +11,10 @@
+ 
+ class RealisticBackfire {
+ public:
++    // Held on the limiter at or above this speed (m/s, about 150 km/h) in this gear or higher counts as a top speed.
++    static constexpr float kCruiseSpeed = 42.0f;
++    static constexpr int kCruiseGear = 4;
++
+     struct Input {
+         float pedal = 0;   // 0..1 driver throttle
+         float rpm = 0;     // rpm / rev_limit
+@@ -28,6 +32,8 @@
+     struct Output {
+         int count = 0;
+         std::array<float, 4> strength{};
++        int flickers = 0;           // thin tip flames with no pop (held on the limiter at a top speed)
++        float flicker_strength = 0; // 0..1
+     };
+ 
+     void reset() {
+@@ -104,9 +110,21 @@
+             if (limiter_time_ > 0.12f) {
+                 if (at_limit) limiter_gap_ -= dt;
+                 if (limiter_gap_ <= 0.0f && at_limit) {
+-                    limiter_gap_ = (0.05f + randf() * 0.07f) * rev_k;
+-                    const float s = std::clamp(heat * (0.45f + 0.55f * cap) * 0.8f, 0.0f, 1.0f);
+-                    if (s > 0.15f && randf() < 0.8f && out.count < 4) out.strength[size_t(out.count++)] = s;
++                    if (in.speed >= kCruiseSpeed && in.gear >= kCruiseGear) {
++                        // Held on the limiter at a top speed (a straight, a high gear): no pops, a thin flame flickers at the
++                        // tip now and then, with uneven gaps.
++                        const float r = randf();
++                        limiter_gap_ = (0.09f + r * randf() * 0.20f) * rev_k;
++                        const float s = std::clamp(heat * (0.5f + 0.5f * cap), 0.0f, 1.0f);
++                        if (s > 0.15f && randf() < 0.75f) {
++                            out.flickers = 1;
++                            out.flicker_strength = s;
++                        }
++                    } else {
++                        limiter_gap_ = (0.05f + randf() * 0.07f) * rev_k;
++                        const float s = std::clamp(heat * (0.45f + 0.55f * cap) * 0.8f, 0.0f, 1.0f);
++                        if (s > 0.15f && randf() < 0.8f && out.count < 4) out.strength[size_t(out.count++)] = s;
++                    }
+                 }
+             }
+         } else {
+@@ -167,6 +185,7 @@
+         prev_clutch_ = in.clutch;
+         prev_gear_ = in.gear;
+         for (int i = 0; i < out.count; ++i) out.strength[size_t(i)] = std::clamp(out.strength[size_t(i)] * punch, 0.0f, 1.0f);
++        out.flicker_strength = std::clamp(out.flicker_strength * punch, 0.0f, 1.0f);
+         return out;
+     }
+ 
+--- a/src/gt4r/race/exhaust_flames.h
++++ b/src/gt4r/race/exhaust_flames.h
+@@ -29,6 +29,7 @@
+         float roll = 0; // degrees about its axis
+         float rate = 0; // of its life a second
+         float strength = -1.0f; // pop strength 0..1 (-1: non-pop)
++        float width = 1.0f;     // the flame's width, times (a thin flicker is under 1)
+         bool on = false;
+     };
+     static constexpr float kStep = 1.0f / 60;
+@@ -38,6 +39,9 @@
+     void step(float strength, float seconds = kStep);
+     // Start a flame burst directly (used by enhanced/dramatic backfire modes).
+     void trigger_flame(float rate_min, float rate_max, float size_min, float size_max, bool stagger = false);
++    // A thin, short flicker of flame at one exhaust end picked at random, strength 0 .. 1 (no pop: it does not set the
++    // sound's latch). False when every end is already showing a flame.
++    bool trigger_flicker(float strength);
+     // Light one independent exhaust slot (and optionally a twin slot) with life scaled by strength (0..1).
+     void set_slot_count(int n) { slots_ = n < 1 ? 1 : (n > 4 ? 4 : n); }
+     bool trigger_pop(float strength, float twin = 0.0f);
+--- a/src/gt4r/race/exhaust_flames.cpp
++++ b/src/gt4r/race/exhaust_flames.cpp
+@@ -77,6 +77,7 @@
+             f.roll = flame_random(seed_) * 360.0f;
+             f.size = flame_random(seed_) * 0.4f + 0.8f;
+             f.strength = -1.0f;
++            f.width = 1.0f;
+             started_ = true;
+         }
+     }
+@@ -98,6 +99,7 @@
+         f.roll = flame_random(seed_) * 360.0f;
+         f.size = size_min + flame_random(seed_) * (size_max - size_min);
+         f.strength = -1.0f;
++        f.width = 1.0f;
+         any = true;
+     }
+     if (any) started_ = true;
+@@ -124,6 +126,7 @@
+         f.roll = flame_random(seed_) * 360.0f;
+         f.size = (0.70f + 0.35f * s) + flame_random(seed_) * (0.20f + 0.15f * s);
+         f.strength = s;
++        f.width = 1.0f;
+     };
+     light(first, 0.0f);
+     started_ = true;
+@@ -134,6 +137,25 @@
+     return true;
+ }
+ 
++bool ExhaustFlames::trigger_flicker(float strength) {
++    const float s = std::clamp(strength, 0.0f, 1.0f);
++    const int n = std::clamp(slots_, 1, 4);
++    const int start = std::min(n - 1, int(flame_random(seed_) * float(n)));
++    for (int k = 0; k < n; ++k) {
++        Flame& f = flames_[size_t((start + k) % n)];
++        if (f.on) continue;
++        f.on = true;
++        f.rate = 9.0f + flame_random(seed_) * 7.0f; // 60 .. 110 ms
++        f.t = 0.0f;
++        f.roll = flame_random(seed_) * 360.0f;
++        f.size = 0.55f + 0.25f * s + flame_random(seed_) * 0.10f;
++        f.strength = 0.1f;
++        f.width = 0.45f;
++        return true;
++    }
++    return false;
++}
++
+ bool ExhaustFlames::showing() const {
+     for (const Flame& f : flames_)
+         if (f.t > 0) return true;
+@@ -253,7 +275,7 @@
+         const float s = size_[0] * f.size;
+         const float stretch = f.strength >= 0.0f ? 0.75f + 0.5f * f.strength : 1.0f;
+         const Mat4 m = body * columns(x, y, z, ends[i].pos) * render::rotate_z(f.roll * (3.14159265f / 180)) *
+-                       render::scale({s * scale.width, s * scale.width, s * scale.length * stretch});
++                       render::scale({s * scale.width * f.width, s * scale.width * f.width, s * scale.length * stretch});
+         items.push_back({g, m, 0});
+     }
+ }
+--- a/src/gt4r/audio/car_sound.h
++++ b/src/gt4r/audio/car_sound.h
+@@ -27,7 +27,6 @@
+ #include "gt4r/audio/sound_library.h"
+ #include "gt4r/race/backfire_model.h"
+ #include "gt4r/race/exhaust_flames.h"
+-#include "gt4r/race/turbo_flutter.h"
+ #include "gt4r/race/simulation.h"
+ 
+ #include <array>
+@@ -229,7 +228,7 @@
+     void set_backfire_mode(race::BackfireMode mode) { backfire_mode_ = mode; }
+     void set_exhaust_count(int n) { flames_.set_slot_count(n); }
+     // Back to the flame object's start (a replay of the run steps it again from the recorded inputs).
+-    void restart_flames() { flames_.reset(), backfire_state_ = {}, realistic_.reset(), flutter_.reset(); }
++    void restart_flames() { flames_.reset(), backfire_state_ = {}, realistic_.reset(); }
+     // The three layer players: the engine's, the exhaust's, the wind's.
+     const LayerPlayer& engine() const { return engine_; }
+     const LayerPlayer& exhaust() const { return exhaust_; }
+@@ -273,7 +272,6 @@
+     race::ExhaustFlames flames_; // the afterfire's flames: the sound's moment and what the race draws
+     race::BackfireMode backfire_mode_ = race::BackfireMode::Original;
+     race::RealisticBackfire realistic_;
+-    race::TurboFlutter flutter_;
+     struct BackfireState {
+         int prev_gear = 0;
+         int last_shift_dir = 0; // +1 upshift, -1 downshift
+--- a/src/gt4r/audio/car_sound.cpp
++++ b/src/gt4r/audio/car_sound.cpp
+@@ -454,19 +454,7 @@
+ 
+     // The turbo's spool and the gearbox's whine, at the engine.
+     report_.turbine = g_engine * gain(SoundChannel::Turbine) * float(car.live ? car.turbine_level : 0) / 128.0f;
+-    float turbine_pitch = float(car.turbine_pitch) / 6144.0f;
+-    if (backfire_mode_ == race::BackfireMode::Realistic) {
+-        const race::TurboFlutter::Input fi{car.pedal_throttle, float(car.live ? car.turbine_level : 0) / 128.0f,
+-                                           car.live && car.boosted && files_.turbo, car.power_ps};
+-        const race::TurboFlutter::Output fo = flutter_.step(fi, race::ExhaustFlames::kStep);
+-        if (fo.active) {
+-            report_.turbine = std::max(report_.turbine, g_engine * gain(SoundChannel::Turbine) * fo.spool_hold) * fo.level_mul;
+-            turbine_pitch *= fo.pitch_mul;
+-        }
+-    } else if (flutter_.active()) {
+-        flutter_.reset();
+-    }
+-    send(turbine_, turbine_fx_, report_.turbine, at_engine, turbine_pitch);
++    send(turbine_, turbine_fx_, report_.turbine, at_engine, float(car.turbine_pitch) / 6144.0f);
+     {
+         float level = 0, pitch = 1.0f;
+         if (car.live && car.whine_given) {
+@@ -596,6 +584,7 @@
+             loud = std::max(loud, s);
+             flames_.trigger_pop(s, 0.15f + 0.5f * s);
+         }
++        for (int i = 0; i < out.flickers; ++i) flames_.trigger_flicker(out.flicker_strength); // no pop sound
+         if (out.count == 0) loud = 0.6f;
+         const bool flame = flames_.take_started() || car.afterfire;
+         if (flame && backfire_state_.sound_cooldown <= 0.0f) {
+--- a/tests/test_exhaust_flames.cpp
++++ b/tests/test_exhaust_flames.cpp
+@@ -6,10 +6,10 @@
+ #include "gt4r/formats/model/mdls.h"
+ #include "gt4r/race/backfire_model.h"
+ #include "gt4r/race/exhaust_flames.h"
+-#include "gt4r/race/turbo_flutter.h"
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <utility>
+ #include <vector>
+ 
+ using namespace gt4r;
+@@ -237,7 +237,11 @@
+         race::RealisticBackfire m;
+         race::RealisticBackfire::Input in{1.0f, rpm, 50.0f, 4, 1, true, 0.5f, ps, 0.0f, 1.0f};
+         int total = 0;
+-        for (int i = 0; i < 180; ++i) total += m.step(in, kDt).count;
++        // At this speed and gear the limiter's crackle is thin flickers of flame, not pops: count both.
++        for (int i = 0; i < 180; ++i) {
++            const race::RealisticBackfire::Output o = m.step(in, kDt);
++            total += o.count + o.flickers;
++        }
+         return total;
+     };
+     CHECK(limiter_pops(0.99f, 300.0f) > 0);
+@@ -274,7 +278,11 @@
+             race::RealisticBackfire m;
+             m.set_seed(seed);
+             race::RealisticBackfire::Input in{1.0f, 0.99f, 50.0f, 4, 1, false, 0.5f, 300.0f, rev_limit_rpm, 1.0f};
+-            for (int i = 0; i < 180; ++i) total += m.step(in, kDt).count;
++            // Flickers (at this speed and gear) crackle with the same pace as pops: count both.
++            for (int i = 0; i < 180; ++i) {
++                const race::RealisticBackfire::Output o = m.step(in, kDt);
++                total += o.count + o.flickers;
++            }
+         }
+         return total;
+     };
+@@ -282,6 +290,67 @@
+     CHECK(limiter_count(7000.0f) > limiter_count(5500.0f));
+ }
+ 
++// A thin flicker of flame: one end lit, thinner and smaller than a pop, no pop (the sound's latch stays clear), and none
++// when every end already shows a flame.
++TEST(exhaust_flames_flicker) {
++    race::ExhaustFlames f;
++    f.set_slot_count(2);
++    CHECK(f.trigger_flicker(0.8f));
++    CHECK(!f.take_started());
++    int lit = 0;
++    for (const auto& fl : f.flames()) {
++        if (!fl.on) continue;
++        ++lit;
++        CHECK(fl.width < 0.6f && fl.size < 1.0f && fl.rate > 8.0f);
++    }
++    CHECK(lit == 1);
++    CHECK(f.trigger_flicker(0.8f));
++    CHECK(!f.trigger_flicker(0.8f)); // both ends busy
++    race::ExhaustFlames g;
++    g.set_slot_count(1);
++    CHECK(g.trigger_pop(0.5f, 0.0f));
++    CHECK(g.flames()[0].width == 1.0f); // a pop keeps its width
++}
++
++// Held on the limiter at a top speed (a straight, a high gear) there are no pops, only thin flickers of flame; held on it
++// slowly or in a low gear there are pops and no flickers.
++TEST(realistic_backfire_cruise_limiter) {
++    constexpr float kDt = 1.0f / 60.0f;
++    const auto held = [&](float speed, int gear, float ps, float chance) {
++        int pops = 0, flickers = 0;
++        for (uint32_t seed = 1; seed <= 20; ++seed) {
++            race::RealisticBackfire m;
++            m.set_seed(seed);
++            float rpm = 0.93f;
++            bool limiter = false;
++            for (int i = 0; i < 360; ++i) {
++                if (!limiter) {
++                    rpm += 0.07f / 9.0f;
++                    if (rpm >= 1.0f) rpm = 1.0f, limiter = true;
++                } else {
++                    rpm -= 0.07f / 6.0f;
++                    if (rpm <= 0.93f) rpm = 0.93f, limiter = false;
++                }
++                race::RealisticBackfire::Input in{1.0f, rpm, speed, gear, 1, false, chance, ps, 7000.0f, 1.5f, limiter};
++                const race::RealisticBackfire::Output o = m.step(in, kDt);
++                pops += o.count;
++                flickers += o.flickers;
++                if (o.flickers) CHECK(o.flicker_strength > 0.0f && o.flicker_strength <= 1.0f);
++            }
++        }
++        return std::pair<int, int>(pops, flickers);
++    };
++    const auto top = held(70.0f, 6, 300.0f, 0.5f);
++    CHECK(top.first == 0 && top.second > 0);
++    const auto slow = held(5.0f, 1, 300.0f, 0.5f);
++    CHECK(slow.first > 0 && slow.second == 0);
++    const auto low_gear = held(70.0f, 3, 300.0f, 0.5f);
++    CHECK(low_gear.first > 0 && low_gear.second == 0);
++    const auto small = held(70.0f, 6, 60.0f, 0.5f); // under 90 PS: nothing at all
++    CHECK(small.first == 0 && small.second == 0);
++    CHECK(held(70.0f, 6, 600.0f, 0.5f).second > 0);
++}
++
+ TEST(realistic_backfire_swinging_limiter) {
+     constexpr float kDt = 1.0f / 60.0f;
+     int total = 0;
+@@ -318,82 +387,6 @@
+     CHECK(below_limit_no_cut == 0);
+ }
+ 
+-TEST(turbo_flutter) {
+-    constexpr float kDt = 1.0f / 60.0f;
+-
+-    // Abrupt lift after 1 s full throttle at spool 1.0, 400 PS turbo.
+-    {
+-        race::TurboFlutter f;
+-        for (int i = 0; i < 60; ++i) CHECK(!f.step({1.0f, 1.0f, true, 400.0f}, kDt).active);
+-        std::vector<float> levels;
+-        for (int i = 0; i < 90; ++i) {
+-            const float spool = std::max(0.2f, 1.0f - float(i) * 0.04f);
+-            const auto o = f.step({0.0f, spool, true, 400.0f}, kDt);
+-            if (!o.active) break;
+-            CHECK(o.level_mul >= 0.2f && o.level_mul <= 1.0f);
+-            levels.push_back(o.level_mul);
+-        }
+-        const float active_seconds = float(levels.size()) * kDt;
+-        CHECK(active_seconds >= 0.3f && active_seconds <= 1.0f);
+-        const float min_level = *std::min_element(levels.begin(), levels.end());
+-        CHECK(min_level < 0.7f);
+-
+-        auto count_dips = [](const float* data, size_t n) {
+-            int dips = 0;
+-            for (size_t i = 1; i + 1 < n; ++i)
+-                if (data[i] < data[i - 1] && data[i] <= data[i + 1]) ++dips;
+-            return dips;
+-        };
+-        const size_t half = levels.size() / 2;
+-        CHECK(count_dips(levels.data(), half) >= count_dips(levels.data() + half, levels.size() - half));
+-    }
+-
+-    // Lower spool (0.6) and power (150 PS) stays active for a shorter time.
+-    const auto active_steps = [&](float spool, float ps, bool turbo) {
+-        race::TurboFlutter f;
+-        for (int i = 0; i < 60; ++i) f.step({1.0f, spool, turbo, ps}, kDt);
+-        int n = 0;
+-        for (int i = 0; i < 90; ++i) {
+-            const float s = std::max(0.1f, spool - float(i) * 0.04f);
+-            if (!f.step({0.0f, s, turbo, ps}, kDt).active) break;
+-            ++n;
+-        }
+-        return n;
+-    };
+-    const int full_steps = active_steps(1.0f, 400.0f, true);
+-    const int mild_steps = active_steps(0.6f, 150.0f, true);
+-    CHECK(mild_steps > 0 && mild_steps < full_steps);
+-
+-    // Inactive for NA, low spool (0.3), small car (60 PS), and slow lift (2 s).
+-    CHECK(active_steps(1.0f, 400.0f, false) == 0);
+-    CHECK(active_steps(0.3f, 400.0f, true) == 0);
+-    CHECK(active_steps(1.0f, 60.0f, true) == 0);
+-    {
+-        race::TurboFlutter f;
+-        for (int i = 0; i < 60; ++i) f.step({1.0f, 1.0f, true, 400.0f}, kDt);
+-        int n = 0;
+-        for (int i = 1; i <= 120; ++i) {
+-            if (f.step({1.0f - float(i) / 120.0f, 1.0f, true, 400.0f}, kDt).active) ++n;
+-        }
+-        CHECK(n == 0);
+-    }
+-
+-    // Re-applying throttle (0.8) ends flutter immediately with default output.
+-    {
+-        race::TurboFlutter f;
+-        for (int i = 0; i < 60; ++i) f.step({1.0f, 1.0f, true, 400.0f}, kDt);
+-        CHECK(f.step({0.0f, 1.0f, true, 400.0f}, kDt).active);
+-        const auto o = f.step({0.8f, 0.5f, true, 400.0f}, kDt);
+-        CHECK(!o.active && o.spool_hold == 0.0f && o.level_mul == 1.0f && o.pitch_mul == 1.0f);
+-    }
+-
+-    // Constant half throttle (0.5) never activates flutter.
+-    {
+-        race::TurboFlutter f;
+-        for (int i = 0; i < 180; ++i) CHECK(!f.step({0.5f, 1.0f, true, 400.0f}, kDt).active);
+-    }
+-}
+-
+ namespace {
+ 
+ Disc* gt4_disc() {
+--- a/src/gt4r/race/turbo_flutter.h
++++ /dev/null
+@@ -1,85 +0,0 @@
+-#pragma once
+-
+-// Compressor surge flutter when a boosted engine's throttle closes abruptly after high spool.
+-
+-#include <algorithm>
+-#include <cmath>
+-
+-namespace gt4r::race {
+-
+-class TurboFlutter {
+-public:
+-    struct Input {
+-        float pedal = 0;
+-        float spool = 0;
+-        bool turbo = false;
+-        float power_ps = 0;
+-    };
+-
+-    struct Output {
+-        bool active = false;
+-        float spool_hold = 0;
+-        float level_mul = 1.0f;
+-        float pitch_mul = 1.0f;
+-    };
+-
+-    void reset() { *this = TurboFlutter{}; }
+-    bool active() const { return active_; }
+-
+-    Output step(const Input& in, float dt = 1.0f / 60.0f) {
+-        const float pedal = std::clamp(in.pedal, 0.0f, 1.0f);
+-        const bool able = in.turbo && (in.power_ps <= 0.0f || in.power_ps >= 90.0f);
+-
+-        if (pedal > 0.6f) hard_ = 0.4f;
+-        else hard_ = std::max(0.0f, hard_ - dt);
+-
+-        if (!active_ && hard_ > 0.0f && pedal < 0.25f) {
+-            hard_ = 0.0f;
+-            if (able && in.spool >= 0.5f) {
+-                const float grade = in.power_ps > 0.0f ? smooth(90.0f, 600.0f, in.power_ps) : 0.5f;
+-                strength_ = std::clamp(in.spool * (0.7f + 0.6f * grade), 0.0f, 1.0f);
+-                duration_ = 0.3f + 0.6f * strength_;
+-                hold_ = in.spool;
+-                time_ = 0.0f;
+-                phase_ = 0.0f;
+-                active_ = true;
+-            }
+-        }
+-
+-        if (!active_) return Output{};
+-        if (pedal > 0.4f || !able) {
+-            active_ = false;
+-            return Output{};
+-        }
+-
+-        time_ += dt;
+-        if (time_ >= duration_) {
+-            active_ = false;
+-            return Output{};
+-        }
+-
+-        const float u = time_ / duration_;
+-        phase_ += (14.0f - 7.0f * u) * dt;
+-        phase_ -= std::floor(phase_);
+-        constexpr float kTwoPi = 6.28318530718f;
+-        const float wave = 0.5f - 0.5f * std::cos(kTwoPi * phase_);
+-        const float depth = (0.35f + 0.40f * strength_) * (1.0f - 0.6f * u);
+-        return Output{true, hold_ * (1.0f - 0.8f * u), 1.0f - depth * wave, 1.0f - 0.08f * u};
+-    }
+-
+-private:
+-    static float smooth(float a, float b, float x) {
+-        const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+-        return t * t * (3.0f - 2.0f * t);
+-    }
+-
+-    float hard_ = 0.0f;
+-    float strength_ = 0.0f;
+-    float duration_ = 0.0f;
+-    float hold_ = 0.0f;
+-    float time_ = 0.0f;
+-    float phase_ = 0.0f;
+-    bool active_ = false;
+-};
+-
+-} // namespace gt4r::race

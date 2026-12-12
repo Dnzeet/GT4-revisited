@@ -1,0 +1,45 @@
+# Upload a .patch file to the repo root (Add file -> Upload files) and it is applied, committed and removed by itself.
+# A file named revert-*.patch is applied in reverse (an undo). Nothing to run by hand.
+name: Apply patch
+
+on:
+  push:
+    paths:
+      - '*.patch'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-patch
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply the patch, commit and push
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          shopt -s nullglob
+          files=(*.patch)
+          if [ ${#files[@]} -eq 0 ]; then echo "No patch in the repo root."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for p in "${files[@]}"; do
+            mode=""
+            case "$p" in revert-*) mode="-R" ;; esac
+            echo "== $p ${mode:+(reverse)}"
+            if ! git apply $mode --check -v "$p"; then
+              echo "::error::$p does not fit this branch (it may have changed since the patch was made). Nothing was changed."
+              exit 1
+            fi
+            git apply $mode "$p"
+            rm -f "$p"
+          done
+          git add -A
+          git commit -m "Apply patch: ${files[*]}"
+          git push origin "HEAD:refs/heads/$BRANCH"

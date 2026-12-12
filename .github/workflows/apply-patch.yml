@@ -1,0 +1,57 @@
+# Upload a .patch file to the repo root (Add file -> Upload files) and it is applied, committed and removed by itself.
+# A file named revert-*.patch is applied in reverse (an undo). Only patch files added by the push are used, so an old
+# patch left in the repo is ignored. Nothing to run by hand.
+name: Apply patch
+
+on:
+  push:
+    paths:
+      - '*.patch'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-patch
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply the new patch, commit and push
+        env:
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -e
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            mapfile -t files < <(ls -1 *.patch 2>/dev/null || true)
+          else
+            mapfile -t files < <(git diff --name-only --diff-filter=A "$BEFORE" "$SHA" -- '*.patch' | grep -v / || true)
+          fi
+          if [ ${#files[@]} -eq 0 ]; then echo "No new patch in the repo root."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          applied=()
+          for p in "${files[@]}"; do
+            [ -f "$p" ] || continue
+            mode=""
+            case "$p" in revert-*) mode="-R" ;; esac
+            echo "== $p ${mode:+(reverse)}"
+            if ! git apply $mode --check -v "$p"; then
+              echo "::error::$p does not fit this branch (it may have changed since the patch was made). Nothing was changed."
+              exit 1
+            fi
+            git apply $mode "$p"
+            rm -f "$p"
+            applied+=("$p")
+          done
+          if [ ${#applied[@]} -eq 0 ]; then echo "Nothing to apply."; exit 0; fi
+          git add -A
+          git commit -m "Apply patch: ${applied[*]}"
+          git push origin "HEAD:refs/heads/$BRANCH"

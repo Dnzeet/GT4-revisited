@@ -1,0 +1,133 @@
+--- a/src/gt4r/race/backfire_model.h
++++ b/src/gt4r/race/backfire_model.h
+@@ -14,6 +14,13 @@
+     // Held on the limiter at or above this speed (m/s, about 150 km/h) in this gear or higher counts as a top speed.
+     static constexpr float kCruiseSpeed = 42.0f;
+     static constexpr int kCruiseGear = 4;
++    // Deceleration pops are for a sudden lift-off from a hard, high-revving drive and for an aggressive downshift only: a
++    // hard drive is the pedal past kHardPedal at revs past kHardRpm, a lift-off needs revs above kLiftRpm, and a downshift
++    // revs above kDownshiftRpm (before or after the shift). An easy lift or an easy downshift at low revs pops nothing.
++    static constexpr float kHardPedal = 0.80f;
++    static constexpr float kHardRpm = 0.65f;
++    static constexpr float kLiftRpm = 0.70f;
++    static constexpr float kDownshiftRpm = 0.70f;
+ 
+     struct Input {
+         float pedal = 0;   // 0..1 driver throttle
+@@ -62,7 +69,7 @@
+         float heat = readiness();
+         const float cap = chance_cap(in.chance, in.power_ps, in.boosted, in.intensity);
+ 
+-        if (in.pedal > 0.55f && in.rpm > 0.45f) loaded_ = 0.8f;
++        if (in.pedal > kHardPedal && in.rpm > kHardRpm) loaded_ = 0.7f;
+         else loaded_ = std::max(0.0f, loaded_ - dt);
+ 
+         if (in.clutch == 3 && prev_clutch_ != 3) {
+@@ -88,8 +95,8 @@
+                     }
+                 }
+             } else {
+-                if (in.pedal < 0.35f && in.rpm > 0.50f && in.speed > 10.0f) {
+-                    const float rf = smooth(0.50f, 0.90f, in.rpm);
++                if (in.pedal < 0.35f && r_ref > kDownshiftRpm && in.speed > 15.0f) {
++                    const float rf = smooth(0.65f, 0.95f, r_ref);
+                     const float prob = std::clamp(cap * heat * (0.5f + 0.5f * rf) * 1.1f, 0.0f, 1.0f);
+                     if (randf() < prob) {
+                         const int n = 2 + std::min(2, int(randf() * 3.0f));
+@@ -144,7 +151,7 @@
+ 
+         if (loaded_ > 0.0f && in.pedal < 0.18f) {
+             loaded_ = 0.0f;
+-            if (!lift_ && in.rpm > 0.55f && in.speed > 15.0f && in.gear > 0 && heat > 0.25f && cap > 0.0f) {
++            if (!lift_ && in.rpm > kLiftRpm && in.speed > 15.0f && in.gear > 0 && heat > 0.25f && cap > 0.0f) {
+                 lift_ = true;
+                 lift_wait_ = 0.08f + randf() * 0.07f;
+                 lift_gap_ = 0.0f;
+@@ -154,7 +161,7 @@
+         }
+ 
+         if (lift_) {
+-            if (in.pedal > 0.25f || in.rpm < 0.35f || in.gear <= 0 || in.speed < 8.0f || heat < 0.08f || lift_time_ > 3.0f) {
++            if (in.pedal > 0.25f || in.rpm < 0.45f || in.gear <= 0 || in.speed < 8.0f || heat < 0.08f || lift_time_ > 3.0f) {
+                 lift_ = false;
+             } else {
+                 if (in.boosted && lift_time_ < 1.5f) {
+@@ -167,7 +174,7 @@
+                 } else {
+                     lift_gap_ -= dt;
+                     if (lift_gap_ <= 0.0f) {
+-                        const float s = std::clamp(heat * smooth(0.40f, 0.70f, in.rpm) * (0.45f + 0.55f * cap) +
++                        const float s = std::clamp(heat * smooth(0.55f, 0.90f, in.rpm) * (0.45f + 0.55f * cap) +
+                                                        (in.boosted ? 0.12f * heat * cap : 0.0f),
+                                                    0.0f, 1.0f);
+                         if (s > 0.12f && (lift_first_ || randf() < 0.3f + 0.7f * s)) {
+--- a/tests/test_exhaust_flames.cpp
++++ b/tests/test_exhaust_flames.cpp
+@@ -351,6 +351,67 @@
+     CHECK(held(70.0f, 6, 600.0f, 0.5f).second > 0);
+ }
+ 
++// Deceleration pops are for a sudden lift-off from a hard, high-revving drive and for an aggressive downshift only: an
++// easy lift at low revs (even after a long full-throttle drive in a low gear) and an easy downshift pop nothing, while a
++// hard drive to high revs then a lift, and a downshift from high revs with the throttle closed, pop.
++TEST(realistic_backfire_decel_rules) {
++    constexpr float kDt = 1.0f / 60.0f;
++    // Drive `seconds` at (pedal, rpm) in a gear, then lift and coast with falling revs; the pops during the coast.
++    const auto lift = [&](float pedal, float rpm, int gear, float speed, float seconds) {
++        int pops = 0;
++        for (uint32_t seed = 1; seed <= 20; ++seed) {
++            race::RealisticBackfire m;
++            m.set_seed(seed);
++            race::RealisticBackfire::Input in{pedal, rpm, speed, gear, 1, false, 0.5f, 300.0f, 7000.0f, 1.5f, false};
++            for (int i = 0; i < int(seconds * 60.0f); ++i) m.step(in, kDt);
++            in.pedal = 0.0f;
++            for (int i = 0; i < 180; ++i) {
++                in.rpm = std::max(0.0f, rpm - 0.0015f * float(i));
++                pops += m.step(in, kDt).count;
++            }
++        }
++        return pops;
++    };
++    CHECK(lift(1.0f, 0.90f, 4, 50.0f, 3.0f) > 0);   // hard drive to high revs, then lift: pops
++    CHECK(lift(1.0f, 0.55f, 2, 20.0f, 5.0f) == 0);  // second gear, full pedal but easy revs: nothing
++    CHECK(lift(0.6f, 0.50f, 2, 20.0f, 5.0f) == 0);  // cruising on part throttle: nothing
++    CHECK(lift(0.7f, 0.62f, 2, 20.0f, 5.0f) == 0);  // second gear, brisk but not hard, then an easy lift: nothing
++    CHECK(lift(0.7f, 0.85f, 3, 40.0f, 5.0f) == 0);  // part throttle (not a hard drive) even at high revs: nothing
++
++    // A downshift (gear 4 to 3, throttle closed) after a hot, high-revs drive.
++    const auto downshift = [&](float rpm_before, float rpm_after) {
++        int pops = 0;
++        for (uint32_t seed = 1; seed <= 20; ++seed) {
++            race::RealisticBackfire m;
++            m.set_seed(seed);
++            race::RealisticBackfire::Input in{1.0f, 0.90f, 50.0f, 4, 1, false, 0.5f, 300.0f, 7000.0f, 1.5f, false};
++            for (int i = 0; i < 180; ++i) m.step(in, kDt);
++            in.pedal = 0.0f, in.rpm = rpm_before;
++            for (int i = 0; i < 90; ++i) pops += 0 * m.step(in, kDt).count; // let the lift-off settle, not counted
++            in.gear = 3, in.rpm = rpm_after;
++            for (int i = 0; i < 60; ++i) pops += m.step(in, kDt).count;
++        }
++        return pops;
++    };
++    const auto easy_downshift = [&]() {
++        int pops = 0;
++        for (uint32_t seed = 1; seed <= 20; ++seed) {
++            race::RealisticBackfire m;
++            m.set_seed(seed);
++            // A relaxed drive: part throttle at easy revs, then an easy downshift on a closed throttle.
++            race::RealisticBackfire::Input in{0.5f, 0.45f, 25.0f, 3, 1, false, 0.5f, 300.0f, 7000.0f, 1.5f, false};
++            for (int i = 0; i < 300; ++i) m.step(in, kDt);
++            in.pedal = 0.0f;
++            for (int i = 0; i < 60; ++i) m.step(in, kDt);
++            in.gear = 2, in.rpm = 0.55f;
++            for (int i = 0; i < 90; ++i) pops += m.step(in, kDt).count;
++        }
++        return pops;
++    };
++    CHECK(downshift(0.80f, 0.88f) > 0);  // aggressive downshift from high revs: pops
++    CHECK(easy_downshift() == 0);        // relaxed downshift at low revs: nothing
++}
++
+ TEST(realistic_backfire_swinging_limiter) {
+     constexpr float kDt = 1.0f / 60.0f;
+     int total = 0;

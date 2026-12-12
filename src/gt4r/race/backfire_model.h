@@ -11,6 +11,10 @@ namespace gt4r::race {
 
 class RealisticBackfire {
 public:
+    // Held on the limiter at or above this speed (m/s, about 150 km/h) in this gear or higher counts as a top speed.
+    static constexpr float kCruiseSpeed = 42.0f;
+    static constexpr int kCruiseGear = 4;
+
     struct Input {
         float pedal = 0;   // 0..1 driver throttle
         float rpm = 0;     // rpm / rev_limit
@@ -28,6 +32,8 @@ public:
     struct Output {
         int count = 0;
         std::array<float, 4> strength{};
+        int flickers = 0;           // thin tip flames with no pop (held on the limiter at a top speed)
+        float flicker_strength = 0; // 0..1
     };
 
     void reset() {
@@ -104,9 +110,21 @@ public:
             if (limiter_time_ > 0.12f) {
                 if (at_limit) limiter_gap_ -= dt;
                 if (limiter_gap_ <= 0.0f && at_limit) {
-                    limiter_gap_ = (0.05f + randf() * 0.07f) * rev_k;
-                    const float s = std::clamp(heat * (0.45f + 0.55f * cap) * 0.8f, 0.0f, 1.0f);
-                    if (s > 0.15f && randf() < 0.8f && out.count < 4) out.strength[size_t(out.count++)] = s;
+                    if (in.speed >= kCruiseSpeed && in.gear >= kCruiseGear) {
+                        // Held on the limiter at a top speed (a straight, a high gear): no pops, a thin flame flickers at the
+                        // tip now and then, with uneven gaps.
+                        const float r = randf();
+                        limiter_gap_ = (0.09f + r * randf() * 0.20f) * rev_k;
+                        const float s = std::clamp(heat * (0.5f + 0.5f * cap), 0.0f, 1.0f);
+                        if (s > 0.15f && randf() < 0.75f) {
+                            out.flickers = 1;
+                            out.flicker_strength = s;
+                        }
+                    } else {
+                        limiter_gap_ = (0.05f + randf() * 0.07f) * rev_k;
+                        const float s = std::clamp(heat * (0.45f + 0.55f * cap) * 0.8f, 0.0f, 1.0f);
+                        if (s > 0.15f && randf() < 0.8f && out.count < 4) out.strength[size_t(out.count++)] = s;
+                    }
                 }
             }
         } else {
@@ -167,6 +185,7 @@ public:
         prev_clutch_ = in.clutch;
         prev_gear_ = in.gear;
         for (int i = 0; i < out.count; ++i) out.strength[size_t(i)] = std::clamp(out.strength[size_t(i)] * punch, 0.0f, 1.0f);
+        out.flicker_strength = std::clamp(out.flicker_strength * punch, 0.0f, 1.0f);
         return out;
     }
 

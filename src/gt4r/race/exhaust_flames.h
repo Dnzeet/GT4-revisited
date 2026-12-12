@@ -29,6 +29,7 @@ public:
         float roll = 0; // degrees about its axis
         float rate = 0; // of its life a second
         float strength = -1.0f; // pop strength 0..1 (-1: non-pop)
+        float width = 1.0f;     // the flame's width, times (a thin flicker is under 1)
         bool on = false;
     };
     static constexpr float kStep = 1.0f / 60;
@@ -38,6 +39,9 @@ public:
     void step(float strength, float seconds = kStep);
     // Start a flame burst directly (used by enhanced/dramatic backfire modes).
     void trigger_flame(float rate_min, float rate_max, float size_min, float size_max, bool stagger = false);
+    // A thin, short flicker of flame at one exhaust end picked at random, strength 0 .. 1 (no pop: it does not set the
+    // sound's latch). False when every end is already showing a flame.
+    bool trigger_flicker(float strength);
     // Light one independent exhaust slot (and optionally a twin slot) with life scaled by strength (0..1).
     void set_slot_count(int n) { slots_ = n < 1 ? 1 : (n > 4 ? 4 : n); }
     bool trigger_pop(float strength, float twin = 0.0f);

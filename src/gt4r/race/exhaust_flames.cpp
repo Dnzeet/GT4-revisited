@@ -77,6 +77,7 @@ void ExhaustFlames::step(float strength, float seconds) {
             f.roll = flame_random(seed_) * 360.0f;
             f.size = flame_random(seed_) * 0.4f + 0.8f;
             f.strength = -1.0f;
+            f.width = 1.0f;
             started_ = true;
         }
     }
@@ -98,6 +99,7 @@ void ExhaustFlames::trigger_flame(float rate_min, float rate_max, float size_min
         f.roll = flame_random(seed_) * 360.0f;
         f.size = size_min + flame_random(seed_) * (size_max - size_min);
         f.strength = -1.0f;
+        f.width = 1.0f;
         any = true;
     }
     if (any) started_ = true;
@@ -124,6 +126,7 @@ bool ExhaustFlames::trigger_pop(float strength, float twin) {
         f.roll = flame_random(seed_) * 360.0f;
         f.size = (0.70f + 0.35f * s) + flame_random(seed_) * (0.20f + 0.15f * s);
         f.strength = s;
+        f.width = 1.0f;
     };
     light(first, 0.0f);
     started_ = true;
@@ -132,6 +135,25 @@ bool ExhaustFlames::trigger_pop(float strength, float twin) {
         if (second >= 0) light(second, flame_random(seed_) * 0.03f);
     }
     return true;
+}
+
+bool ExhaustFlames::trigger_flicker(float strength) {
+    const float s = std::clamp(strength, 0.0f, 1.0f);
+    const int n = std::clamp(slots_, 1, 4);
+    const int start = std::min(n - 1, int(flame_random(seed_) * float(n)));
+    for (int k = 0; k < n; ++k) {
+        Flame& f = flames_[size_t((start + k) % n)];
+        if (f.on) continue;
+        f.on = true;
+        f.rate = 9.0f + flame_random(seed_) * 7.0f; // 60 .. 110 ms
+        f.t = 0.0f;
+        f.roll = flame_random(seed_) * 360.0f;
+        f.size = 0.55f + 0.25f * s + flame_random(seed_) * 0.10f;
+        f.strength = 0.1f;
+        f.width = 0.45f;
+        return true;
+    }
+    return false;
 }
 
 bool ExhaustFlames::showing() const {
@@ -253,7 +275,7 @@ void ExhaustFlameLook::add_flame_items(std::vector<render::DrawItem>& items, con
         const float s = size_[0] * f.size;
         const float stretch = f.strength >= 0.0f ? 0.75f + 0.5f * f.strength : 1.0f;
         const Mat4 m = body * columns(x, y, z, ends[i].pos) * render::rotate_z(f.roll * (3.14159265f / 180)) *
-                       render::scale({s * scale.width, s * scale.width, s * scale.length * stretch});
+                       render::scale({s * scale.width * f.width, s * scale.width * f.width, s * scale.length * stretch});
         items.push_back({g, m, 0});
     }
 }

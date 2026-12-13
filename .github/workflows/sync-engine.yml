@@ -1,0 +1,41 @@
+# Create a file named `sync-engine` in the repo root (Add file -> Create new file) on this branch, and this points the
+# engine/gt3r submodule at the same commit master's does, then removes that file. (A patch cannot change a submodule.)
+name: Sync engine
+
+on:
+  push:
+    paths:
+      - 'sync-engine'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-engine
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Point engine/gt3r at master's commit
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          [ -f sync-engine ] || { echo "No sync-engine file here."; exit 0; }
+          git fetch origin master
+          NEW=$(git ls-tree origin/master engine/gt3r | awk '$1 == "160000" {print $3}')
+          OLD=$(git ls-tree HEAD engine/gt3r | awk '$1 == "160000" {print $3}')
+          [ -n "$NEW" ] || { echo "::error::master has no engine/gt3r submodule entry"; exit 1; }
+          [ -n "$OLD" ] || { echo "::error::this branch has no engine/gt3r submodule entry"; exit 1; }
+          echo "engine/gt3r: $OLD -> $NEW"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$OLD" != "$NEW" ]; then git update-index --cacheinfo "160000,$NEW,engine/gt3r"; fi
+          git rm -q sync-engine
+          git commit -m "Engine: the commit master uses ($NEW)"
+          git push origin "HEAD:refs/heads/$BRANCH"

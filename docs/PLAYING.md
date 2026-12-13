@@ -517,7 +517,7 @@ Up and Down follow the car ahead or behind. Cross changes between the course's c
 places, L1 looks back, L2 and R2 are the cameras beside the cabin, Left and Right held look to the sides. Triangle held zooms in.
 Square changes the playback (without the race display, Dive, with it; on Prologue without the display, with it, with it and the pedals), Circle switches the music, L3 plays four times as fast (Dive cuts to the music, between all the cars; there Cross cuts),
 Select holds the picture, Start leaves. *Settings > Views & replays* has the depth of field, the vignette, the heat haze and the
-in-car camera's shake; its *Views* "All" adds a view without the mirror, the front bumper, a farther chase view and the course's
+in-car camera's shake; its *Race display* rows show or hide each part of the race display (the map, the times, the laps, the position, the speed and rev meters, the gear, the warning signs, the shift lamp, the G meter, the pedals, the tires, the fuel and the odometer, or all of it); its *Views* "All" adds a view without the mirror, the front bumper, a farther chase view and the course's
 cameras to the race's views. With the Modern or custom race controls the right stick looks around in the in-car and chase views (Controls' *Look left / right* and *Look ahead / behind*, the stick's whole axes, and *Look left* and *Look right* for buttons and keys, after *Look back*: each can be bound to something else or cleared, as any race control).
 
 ## Your own cameras

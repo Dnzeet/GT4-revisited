@@ -1027,23 +1027,27 @@ void RaceHud::Impl::draw_chase_panel(const HudState& s) {
         shifted.emplace(f);
     }
     std::optional<GroupScale> group(std::in_place, lower_shrink[1]);
-    draw_at(mph ? "remote_speed_mph" : "remote_speed_kmph", {0, R - 26, B - 44, 82, 26, right, 0}, kNeutral, o);
+    if (s.show_gauges) draw_at(mph ? "remote_speed_mph" : "remote_speed_kmph", {0, R - 26, B - 44, 82, 26, right, 0}, kNeutral, o);
     // The digits end where the widest number would.
     const FontSpec meter = font("GT4meter", 100, 1);
     const DisplayPlace speed{0, R - 59, B - 26, 0, 0, right, 1};
-    draw_text(meter, race::place_x(speed, true), float(speed.y), kEndsAtPen, kMeterBlue, o, speed_text(s));
-    draw_gear(race::place_rect({0, R - 114, B - 44, 24, 26, right, 0}, 24, 26, true), s);
-    draw_suggested_gear(race::place_rect({0, R - 143, B - 45, 44, 32, right, 0}, 44, 32, true), s);
+    if (s.show_gauges) draw_text(meter, race::place_x(speed, true), float(speed.y), kEndsAtPen, kMeterBlue, o, speed_text(s));
+    if (s.show_gear) {
+        draw_gear(race::place_rect({0, R - 114, B - 44, 24, 26, right, 0}, 24, 26, true), s);
+        draw_suggested_gear(race::place_rect({0, R - 143, B - 45, 44, 32, right, 0}, 44, 32, true), s);
+    }
     // The rev bar: the unlit bar in black at half strength, the lit part over it, and a red line
     // over the part past the red line.
-    const DisplayPlace bar{0, R - 26, B, 160, 10, right, 1};
-    const Picture& pic = picture("rev_bar");
-    const DisplayRect at = race::place_rect(bar, pic.w, pic.h, true);
-    draw_picture(pic, at, 0x80000000u, o * 0.5f);
-    draw_picture(pic, at, 0x80FFFFFFu, o, race::rev_bar_fraction(s.rpm, s.red_line));
-    const float x0 = at.x + 0.70625f * at.w, x1 = at.x + at.w - 1, y0 = at.y - 3, y1 = at.y - 1, a = o * float(0x70) / 128.0f;
-    triangles({vertex(x0, y0, 0x99, 0, 0, a), vertex(x1, y0, 0x99, 0, 0, a), vertex(x1, y1, 0x99, 0, 0, a), vertex(x0, y0, 0x99, 0, 0, a),
-               vertex(x1, y1, 0x99, 0, 0, a), vertex(x0, y1, 0x99, 0, 0, a)});
+    if (s.show_gauges) {
+        const DisplayPlace bar{0, R - 26, B, 160, 10, right, 1};
+        const Picture& pic = picture("rev_bar");
+        const DisplayRect at = race::place_rect(bar, pic.w, pic.h, true);
+        draw_picture(pic, at, 0x80000000u, o * 0.5f);
+        draw_picture(pic, at, 0x80FFFFFFu, o, race::rev_bar_fraction(s.rpm, s.red_line));
+        const float x0 = at.x + 0.70625f * at.w, x1 = at.x + at.w - 1, y0 = at.y - 3, y1 = at.y - 1, a = o * float(0x70) / 128.0f;
+        triangles({vertex(x0, y0, 0x99, 0, 0, a), vertex(x1, y0, 0x99, 0, 0, a), vertex(x1, y1, 0x99, 0, 0, a), vertex(x0, y0, 0x99, 0, 0, a),
+                   vertex(x1, y1, 0x99, 0, 0, a), vertex(x0, y1, 0x99, 0, 0, a)});
+    }
     group.reset();
     draw_small_parts(s, false);
 }
@@ -1094,12 +1098,12 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
             for (int c = 0; c < 3; ++c) tint |= u32(float(kTints[k] >> (8 * c) & 0xFF) * level) << (8 * c);
             const Picture& p = picture(kNames[k]);
             const GroupScale group(driver ? Shrink{} : lower_shrink[0]);
-            draw_picture(p, race::place_rect(places[k], p.w, p.h, true), tint, o, 1, true);
+            if (s.show_signs) draw_picture(p, race::place_rect(places[k], p.w, p.h, true), tint, o, 1, true);
         }
     }
     if (!driver) draw_shift_lamp(s, false);
-    // The sideways G meter: its base, and its point moved along it (none side by side).
-    if (!form.side) {
+    // The sideways G meter: its base, and its point moved along it (none side by side, none when Settings turns it off).
+    if (!form.side && s.show_g_meter) {
         const DisplayRect base = draw_at("g_meter_base", {0, C, B, 214, 24, 2, u8(driver ? 2 : 1)}, kNeutral, o);
         const Picture& pt = picture("g_meter_point");
         if (pt.texture && base.w > 0) {
@@ -1114,7 +1118,7 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
     const GroupScale group(lower_shrink[0]);
     // The pedals (RaceABMonitor: vf4 0x3A54F8, vf5): the picture, the brake's bar 4 x 56 at (x + 1, y + 4) red and the
     // throttle's at x + w - 5 in the meters' blue, from the bottom (RaceSimpleBarMeter).
-    {
+    if (s.show_pedals) {
         const Picture& p = picture("pedals");
         const DisplayRect at = race::place_rect({0, L + at_pedals, B, 22, 66, left, 1}, p.w > 0 ? p.w : 22, p.h > 0 ? p.h : 66, true);
         draw_picture(p, at, kNeutral, o);
@@ -1128,10 +1132,10 @@ void RaceHud::Impl::draw_small_parts(const HudState& s, bool driver) {
         bar(at.x + 1, s.brake, 0x800000F0u);
         bar(at.x + at.w - 5, s.throttle, kMeterBlue);
     }
-    draw_tires(s, {0, L + at_tires, B, 40, 68, left, 1});
+    if (s.show_tires) draw_tires(s, {0, L + at_tires, B, 40, 68, left, 1});
     // The fuel gauge: the empty bar, the full one over it by what is left.
-    draw_fuel(s, {0, L + at_fuel, B - 30, 86, 11, left, 1});
-    if (s.nitrous) draw_level({0, L + at_fuel, B - 42, 86, 11, left, 1}, *s.nitrous, 0x800000F0u, s.opacity);
+    if (s.show_fuel) draw_fuel(s, {0, L + at_fuel, B - 30, 86, 11, left, 1});
+    if (s.show_fuel && s.nitrous) draw_level({0, L + at_fuel, B - 42, 86, 11, left, 1}, *s.nitrous, 0x800000F0u, s.opacity);
 }
 
 // The shift lamp (RaceShiftTimingLampDisplay, vf11 0x3A72F0 and vf5 0x3A7360): blinking while the lamp's state is set,
@@ -1144,6 +1148,7 @@ void RaceHud::Impl::draw_shift_lamp(const HudState& s, bool driver) {
     race::Blinker& blink = lamp_blinkers[h];
     blink.step(since(s.time, lamp_time[h]));
     blink.set(s.shift_lamp ? -1 : 0, false);
+    if (!s.show_shift_lamp) return;
     const u32 tint = 0x80000000u | u32(std::clamp(255.0f * 1.5f * blink.level, 0.0f, 255.0f));
     if (driver) draw_at("timing_lamp", {0, C + 103, B - 62, 8, 8, 2, 2}, tint, o);
     else {
@@ -1208,36 +1213,40 @@ void RaceHud::Impl::draw_dial(const DisplayRect& at, const std::string& face, co
 void RaceHud::Impl::draw_driver_panel(const HudState& s) {
     const int C = 320, B = 452;
     const float o = s.opacity;
-    draw_at("panel_base", {0, C, B, 336, 102, 2, 1}, kNeutral, o);
+    if (s.show_gauges) draw_at("panel_base", {0, C, B, 336, 102, 2, 1}, kNeutral, o);
     // Under the dials, so the speedometer's needle passes over the odometer.
-    draw_odometer(s);
+    if (s.show_odometer) draw_odometer(s);
     draw_shift_lamp(s, true);
     const float unit = mph ? 2.2369363f : 3.6f;
     // The speedometer's face: by the car's top speed, in steps of 80 km/h or 50 mph, two to four.
     const int steps = std::clamp(int(s.top_speed * 1.1f / 22.2222f) + 1, 2, 4);
-    if (const race::DialFace* f = race::pick_face(speed_faces, float(steps) * (mph ? 50.0f : 80.0f)))
-        draw_dial(race::place_rect({0, C - 168, B - 100, 130, 100, 0, 0}, 130, 100, true), f->picture, {.ox = 1}, std::fabs(s.speed) * unit, f->min, f->max, 56,
-                  276, 1e30f, needle_from[0], o);
-    if (const race::DialFace* f = race::pick_face(rev_faces, race::rev_dial_maximum(s.rev_limit)))
-        draw_dial(race::place_rect({0, C + 168, B - 100, 130, 100, 1, 0}, 130, 100, true), f->picture, {.ox = -1}, s.rpm, f->min, f->max, 84, 304, s.red_line,
-                  needle_from[1], o);
+    if (s.show_gauges) {
+        if (const race::DialFace* f = race::pick_face(speed_faces, float(steps) * (mph ? 50.0f : 80.0f)))
+            draw_dial(race::place_rect({0, C - 168, B - 100, 130, 100, 0, 0}, 130, 100, true), f->picture, {.ox = 1}, std::fabs(s.speed) * unit, f->min, f->max, 56,
+                      276, 1e30f, needle_from[0], o);
+        if (const race::DialFace* f = race::pick_face(rev_faces, race::rev_dial_maximum(s.rev_limit)))
+            draw_dial(race::place_rect({0, C + 168, B - 100, 130, 100, 1, 0}, 130, 100, true), f->picture, {.ox = -1}, s.rpm, f->min, f->max, 84, 304, s.red_line,
+                      needle_from[1], o);
+    }
     // The boost gauge (RaceBoostmeter, the panel's flag +0x1A: a car with a turbocharger), right of the rev counter, 8 further
     // right while the nitrous arc is shown there (the flag +0x1C); 0 .. 2.4 of the intake's pressure over 216 degrees from
     // straight down, the pivot in the middle.
-    if (s.turbo) {
+    if (s.show_gauges && s.turbo) {
         const DialShape boost{.ox = 0, .oy = 0, .radius = 27, .tail = -0.5f, .tip = 0.85f, .base_width = 0.044f, .tip_width = 0.02752f};
         draw_dial(race::place_rect(race::boost_gauge_place(s.nitrous.has_value()), 54, 54, true), "boost", boost, s.boost, 0, 2.4f, 0, 216, 1e30f,
                   needle_from[2], o);
     }
     needle_set = true;
-    draw_gear(race::place_rect({0, C, B - 64, 24, 26, 2, 1}, 24, 26, true), s);
-    draw_suggested_gear(race::place_rect({0, C, B - 111, 44, 34, 2, 2}, 44, 34, true), s);
+    if (s.show_gear) {
+        draw_gear(race::place_rect({0, C, B - 64, 24, 26, 2, 1}, 24, 26, true), s);
+        draw_suggested_gear(race::place_rect({0, C, B - 111, 44, 34, 2, 2}, 44, 34, true), s);
+    }
     const FontSpec meter = font("GT4meter", 100, 1);
     const float width = text_width(meter, "000");
-    draw_text(meter, float(C - 2) + width / 2, float(B - 41), kEndsAtPen, kMeterBlue, o, speed_text(s));
+    if (s.show_gauges) draw_text(meter, float(C - 2) + width / 2, float(B - 41), kEndsAtPen, kMeterBlue, o, speed_text(s));
     // The tire diagram (the panel's member 0xB0C) left of the plate, in a race that wears its tires.
-    draw_tires(s, {0, C - 294, B + 13, 40, 68, 0, 1});
-    draw_at(mph ? "mph" : "kmph", {0, C, B - 24, 28, 9, 2, 1}, kNeutral, o);
+    if (s.show_tires) draw_tires(s, {0, C - 294, B + 13, 40, 68, 0, 1});
+    if (s.show_gauges) draw_at(mph ? "mph" : "kmph", {0, C, B - 24, 28, 9, 2, 1}, kNeutral, o);
     draw_small_parts(s, true);
     draw_bars(s, float(C - 168), float(B - 100));
 }
@@ -1266,8 +1275,11 @@ void RaceHud::Impl::draw_bars(const HudState& s, float x, float y) {
     };
     const Picture& bar = picture("pedal_bar");
     const float bottom = y + 23 - 1.5f + 58;
-    lit(bar, x + 121, bottom - std::clamp(s.brake, 0.0f, 1.0f) * 58, bottom, 20, 0x800000F0u);
-    lit(bar, x + 195, bottom - std::clamp(s.throttle, 0.0f, 1.0f) * 58, bottom, 20, 0x80E3B896u, true); // (its u from the picture's right edge to its left: the arc mirrored to the tachometer's side)
+    if (s.show_pedals) {
+        lit(bar, x + 121, bottom - std::clamp(s.brake, 0.0f, 1.0f) * 58, bottom, 20, 0x800000F0u);
+        lit(bar, x + 195, bottom - std::clamp(s.throttle, 0.0f, 1.0f) * 58, bottom, 20, 0x80E3B896u, true);
+    }
+    // (its u from the picture's right edge to its left: the arc mirrored to the tachometer's side)
     // The fuel gauge with the panel's flag +0x1B: the followed car's tank more than 0 (RaceDisplay::vf2 0x39E598, 0x354E38),
     // 0 when the race counts no fuel (0x354AF8): as the chase views' gauge (`fuel_on`). (✔ the original's Ice Arena: none.)
     auto draw_arc = [&](float x0, const char* empty, const char* filled, float level, u32 tint, u32 low_tint) {
@@ -1278,9 +1290,9 @@ void RaceHud::Impl::draw_bars(const HudState& s, float x, float y) {
         const float top = 60 - float(n) * 5.2f - (n >= 6 ? 4 : 0);
         lit(picture(filled), at.x, at.y + top, at.y + 64, 38, n < 3 ? low_tint : tint);
     };
-    if (s.fuel_on) draw_arc(x - 22, "fuel_a0", "fuel_a1", s.fuel, kMeterBlue, 0x800000C8u);
+    if (s.fuel_on && s.show_fuel) draw_arc(x - 22, "fuel_a0", "fuel_a1", s.fuel, kMeterBlue, 0x800000C8u);
     // The NOS arc starts 16 pixels in from the tachometer's right edge (x + 336).
-    if (s.nitrous) draw_arc(x + 336 - 16, "nos_a0", "nos_a1", *s.nitrous, 0x800000F0u, 0x800000F0u);
+    if (s.nitrous && s.show_fuel) draw_arc(x + 336 - 16, "nos_a0", "nos_a1", *s.nitrous, 0x800000F0u, 0x800000F0u);
 }
 
 void RaceHud::draw(Ui& ui, const HudState& s) {

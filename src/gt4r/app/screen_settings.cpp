@@ -554,6 +554,23 @@ private:
                    "original");
         config_row(app, "In-car camera", "cameras", "in_car_shake", {{"off", "Steady"}, {"on", "Shakes as the game's"}}, "on");
         config_row(app, "Backfire", "video", "backfire", {{"original", "Original"}, {"realistic", "Realistic"}}, "realistic");
+        // Each part of the race display, shown or hidden (the game's own display options still apply: a part the options hide stays hidden).
+        rows_.heading("Race display");
+        const std::vector<std::pair<std::string, std::string>> shown{{"on", "Shown"}, {"off", "Hidden"}};
+        config_row(app, "All of it", "cameras", "hud_all", shown, "on");
+        config_row(app, "Map", "cameras", "hud_map", shown, "on");
+        config_row(app, "Times", "cameras", "hud_time", shown, "on");
+        config_row(app, "Laps", "cameras", "hud_lap", shown, "on");
+        config_row(app, "Position", "cameras", "hud_position", shown, "on");
+        config_row(app, "Speed and rev meters", "cameras", "hud_gauges", shown, "on");
+        config_row(app, "Gear", "cameras", "hud_gear", shown, "on");
+        config_row(app, "Warning signs", "cameras", "hud_signs", shown, "on");
+        config_row(app, "Shift lamp", "cameras", "hud_shift_lamp", shown, "on");
+        config_row(app, "G meter", "cameras", "g_meter", shown, "on");
+        config_row(app, "Pedals", "cameras", "hud_pedals", shown, "on");
+        config_row(app, "Tires", "cameras", "hud_tires", shown, "on");
+        config_row(app, "Fuel", "cameras", "hud_fuel", shown, "on");
+        config_row(app, "Odometer", "cameras", "hud_odometer", shown, "on");
         your_cameras(app, cams);
         rows_.heading("Replays");
         const std::vector<std::pair<std::string, std::string>> drawn{{"off", "Not drawn"}, {"on", "As the game draws it"}};

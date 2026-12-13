@@ -692,6 +692,7 @@ public:
         }
         if (!playing_any()) stop_feedback();
         race_->set_chase_scale(race::DriveCamera::parse_chase_distance(gt3r::to_lower(app.config().get("cameras", "chase_distance").value_or("original"))));
+        hud_opts_ = HudOptions::read([&](const char* key, const char* otherwise) { return gt3r::to_lower(app.config().get("cameras", key).value_or(otherwise)); });
         if (paused_) {
             read_controls(app);
             return update_pause(app, m, dt);
@@ -770,6 +771,7 @@ public:
                 const menu::GameSettings::Display& d = settings_.display;
                 HudState& h = hud_state_[i];
                 h.show_map = d.map, h.show_time = d.time, h.show_lap = d.lap, h.show_position = d.position, h.show_meter = d.meter;
+                hud_opts_.apply(h);
                 h.replay_display = settings_.replay_display;
                 // (Under the results page the two displays are out but for their messages.)
                 hud_->draw(ui, h);
@@ -997,6 +999,7 @@ private:
     std::unique_ptr<race::StrobePlayer> pause_, result_;
     std::string pause_result_;
     bool paused_ = false, result_tried_ = false, result_exit_ = false, left_ = false;
+    HudOptions hud_opts_; // Settings > Views & replays > Race display: the parts of the display left on
     double clock_ = 0;
     gt3r::race::FramePacer pacer_;
 };

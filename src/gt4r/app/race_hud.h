@@ -112,9 +112,39 @@ struct HudState {
     bool event_gap_lead = false; // the gap is a lead (blue), not behind (red)
     // The display's parts the options leave on (race_display_*).
     bool show_map = true, show_time = true, show_lap = true, show_position = true, show_meter = true, show_car_name = true;
+    // Ours: the panel's parts showing (Settings > Views & replays > Race display; HudOptions below).
+    bool show_gauges = true, show_gear = true, show_signs = true, show_shift_lamp = true, show_g_meter = true, show_pedals = true,
+         show_tires = true, show_fuel = true, show_odometer = true;
     // Ours, touch screens: the on-screen controls showing (UI units of the game's picture); the meters at the bottom right move
     // left just clear of them (App::touch_control_bounds).
     std::vector<SDL_FRect> touch_controls;
+};
+
+// Ours: the parts of the race display the player's Settings leave on (the [cameras] words hud_* and g_meter, "on" unless "off").
+// A part shows when the game's own option (the show_* the display's options set) and these both leave it on; hud_all "off" hides
+// every part (the words in the middle, the replay's plates and the tooltips stay).
+struct HudOptions {
+    bool all = true, map = true, time = true, lap = true, position = true, gauges = true, gear = true, signs = true, shift_lamp = true,
+         g_meter = true, pedals = true, tires = true, fuel = true, odometer = true;
+
+    // `word(key, otherwise)` is a [cameras] word, in lower case.
+    template <class Word>
+    static HudOptions read(Word&& word) {
+        const auto on = [&](const char* key) { return word(key, "on") != "off"; };
+        HudOptions o;
+        o.all = on("hud_all"), o.map = on("hud_map"), o.time = on("hud_time"), o.lap = on("hud_lap"), o.position = on("hud_position");
+        o.gauges = on("hud_gauges"), o.gear = on("hud_gear"), o.signs = on("hud_signs"), o.shift_lamp = on("hud_shift_lamp");
+        o.g_meter = on("g_meter"), o.pedals = on("hud_pedals"), o.tires = on("hud_tires"), o.fuel = on("hud_fuel"), o.odometer = on("hud_odometer");
+        return o;
+    }
+
+    void apply(HudState& h) const {
+        h.show_map = h.show_map && all && map, h.show_time = h.show_time && all && time, h.show_lap = h.show_lap && all && lap;
+        h.show_position = h.show_position && all && position, h.show_meter = h.show_meter && all, h.show_car_name = h.show_car_name && all;
+        h.show_gauges = all && gauges, h.show_gear = all && gear, h.show_signs = all && signs, h.show_shift_lamp = all && shift_lamp;
+        h.show_g_meter = all && g_meter, h.show_pedals = all && pedals, h.show_tires = all && tires, h.show_fuel = all && fuel;
+        h.show_odometer = all && odometer;
+    }
 };
 
 class RaceHud {

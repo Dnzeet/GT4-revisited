@@ -385,6 +385,20 @@ else 2. The cars' pass (`RacePS2Base::vf112` 0x340950) gives every car it draws 
 (`CameraManager::vf44` 0x373DC0), which so keeps each level twice as far; the level is -1 in the race view and in a split
 screen's halves and **2 in the mirror** (vf120 0x341E50). The cars mirrored in a wet road have 2 (vf113 0x341710).
 ❓ The photo mode's level.
+
+**Draw order.** The cars' pass lists the cars it draws, each with its position's dot product with the view's direction
+(the camera's vf9 0x44F2F0: its −z axis, the way it looks), sorts the list largest first (0x3407D8) and draws the cars
+in that order: far to near along the view. The mirror's pass (vf120) runs the same pass with the mirror's camera. Each
+car's program runs its draws in model order, opaque and blended passes interleaved: a part drawn after a decal that
+wrote no depth covers it where the part lies in front of the body (the Ford GT's plate in its recess, drawn after the
+stripe running down the tail), and the glass leaves its depth before the cabin behind it. Here each body is drawn so
+(`render::DrawItem::model_order`), the cars far to near by the same key (`race_world.cpp`, `far_to_near`). Ours: each
+car's opaque passes first write their depth alone, the nearest car first, before the course
+(`render::DrawItem::depth_prepass`, `DrawOptions::prepass_first`): drawn far to near, the cars would otherwise shade the
+hidden parts of the cars behind them and of the course (a long lens on six cars together: 49-50 fps on an Adreno 650,
+56-57 with it, as fast as the cars in their list's order with the blended passes after every opaque one). A mod's
+body of its own (a glTF) is not drawn in model order: its file lists its parts in any order, so its blended ones come
+after the opaque ones.
 The race bodies' switch is the first 0x07 at the program's top level (outside every push). On 785
 of the US disc's 807 `car/lod` bodies it comes right after a 0x22 at the program's start and the
 far level calls callback 46 (below); on 16 it follows the four wheels' constructs, each of which
@@ -411,8 +425,8 @@ lens's angle across a 4:3 picture, calibrated on the chase view, which this race
 90 degrees 🔎 the lens itself is judged: camera.md.)
 
 **Car detail in races** (ours; `[video] car_detail`, Settings → Display → Car detail in races, the shared engine's
-`render::CarDetail`): *Original* is the rule above. *Full*, the default on computers, draws every
-car at level 0 in every view, the mirror and a wet road's reflection too. *High*, the default on phones and tablets, starts from that rule (the shared engine's
+`render::CarDetail`): *Original*, the default, is the rule above. *Full* draws every
+car at level 0 in every view, the mirror and a wet road's reflection too. *High* starts from that rule (the shared engine's
 `render/detail_budget.h`, `render/detail_plan.h`), with turning showroom rims at the fewest copies (4 on a car that rule draws
 at level 0, one a sample beyond; never more than 32, 16 on another car than the followed one), and finds by trying how many triangles the picture may have at 60 frames
 a second: each second without a missed frame adds some while a car could use them, missed frames take them away and that many
@@ -457,7 +471,11 @@ nothing behind that layer, even through its transparent spots. That color is lai
 times a slope weight (full for surfaces up to 85° from facing along the axle, none from 89°); the showroom alpha is kept. Layers
 drawn over others (added, multiplied, laid on a surface already drawn) and reflection passes are neither read nor written. The
 cars named in the save folder's `car wheel texture choice.txt` (Developer tools' Car wheel texture choice) keep the showroom
-picture whole.
+picture whole. Many menus' rims also carry a highlight layer added over the rim, lit by the
+specular-only program whose byte is not clamped (`scene::Material::specular_local`, the GS taking its low 8 bits); made for
+the showroom's light, under a course's stronger one it passes 255 and each channel wraps on its own, so in a race it is
+drawn as an ordinary clamped highlight (`clamp_rim_highlights`: the lights' specular terms alone from the infinite viewer, the
+shininess four times the layer's: in the lighting's exponent steps 16 for a layer's shininess of 3 up, 8 from 1.5, else 4).
 
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake
@@ -534,7 +552,11 @@ their added shape (an orange ring picture, unlit, no depth writes), whose streng
 The race's sponsor gives the glow per wheel (vf24, 0x3D75F0): **heat² x `Env0` +0x4C / `Env0`
 +0x38**, heat the simulation's wheel +0xA4 (0x3F3A28 read at the step's end: the brake's heat,
 0..1, physics.md); the environment reached as car +0x08 -> +0x04 -> +0x80 (the same chain
-reads +0xEA0 and +0x1794). Tsukuba: 0.2 / 2.0, so a disc at full heat adds its ring at 0.1.
+reads +0xEA0 and +0x1794). Tsukuba: 0.2 / 2.0, so a disc at full heat adds its ring at 0.1
+of the half-strength picture, a fifth of the finished one once the picture's scale multiplies it (course.md). The ring's
+brightest texels are (255, 217, 0), so the weight is applied before the multiply: a color doubled first would be cut to
+(255, 255, 0), half as strong and greener. The body's program draws the rotor and the caliper's back, then the ring, then the
+caliper's blended face, which covers the ring.
 Callback 15 + i goes on:
 
 5. rotate about x by the spin angle

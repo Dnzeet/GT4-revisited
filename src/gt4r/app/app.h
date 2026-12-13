@@ -144,6 +144,8 @@ public:
         std::string device; // empty: the system's
         float music = 1.0f, effects = 1.0f;
         bool rear_cue = true;
+        int interpolation = 0;                       // gt3r::VoiceMixer::Interpolation: 0 the console's Gaussian, 1 cubic, 2 sinc
+        int voices = gt3r::VoiceMixer::kVoices; // sounds at once: 46 as on the console, up to kMaxVoices
     };
     const Sound& sound_settings() const { return sound_settings_; }
     void set_sound(const Sound& s);
@@ -170,6 +172,9 @@ public:
     // Another folder (empty: the data folder again): what the new one does not have of the saves is copied there first. An error
     // for the player, empty when it is done.
     std::string set_save_dir(const std::string& path, bool* has_its_own = nullptr); // (the folder has games already: those are used)
+    // Whether the chosen folder is there and the game may use it (Android: a picked folder's access can be taken back, its
+    // provider gone); true for the data folder.
+    bool save_dir_reachable() const;
 
     // The mods folder read again; a mod switched on or off for this disc.
     void rescan_mods();
@@ -216,6 +221,10 @@ public:
     }
     // The on-screen controls' CAM held this frame (input::take_touch_camera): the race's Change view.
     bool touch_camera() const { return touch_camera_; }
+    // Their REAR held this frame (input::take_touch_look_back): the race's Look back.
+    bool touch_look_back() const { return touch_look_back_; }
+    // Where a finger on their open screen looks this frame (input::take_touch_look: x right, y ahead); nullopt: none looks.
+    const std::optional<std::array<float, 2>>& touch_look() const { return touch_look_; }
     // An action of the on-screen controls held this frame (the ghost's, the racing line's: the race's kGhost, kBestLine).
     bool touch_action(gt3r::TouchAction a) { return touch_ui_ && touch_.controls().action_held(a); }
     // A control of the on-screen controls held this frame, by its key ("drive.pause"); none without them.
@@ -358,6 +367,8 @@ private:
     gt3r::TouchOverlay touch_;
     bool touch_top_row_ = false;
     bool touch_camera_ = false; // (touch_camera)
+    bool touch_look_back_ = false; // (touch_look_back)
+    std::optional<std::array<float, 2>> touch_look_; // (touch_look)
     void place_touch_top(bool row); // the menu layout's top buttons at the sides (the game's menus) or in a row (races)
     gt3r::UiRect back_button_{};          // the page's "< Back" as last drawn (set_back_button), empty when none
     std::optional<gt3r::platform::DisplayInsets> display_insets_;
@@ -431,6 +442,9 @@ std::unique_ptr<Screen> make_setup_screen();
 std::unique_ptr<Screen> make_hub_screen(bool developer = false); // developer: its Developer tools
 // Quick race (screen_quick_race.cpp): any event of the game with any car, nothing saved. Throws FormatError without the disc's lists.
 std::unique_ptr<Screen> make_quick_race_screen(App& app);
+// The Event creator (screen_event_creator.cpp): the player's own Gran Turismo mode events. Throws FormatError without the
+// disc's database, and on Prologue.
+std::unique_ptr<Screen> make_event_creator_screen(App& app);
 // --sweep: the races of a list run one after another in this window, a picture of each
 // (screen_sweep.cpp).
 std::unique_ptr<Screen> make_sweep_screen(const std::string& list, const std::string& out);

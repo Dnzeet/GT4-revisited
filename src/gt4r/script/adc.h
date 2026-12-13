@@ -18,7 +18,6 @@ enum class Op : u8 {
     FloatConst, FunctionDefine, Import, IntConst, Jump, JumpNotZero, JumpZero, ListAssign, LocalDefine, LogicalAnd,
     LogicalOr, MethodDefine, ModuleDefine, NilConst, Nop, Pop, Print, Require, SetState, StaticDefine, StringConst,
     StringPush, Throw, TryCatch, UnaryAssignOperator, UnaryOperator, Undef, VariablePush,
-    AttributeEval, VariableEval, SourceFile,
     Count
 };
 const char* op_name(Op op); // "ARRAY_PUSH"

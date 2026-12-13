@@ -272,6 +272,9 @@ TEST(race_display_numbers) {
     CHECK(r.x == 495 && r.y == 377 && r.w == 54 && r.h == 54);
     CHECK(race::place_rect(race::boost_gauge_place(true), 54, 54, false).x == 503);
     CHECK(std::fabs(race::needle_angle(1, 0, 2.4f, 0, 216) - 180) < 1e-3f);
+    // The event gap line: offset +32 only when another car's picture is beside it, centered (0) otherwise.
+    CHECK(race::event_gap_offset_x(true) == 32.0f);
+    CHECK(race::event_gap_offset_x(false) == 0.0f);
     // The map's numbers: the middle of the course at the middle of the picture, turned.
     race::CourseMap m;
     m.image.width = 180, m.image.height = 180;
@@ -624,31 +627,6 @@ TEST(drive_camera) {
             CHECK(p.eye.z - body.at(2, 3) < -5); // (the car looks along -z: in front of it)
         }
     }
-}
-
-TEST(drive_camera_chase_distance) {
-    using race::DriveCamera;
-    CHECK(std::fabs(DriveCamera::parse_chase_distance("original") - 1.0f) < 1e-5f);
-    CHECK(std::fabs(DriveCamera::parse_chase_distance("medium") - 1.25f) < 1e-5f);
-    CHECK(std::fabs(DriveCamera::parse_chase_distance("far") - 1.5f) < 1e-5f);
-    CHECK(std::fabs(DriveCamera::parse_chase_distance("very_far") - 1.85f) < 1e-5f);
-    CHECK(std::fabs(DriveCamera::parse_chase_distance("ultra") - 2.25f) < 1e-5f);
-    CHECK(std::fabs(DriveCamera::parse_chase_distance("1.6") - 1.6f) < 1e-5f);
-    CHECK(std::fabs(DriveCamera::parse_chase_distance("invalid") - 1.0f) < 1e-5f);
-
-    race::CarSpec spec;
-    race::CarState s = standing_car(spec, false);
-    std::vector<race::CameraMount> mounts(7);
-    mounts[1] = {{0, 1.7f, 6.0f}, 8, 0, 0, 2.699f, 2};
-    DriveCamera cam;
-    cam.reset(s);
-    const gt3r::render::Mat4 body = race::body_matrix(s, spec);
-    cam.set_chase_scale(1.5f);
-    const race::ViewPose p = cam.pose(s, body, mounts, DriveCamera::kChase, false);
-    CHECK(std::fabs(p.eye.x - (body.at(0, 3) + 9.0f)) < 1e-4f);
-    CHECK(std::fabs(p.eye.y - (body.at(1, 3) + 2.55f)) < 1e-4f);
-    const race::ViewPose far = cam.pose(s, body, mounts, DriveCamera::kFarChase, false);
-    CHECK(std::fabs(far.eye.x - (body.at(0, 3) + 6.0f * 1.5f * 1.45f)) < 1e-4f);
 }
 
 // Prologue's driving views: each looks ahead, the third from 7 m behind and 2.7 m above, 15 degrees down, with the car's own

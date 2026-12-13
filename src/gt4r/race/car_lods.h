@@ -50,5 +50,8 @@ int size_level(float size, float limit);
 // body (`drawn` false) is shown as the nearest that does, the farther one first. This departs from the program, which
 // draws such a level as it is (the 1886 Benz's levels 1 and 2: its wheels alone).
 int shown_level(int level, int levels, const bool* drawn, int drawn_count);
+// The same for a mod's body of its own (a glTF, whose file may leave a level out): the next nearer level it has, so a car at
+// middle distance never drops to the far one's shape.
+int own_level(int level, const bool* drawn, int drawn_count);
 
 } // namespace gt4r::race

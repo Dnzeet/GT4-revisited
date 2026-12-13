@@ -242,6 +242,22 @@ public:
         flags = p.hybrid.flags, store = float(int(p.hybrid.store.host() * 8 + 0.5f)) / 8, fuel = p.hybrid_fuel.host() / 740;
         return true;
     }
+    // Seconds of the physics' steps run (the countdown's too; 0 without a session).
+    double run_time() const { return session_ ? session_->run_time() : 0; }
+    // A hybrid's panel as Gran Turismo 4's display fills it (RaceDisplay::vf2 0x39E704 .. 0x39E898; false: another car, or off its
+    // rules): the box's flags (0x368420) and its store in eighths (0x368498), the economy display's value in km per liter
+    // (0x3684E8: F + 0x4BE x 0.1; 🔎 a flag of the race's, + 0x1F85D, has it worked out afresh from F + 0x4C4 / + 0x4C8), the
+    // fuel burnt in liters (0x368518: F + 0x4C0), and the stability lamp's state (0x39E2B4: ASCC's, F + 0x5F8, by the table
+    // 0x6A0690: off 0, on 1, acting 3).
+    bool gt4_hybrid(size_t car, u8& flags, float& store, float& mileage, float& fuel, u8& lamp) const {
+        if (!session_ || !session_->gt4_rules() || car >= session_->cars().size()) return false;
+        const sim::Extra& x = session_->gt4_record(car);
+        if (x.drive.d.kind != 3) return false;
+        flags = x.drive.hybrid.flags, store = float(int(x.drive.hybrid.store.host() * 8 + 0.5f)) / 8;
+        mileage = float(x.drive.fuel.economy) * 0.1f, fuel = x.drive.fuel.used.host();
+        lamp = x.aids.ascc_status == 2 ? 3 : x.aids.ascc_status == 1 ? 1 : 0;
+        return true;
+    }
     // The mileage of a hybrid's run so far (Prologue's 0x3CC320, tenths of a kilometer per liter; 0 for another car).
     float mileage_now(size_t car) const { return float(session_->prologue_part(car).mileage) * 0.1f; } // (of the last 30 steps)
     int mileage(size_t car) const {
@@ -466,6 +482,9 @@ public:
         float jitter_x = 0, jitter_y = 0;
         gt3r::render::DrawOptions::Accumulate accumulate = gt3r::render::DrawOptions::Accumulate::Off;
         bool full_detail = false;
+        // The wheels drawn still, without their turning pictures or a showroom rim's turned copies (CarVisual::add_items at
+        // step 0): the photo's own shutter blurs them, by the cars' places across its time (ours, both photo modes).
+        bool still_wheels = true;
     };
     void set_lens(std::optional<Lens> lens) { lens_ = std::move(lens); }
     // The main view's running mean of pictures (the free photo mode's): how many it holds, a new one, its target freed, and the

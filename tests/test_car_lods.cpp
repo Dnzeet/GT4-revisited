@@ -133,3 +133,15 @@ TEST(disc_wheel_face_sets) {
     }
     if (!ran) SKIP("no US disc");
 }
+
+TEST(mod_car_body_levels) {
+    // A mod's body of its own: all three levels, one alone, and files that leave one out (the next nearer is drawn).
+    const auto at = [](std::array<bool, 4> drawn) {
+        return std::array<int, 3>{race::own_level(0, drawn.data(), 4), race::own_level(1, drawn.data(), 4), race::own_level(2, drawn.data(), 4)};
+    };
+    using Levels = std::array<int, 3>;
+    CHECK(at({true, true, true, false}) == (Levels{0, 1, 2}));
+    CHECK(at({true, false, false, false}) == (Levels{0, 0, 0}));
+    CHECK(at({true, true, false, false}) == (Levels{0, 1, 1}));
+    CHECK(at({true, false, true, false}) == (Levels{0, 0, 2}));
+}

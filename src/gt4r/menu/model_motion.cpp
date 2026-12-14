@@ -438,7 +438,7 @@ mdls::Palette palette(const std::vector<mdls::Bone>& bones, const std::map<std::
     for (const mdls::Bone& b : bones) size = std::max(size, b.index + 1);
     mdls::Palette p(size, Mat4::identity());
     for (const mdls::Bone& b : bones)
-        if (const auto it = nodes.find(b.name); it != nodes.end()) p[b.index] = it->second * b.inverse_bind;
+        if (const auto it = nodes.find(b.name); it != nodes.end()) p[b.index] = b.inverse_bind * it->second;
     return p;
 }
 

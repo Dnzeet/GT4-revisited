@@ -111,8 +111,8 @@ private:
     static SkeletonMotion parse_object(ByteSpan d, size_t root);
 };
 
-// The bones' palette for nodes (bones matched to nodes by name; palette[index] = node x inverse
-// bind); a bone without a node keeps the identity, so it stays where it is stored.
+// The bones' palette for nodes (bones matched to nodes by name; palette[index] = inverse bind x
+// node); a bone without a node keeps the identity, so it stays where it is stored.
 mdls::Palette palette(const std::vector<mdls::Bone>& bones, const std::map<std::string, gt3r::render::Mat4>& nodes);
 
 // A model motion's clock (mModelMotion: playing, time, loop): stepped 1/60 s a picture while it

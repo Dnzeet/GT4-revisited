@@ -81,7 +81,8 @@ int cmd_menu_run(Disc& disc, const std::vector<std::string>& a) {
     menu::Runtime::Config config;
     config.console_card = true; // (the original's card dialogs: card=none, card=empty, card=saved)
     config.list = disc_lister(disc);
-    config.program = [&disc] { return disc.read_program(); };
+    config.program_image = [&disc] { return disc.program_image(); };
+    config.specii = disc.info().specii;
     // The disc's region and product, as the app's menus have them (Prologue keeps the default).
     if (disc.info().game == Game::GT4) config.region = disc.info().region, config.product = disc.info().product;
     // region=<code> before the other steps: another region's lists (a disc read as another region's).

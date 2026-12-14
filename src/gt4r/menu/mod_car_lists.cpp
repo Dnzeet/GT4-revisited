@@ -55,12 +55,22 @@ void add_to(GameNatives& n, const std::shared_ptr<Module>& lists, Page page) {
     for (const std::string& label : mods.labels()) {
         const db::ModCarDef* def = mods.def(label);
         const ByteSpan row = d.car_row(label);
-        if (!def || !wanted(*def, page) || row.size() < 0x18) continue;
+        if (!def || row.size() < 0x18) continue;
         const auto maker = d.names.makers.find(row[0x0F]);
         if (maker == d.names.makers.end()) {
             n.rt.note("mod car " + label + ": no maker's name for its cars' list in " + lists->path());
             continue;
         }
+        // Both GT Mode dealership tabs query these entries while they build their buttons. Keep an
+        // explicit empty list/count for a maker with no mod cars on that tab: nil is not a valid
+        // list for the original script, and a zero count lets it hide the empty Classic tab.
+        if (page != Page::All && def->for_sale) {
+            if (!lists->find(maker->second + "_carlist"))
+                lists->define(maker->second + "_carlist", Value::array({}));
+            if (!lists->find(maker->second + "_carnum"))
+                lists->define(maker->second + "_carnum", Value::integer(0));
+        }
+        if (!wanted(*def, page)) continue;
         // A maker's list where it has a car to go on it and the page has none of its own: a mod maker's, or a disc maker the
         // page lacks (Plymouth has only Legendary cars on the disc: a mod car for its New cars page makes the list, and with
         // `<maker>_carnum` above 0 DealerRoot shows the page's button).

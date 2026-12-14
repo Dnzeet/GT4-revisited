@@ -818,7 +818,10 @@ B-spec's goes on.
 race_flow.md.
 
 The prize page of the quick projects counts the prize into the credits (`incMoney`, ten at a
-time); the presents (prize cars, licenses) are given by Gran Turismo mode's present page on
+time). Race-result payouts remain pending until that call runs, so the script can show its
+credit-count animation; any amount left pending is credited when the race sequence ends (or a
+new result starts), covering modded scripts that omit the call. The presents (prize cars,
+licenses) are given by Gran Turismo mode's present page on
 the way back, from the records' `present_result`. **The car's condition** after a run: the race
 starts from the garage car's block (CarGarage +0x498, 0x20 bytes, into the car's +0x6DC), its step
 adds each step's distance (0x35DD00 in 0x35DE20): the odometer (whole meters, capped at

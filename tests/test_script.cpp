@@ -50,6 +50,17 @@ Bytes make_script() {
     return w.b;
 }
 
+Bytes make_v7_script() {
+    Writer w;
+    w.b = {'A', 'D', 'C', 'H', '0', '0', '7', 0};
+    w.name("specii.ad"), w.word(0), w.word(2), w.word(2), w.word(4);
+    w.in(1, script::Op::AttributePush), w.word(1), w.name("push");
+    w.in(2, script::Op::MemberLoad), w.word(1), w.name("MGame");
+    w.in(3, script::Op::VariableLoad), w.word(1), w.name("count"), w.word(0);
+    w.in(4, script::Op::SourceFile), w.name("specii_source.ad");
+    return w.b;
+}
+
 } // namespace
 
 TEST(script_reads) {
@@ -90,6 +101,27 @@ TEST(script_reads) {
     bad[0x21 + 4] = 99; // the first instruction's opcode
     CHECK(fails(bad));
     CHECK(script::Script::version_of(Bytes{'M', 'D', 'L', 'S', '0', '0', '5', 0}) == 0);
+}
+
+TEST(script_reads_v7) {
+    const Bytes file = make_v7_script();
+    CHECK(script::Script::version_of(file) == 7);
+    const script::Script s = script::Script::parse(file);
+    CHECK(s.version == 7 && s.code.source == "specii.ad" && s.code.instructions.size() == 4);
+    CHECK(s.code.instructions[0].op == script::Op::AttributePush && s.code.instructions[0].value == 1 &&
+          s.code.instructions[0].text == "push");
+    CHECK(s.code.instructions[1].op == script::Op::MemberLoad && s.code.instructions[1].symbols == std::vector<std::string>{"MGame"});
+    CHECK(s.code.instructions[2].op == script::Op::VariableLoad && s.code.instructions[2].symbols == std::vector<std::string>{"count"} &&
+          s.code.instructions[2].value == 0);
+    CHECK(s.code.instructions[3].op == script::Op::SourceFile && s.code.instructions[3].text == "specii_source.ad");
+    Bytes bad = file;
+    bad[6] = '6';
+    try {
+        script::Script::parse(bad);
+        CHECK(false);
+    } catch (const FormatError&) {
+        CHECK(true);
+    }
 }
 
 TEST(disc_scripts_read) {

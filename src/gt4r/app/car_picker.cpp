@@ -31,6 +31,7 @@ menu::RuntimeConfig menus_config(App& app, const std::string& project) {
     if (Disc* disc = app.disc()) {
         config.program_image = [disc] { return disc->program_image(); };
         config.region = disc->info().region, config.product = disc->info().product;
+        config.specii = disc->info().specii;
     }
     if (const std::vector<std::string> languages = menu::project_languages(config.list, project); !languages.empty()) {
         config.language = languages[0];

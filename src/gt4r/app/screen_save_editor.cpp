@@ -376,7 +376,7 @@ private:
             menu::RuntimeConfig config;
             gt3r::Vfs* vfs = app_.vfs();
             config.list = [vfs](const std::string& folder) { return vfs->list_dir(folder); };
-            if (Disc* disc = app_.disc()) config.program_image = [disc] { return disc->program_image(); };
+            if (Disc* disc = app_.disc()) config.program_image = [disc] { return disc->program_image(); }, config.specii = disc->info().specii;
             if (Disc* disc = app_.disc()) config.region = disc->info().region, config.product = disc->info().product;
             if (const std::vector<std::string> languages = menu::project_languages(config.list, prologue_ ? "prologue" : "boot"); !languages.empty()) {
                 config.language = languages[0];

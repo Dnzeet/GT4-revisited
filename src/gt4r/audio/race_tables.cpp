@@ -169,8 +169,41 @@ RaceSoundTables RaceSoundTables::flat() {
     return t;
 }
 
-RaceSoundTables RaceSoundTables::find(ByteSpan image) {
+RaceSoundTables RaceSoundTables::gt4_baseline() {
     RaceSoundTables t = flat();
+    // The US GT4 1.01 tables, verified from SCUS_973.28. Spec II's Online Beta ELF
+    // changes the layout enough that the signatures below no longer find these tables.
+    constexpr float kGains[5][16] = {
+        {6.50f, 7.00f, 4.00f, 12.00f, 1.50f, 4.00f, 13.00f, 2.00f, 10.00f, 1.00f, 6.00f, 3.50f, 4.00f, 3.20f, 7.00f, 1.00f},
+        {3.50f, 4.70f, 0.00f, 0.00f, 0.40f, 0.30f, 0.20f, 0.00f, 0.50f, 0.30f, 3.00f, 0.50f, 4.00f, 1.60f, 7.00f, 0.00f},
+        {3.00f, 6.50f, 0.00f, 0.00f, 1.00f, 1.50f, 4.50f, 0.00f, 5.00f, 1.00f, 4.50f, 2.20f, 4.00f, 2.40f, 7.00f, 0.00f},
+        {2.50f, 4.20f, 0.00f, 0.00f, 0.20f, 0.00f, 0.20f, 0.00f, 0.50f, 0.00f, 2.25f, 0.50f, 4.00f, 1.60f, 7.00f, 0.00f},
+        {5.00f, 15.00f, 0.50f, 4.00f, 0.00f, 7.00f, 2.00f, 0.00f, 60.00f, 0.30f, 6.00f, 5.00f, 8.00f, 1.20f, 11.00f, 0.00f},
+    };
+    for (int v = 0; v < kViews; ++v)
+        for (int c = 0; c < 16; ++c) t.gain[size_t(v)][size_t(c)] = kGains[v][c];
+
+    const float reaches[kModes][kMics] = {{9.0f, 9.0f, 9.0f}, {9.0f, 9.0f, 9.0f}, {9.0f, 9.0f, 9.0f}};
+    const float slopes[kModes][kMics] = {{0.50f, 0.17f, 0.22f}, {0.50f, 0.10f, 0.22f}, {0.50f, 0.07f, 0.16f}};
+    for (int m = 0; m < kModes; ++m)
+        for (int n = 0; n < kMics; ++n) t.mics[size_t(m)][size_t(n)] = {slopes[m][n], reaches[m][n]};
+
+    Params& p = t.params;
+    p.wind_gain = 0.000343f, p.wind_speed_lo = 33.3f, p.wind_speed_hi = 180.6f;
+    p.wind_rpm_lo = 2500.0f, p.wind_rpm_hi = 7500.0f, p.wind_max = 6.0f;
+    p.incar_gain = 0.0028f, p.incar_speed_lo = 2.8f, p.incar_speed_hi = 172.2f;
+    p.incar_pitch_lo = 0.60f, p.incar_pitch_hi = 1.50f, p.incar_max = 2.8f;
+    p.roar_narrow = 0.50f, p.roar_wide = 1.00f, p.roar_gain = 1.0f;
+    p.roar_speed_lo = 8.3f, p.roar_speed_hi = 69.4f, p.roar_pitch_lo = 0.50f, p.roar_pitch_hi = 1.00f, p.roar_max = 1.0f;
+    p.whine_gain_lo = 0.30f, p.whine_gain_hi = 1.00f, p.whine_torque = 490.0f;
+    p.whine_pitch_lo = 0.30f, p.whine_pitch_rate = 0.00306f;
+    p.engine_level = p.exhaust_level = 0.10f, p.turbine_level = 0.20f, p.blowoff_scale = 2.50f;
+    p.clash_scale = 0.60f;
+    return t;
+}
+
+RaceSoundTables RaceSoundTables::find(ByteSpan image, bool specii_disc) {
+    RaceSoundTables t = specii_disc ? gt4_baseline() : flat();
     size_t gains = 0;
     t.found_gains = find_gains(image, t, &gains);
     t.found_afterfire = t.found_gains && find_afterfire(image, gains, t);
@@ -180,19 +213,19 @@ RaceSoundTables RaceSoundTables::find(ByteSpan image) {
     return t;
 }
 
-RaceSoundTables RaceSoundTables::from_core(ByteSpan core_file) {
+RaceSoundTables RaceSoundTables::from_core(ByteSpan core_file, bool specii_disc) {
     try {
-        return from_program(gt3r::CoreImage::decode(core_file).program);
+        return from_program(gt3r::CoreImage::decode(core_file).program, specii_disc);
     } catch (const std::exception&) {
-        return flat();
+        return specii_disc ? gt4_baseline() : flat();
     }
 }
 
-RaceSoundTables RaceSoundTables::from_program(ByteSpan program) {
+RaceSoundTables RaceSoundTables::from_program(ByteSpan program, bool specii_disc) {
     try {
-        return find(program);
+        return find(program, specii_disc);
     } catch (const std::exception&) {
-        return flat();
+        return specii_disc ? gt4_baseline() : flat();
     }
 }
 

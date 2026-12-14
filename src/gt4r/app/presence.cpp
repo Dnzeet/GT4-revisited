@@ -56,11 +56,11 @@ void Presence::set_enabled(App& app, bool on) {
 
 void Presence::startup(App& app, bool allowed) {
     allowed_ = allowed && supported();
-    // Join links (gt4r://join/<CODE>; the engine's net/join_link.h), with or without the status: registered for this user
+    // Join links (gt4specii://join/<CODE>; the engine's net/join_link.h), with or without the status: registered for this user
     // (in the background: Linux runs xdg-mime), and taken from copies started with one while this one runs.
     if (allowed_) {
         std::thread([] {
-            if (!gt3r::platform::discord::register_url_scheme(gt3r::net::join_link_config().scheme, "GT4 Revisited"))
+            if (!gt3r::platform::discord::register_url_scheme(gt3r::net::join_link_config().scheme, "GT4 SpecII Revisited"))
                 LOG_WARN("Could not register the %s:// join links", gt3r::net::join_link_config().scheme.c_str());
         }).detach();
         std::string error;
@@ -99,7 +99,7 @@ gt3r::platform::DiscordActivity Presence::activity(const PresenceText& t, long l
     a.state = t.state;
     a.start = since;
     a.large_image = kLogo;
-    a.large_text = "GT4 Revisited " + net::this_version().to_string();
+    a.large_text = "GT4 SpecII Revisited " + net::this_version().to_string();
     a.party_size = t.party_size;
     a.party_max = t.party_max;
     return a;
@@ -152,7 +152,7 @@ void Presence::frame(App& app, const Screen* top) {
     gt3r::platform::DiscordActivity a = activity(t, since_);
     if (relayed) { // the session as a party friends can join from Discord
         if (a.party_max <= 0) a.party_size = int(s.players().size()), a.party_max = net::kMaxLobbyPlayers;
-        a.party_id = "gt4r-" + s.session_code();
+        a.party_id = "gt4specii-" + s.session_code();
         a.join_secret = gt3r::net::join_secret(s.server_text(), s.session_code());
         a.public_party = true; // (the code lets anyone in: no asking)
     }

@@ -7,6 +7,7 @@
 #include "disc/chd_image.h"
 #include "disc/disc.h"
 #include "gt4r/disc/archive_index.h"
+#include "gt4r/disc/elf_image.h"
 
 #include <algorithm>
 #include <set>
@@ -53,6 +54,7 @@ std::string missing_file_message(const std::string& path) {
 const char* const kNotADiscImage = "This file is not a disc image. Choose an .iso or .chd image made from your Gran Turismo 4 disc.";
 const char* const kOtherGame = "This is not a Gran Turismo 4 disc image. Choose an image made from your Gran Turismo 4 or Gran Turismo 4 Prologue disc.";
 const char* const kGt3Disc = "This is a Gran Turismo 3 A-Spec or Gran Turismo Concept disc image (GT3 Revisited plays those). Choose an image made from your Gran Turismo 4 or Gran Turismo 4 Prologue disc.";
+const char* const kOnlineBeta = "This is the Gran Turismo 4 Online Public Beta (SCUS-97436). GT4 SpecII Revisited supports Spec II's disc layout but not the Online Beta executable.";
 const char* const kUnreadable = "This Gran Turismo 4 disc image could not be read: it may be damaged. Make the image again from your disc.";
 
 } // namespace
@@ -102,11 +104,20 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
         info.version = doc.get("", "VER").value_or("");
         info.video = doc.get("", "VMODE").value_or("");
     }
-
     // The volumes: every *.VOL in the layers' roots with the volume magic, in layer order.
     const auto core = disc->find_file("CORE.GT4");
+    const auto elf = info.serial == "SCUS_974.36" ? disc->find_file("SCUS_974.36") : std::nullopt;
+    if (!core && elf) {
+        try {
+            (void)decode_elf_image(elf->first->read(elf->second));
+            info.specii = true;
+        } catch (const FormatError&) {
+        }
+    }
+    if (info.serial == "SCUS_974.36" && !info.specii) throw DiscMessage(kOnlineBeta);
     gt3r::Sha256 hash;
     if (core) hash.update(core->first->read(core->second));
+    else if (info.specii) hash.update(elf->first->read(elf->second));
     std::vector<ImageFile> files;
     std::set<std::string> seen;
     for (gt3r::Iso9660* fs : disc->file_systems())
@@ -143,7 +154,43 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
             LOG_INFO("%s: %zu files (%s)", v.name.c_str(), v.files, v.paged ? "paged index" : "front table");
             disc->volumes_.push_back(std::move(v));
         }
-    if (!core || disc->volumes_.empty()) {
+    // Spec II keeps GT4's race audio in different volume folders. Present those files at the
+    // paths the existing GT4 sound loaders use; the entries still read the same bytes from disc.
+    // Keep the original paths and prefer them if a future Spec II image contains both layouts.
+    if (info.specii) {
+        std::vector<ImageFile> aliases;
+        auto alias = [&](const ImageFile& f, const std::string& from, const std::string& to) {
+            if (f.path.compare(0, from.size(), from) != 0) return;
+            ImageFile copy = f;
+            copy.path = to + f.path.substr(from.size());
+            aliases.push_back(std::move(copy));
+        };
+        for (const ImageFile& f : files) {
+            alias(f, "carsound/engine/", "sound/engine/");
+            for (int i = 0; i < 4; ++i) {
+                const std::string n = std::to_string(i);
+                alias(f, "carsound/normal" + n + "/", "sound/normal" + n + "/");
+                // Spec II names these exhaust banks "exhN"; the GT4 loader requests
+                // "normalN" or "turboN" depending on the car. Without these aliases,
+                // affected cars silently lose their exhaust layer while the engine loads.
+                alias(f, "carsound/exh" + n + "/", "sound/normal" + n + "/");
+                alias(f, "carsound/exh" + n + "/", "sound/turbo" + n + "/");
+                alias(f, "carsound/turbo" + n + "/", "sound/turbo" + n + "/");
+            }
+            alias(f, "sound_gt/sound/", "sound/");
+            alias(f, "sound_gt/spu/", "music/");
+            alias(f, "sound_gt/ads/", "bgm/");
+            // Spec II renamed GT4's effect index (gt4se.inf) to se.inf. The banks
+            // and the index contents are otherwise in the expected format; without
+            // this alias music streams and engine notes work, but every named race
+            // effect (skids, shifts, collisions, UI sounds) fails its lookup.
+            alias(f, "sound_gt/sound/se.inf", "sound/gt4se.inf");
+        }
+        for (ImageFile& f : aliases)
+            if (seen.insert(f.path).second) files.push_back(std::move(f));
+        LOG_INFO("Spec II audio: %zu GT4-compatible path aliases", aliases.size());
+    }
+    if ((!core && !info.specii) || disc->volumes_.empty()) {
         LOG_WARN("%s: no CORE.GT4 and GT4.VOL (%s)", path.c_str(), info.serial.empty() ? "no SYSTEM.CNF" : info.serial.c_str());
         throw DiscMessage(disc->find_file("CORE.GT3") ? kGt3Disc : kOtherGame);
     }
@@ -154,8 +201,9 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
     }
 
     // The game: Gran Turismo 4's volumes have a paged index, Prologue's are read from their front table.
-    info.game = disc->volumes_[0].paged ? Game::GT4 : Game::Prologue;
+    info.game = info.specii || disc->volumes_[0].paged ? Game::GT4 : Game::Prologue;
     info.description = std::string("Unverified ") + game_name(info.game) + " disc";
+    if (info.specii) info.description = "Gran Turismo 4 Spec II (experimental executable support)";
     for (const KnownDisc& k : kKnownDiscs)
         if (info.serial == k.serial && info.version == k.version) {
             info.game = k.game;
@@ -196,6 +244,11 @@ const ImageFile* Disc::file(const std::string& path) const {
 }
 
 Bytes Disc::read_program() {
+    if (info_.specii) {
+        const auto elf = find_file("SCUS_974.36");
+        if (!elf) throw FormatError("Spec II executable missing");
+        return elf->first->read(elf->second);
+    }
     const auto core = find_file("CORE.GT4");
     if (!core) throw FormatError("CORE.GT4 missing");
     return core->first->read(core->second);
@@ -203,7 +256,9 @@ Bytes Disc::read_program() {
 
 namespace {
 
-std::shared_ptr<const gt3r::CoreImage> unpack(const Bytes& core) { return std::make_shared<const gt3r::CoreImage>(gt3r::CoreImage::decode(core)); }
+std::shared_ptr<const gt3r::CoreImage> unpack(const Bytes& core, bool specii) {
+    return std::make_shared<const gt3r::CoreImage>(specii ? decode_elf_image(core) : gt3r::CoreImage::decode(core));
+}
 
 } // namespace
 
@@ -211,7 +266,7 @@ void Disc::prepare_program() {
     std::lock_guard lock(program_mutex_);
     if (program_.valid()) return;
     try {
-        program_ = std::async(std::launch::async, [core = read_program()] { return unpack(core); }).share();
+        program_ = std::async(std::launch::async, [core = read_program(), specii = info_.specii] { return unpack(core, specii); }).share();
     } catch (const std::exception&) {
         // (no program, or no thread: program_image() says so, or does it)
     }
@@ -221,7 +276,7 @@ std::shared_ptr<const gt3r::CoreImage> Disc::program_image() {
     std::shared_future<std::shared_ptr<const gt3r::CoreImage>> work;
     {
         std::lock_guard lock(program_mutex_);
-        if (!program_.valid()) program_ = std::async(std::launch::deferred, [core = read_program()] { return unpack(core); }).share();
+        if (!program_.valid()) program_ = std::async(std::launch::deferred, [core = read_program(), specii = info_.specii] { return unpack(core, specii); }).share();
         work = program_;
     }
     return work.get();

@@ -4,7 +4,7 @@
 #
 #   tools/release/nightly-version.sh 0.1.3 -nightly.20261201
 #
-# Sets project(GT4Revisited VERSION ...) in CMakeLists.txt to the version, which the game, the macOS
+# Sets project(GT4SpecIIRevisited VERSION ...) in CMakeLists.txt to the version, which the game, the macOS
 # bundle and Android's versionName / versionCode read, and on CI adds GT4R_VERSION_SUFFIX=<suffix>
 # to the job's environment: the package jobs pass it to CMake (-DGT4R_VERSION_SUFFIX) and Gradle
 # reads it (android/app/build.gradle). Never committed.
@@ -15,8 +15,8 @@ suffix=$2
 echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "version must be x.y.z (got '$version')" >&2; exit 2; }
 echo "$suffix" | grep -Eq '^-[A-Za-z0-9.]+$' || { echo "suffix must look like -nightly.20261201 (got '$suffix')" >&2; exit 2; }
 cd "$(dirname "$0")/../.."
-sed -E "s/^project\(GT4Revisited VERSION [0-9]+\.[0-9]+\.[0-9]+/project(GT4Revisited VERSION $version/" CMakeLists.txt > CMakeLists.txt.new
+sed -E "s/^project\(GT4SpecIIRevisited VERSION [0-9]+\.[0-9]+\.[0-9]+/project(GT4SpecIIRevisited VERSION $version/" CMakeLists.txt > CMakeLists.txt.new
 mv CMakeLists.txt.new CMakeLists.txt
-grep -q "^project(GT4Revisited VERSION $version " CMakeLists.txt || { echo "could not set the version in CMakeLists.txt" >&2; exit 1; }
+grep -q "^project(GT4SpecIIRevisited VERSION $version " CMakeLists.txt || { echo "could not set the version in CMakeLists.txt" >&2; exit 1; }
 if [ -n "${GITHUB_ENV:-}" ]; then echo "GT4R_VERSION_SUFFIX=$suffix" >> "$GITHUB_ENV"; fi
-echo "GT4 Revisited $version$suffix"
+echo "GT4 SpecII Revisited $version$suffix"

@@ -54,6 +54,13 @@ const Default kDefaults[] = {
     {"LAN_heavy", 0}, {"LAN_player_num", 1}, {"LAN_auto_connect", 0}, {"LAN_auto_machine_num", 1}, {"LAN_auto_machine_idx", 0},
     {"event_name", std::string()}, {"arcade_time_limit", 0}, {"default_language", std::string("US")}, {"unit_velocity", std::string("KMPH")}, {"unit_power", std::string("PS")},
     {"unit_torque", std::string("KGFM")},
+    // Spec II stores its added GT Mode preferences on MGame.option3 and then copies them to
+    // MGame.option from its settings page. Keeping these names in the shared option map makes
+    // both views persistent through Runtime::save_options(), instead of letting option3 fall
+    // through to script stand-ins.
+    {"randomizer_flag", 0}, {"randomizer_flag6", 0}, {"global_asmo", 0}, {"global_asmu", 0}, {"global_tcsc", 0},
+    {"show_owned_cars", 0}, {"cam_flag", 0}, {"gauge_mode", 0}, {"aspec_reward", 0}, {"video_mode", 0},
+    {"transmission_volume", 0},
 };
 
 } // namespace
@@ -263,7 +270,12 @@ void GameState::end_race_sequence() {
         put_day(d);
         race_session.course_kind = 0;
     }
+    // A modded result sequence may omit the script's incMoney call. Defer the
+    // fallback until the prize page has had a chance to run so retail scripts
+    // can animate the payout through incMoney first.
+    for (const s64 amount : race_session.paid_prizes_pending) money += amount;
     race_session.sequence.clear();
+    race_session.paid_prizes_pending.clear();
 }
 
 int GameState::course_unit(u64 code, bool make) {

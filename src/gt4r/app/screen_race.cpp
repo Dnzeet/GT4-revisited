@@ -20,6 +20,9 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
+#include "gt4r/net/identity.h"
+#include "gt4r/net/relay_directory.h"
+#include "gt4r/net/lobby.h"
 #include "gt4r/app/menu_painter.h"
 #include "gt4r/app/game_options.h"
 #include "gt4r/app/options_tiles.h"
@@ -773,7 +776,7 @@ std::shared_ptr<audio::RacePlaylist> new_game_playlist(App& app) {
         menu::Runtime::Config config;
         gt3r::Vfs* vfs = app.vfs();
         config.list = [vfs](const std::string& folder) { return vfs->list_dir(folder); };
-        if (Disc* disc = app.disc()) config.program_image = [disc] { return disc->program_image(); }, config.region = disc->info().region, config.product = disc->info().product;
+        if (Disc* disc = app.disc()) config.program_image = [disc] { return disc->program_image(); }, config.region = disc->info().region, config.product = disc->info().product, config.specii = disc->info().specii;
         config.data_dir = app.save_dir();
         menu::Runtime rt([vfs](const std::string& path) { return vfs->read(path); }, config);
         rt.boot();
@@ -1250,6 +1253,8 @@ public:
     // simple driver, each on its own side of the line.
     // `player`: the controller's answer (input/player_controls.h).
     void step(const input::RaceInput& player, bool auto_drive) {
+        clutch_shown_ = player.has_clutch && !setup_.player.automatic;
+        clutch_throw_ = !auto_drive && clutch_shown_ ? float(player.frame.clutch) / 255.0f : 0.0f;
         step_narration();
         if (menu_scene_ && preview_ && guide_ == 1) {
             const size_t shot = scenic_.shot();
@@ -1351,6 +1356,7 @@ public:
         const std::span<const race::CarState> cars = world_->cars();
         ++shown_steps_;
         const bool hold = flow_.holding();
+        input::RaceInput active_player = cars.empty() ? player : shifter_.apply(player, cars[0].gear, world_->forward_gears(0), setup_.player.automatic);
         // A rolling start: the player's car is driven for him until it takes the line.
         auto_drive = auto_drive || flow_.player_finished() || handing_over();
         // The computer drivers (race_world.h) drive their cars; without them the simple driver follows
@@ -1361,7 +1367,7 @@ public:
                                                                                        : race::follow_line(world_->line(), cars[c], c & 1 ? 2.0f : -2.0f, 1.0f - 0.05f * float(c));
         // (What the pad asks during the hand-over: "GET READY TO DRIVE" once the throttle is held.)
         // (The request's part of the input phase: B-spec's commands and the pit menu's choice in the frame, taken as a recording's are.)
-        sim::rules::PadFrame pad = watched_ || live_demo_ ? sim::rules::PadFrame{} : player.frame;
+        sim::rules::PadFrame pad = watched_ || live_demo_ ? sim::rules::PadFrame{} : active_player.frame;
         if (setup_.line_pad > 0 && !watched_ && !auto_drive && !hold) {
             // `drive=line`: the simple driver's input as an analog pad's frame (steer, throttle, brake at 1 / 4096).
             const race::CarInput l = race::follow_line(world_->line(), cars[0], 0.0f, setup_.line_pad);
@@ -2572,6 +2578,8 @@ public:
         h.stepless = world_->stepless(shown_car);
         h.signs = replaying_ ? std::array<int, 3>{} : world_->signs(shown_car);
         h.throttle = me.throttle, h.brake = me.brake;
+        h.clutch_shown = clutch_shown_ && shown_car == 0 && !watched_ && !h.replay;
+        h.clutch = h.clutch_shown ? clutch_throw_ : 0.0f;
         h.fuel_on = world_->counts_fuel() && !world_->course().road().gtrw && shown_car == 0;
         h.fuel = replaying_ ? 1.0f : world_->fuel_share(shown_car);
         // The tire diagram: only in a race that wears its tires (the display's flag), each wheel in the color of its
@@ -3821,6 +3829,9 @@ private:
     App* app_ = nullptr;
     Setup setup_;
     std::unique_ptr<RaceWorld> world_;
+    input::HShifter shifter_;
+    float clutch_throw_ = 0;
+    bool clutch_shown_ = false; // the player's clutch is bound and his gearbox manual
     std::vector<race::CarInput> inputs_;
     Disc* disc_ = nullptr;
     db::SpecDb* db_ = nullptr;
@@ -4235,7 +4246,7 @@ public:
             menu::Runtime::Config config;
             gt3r::Vfs* vfs = app.vfs();
             config.list = [vfs](const std::string& folder) { return vfs->list_dir(folder); };
-            if (Disc* disc = app.disc()) config.program_image = [disc] { return disc->program_image(); };
+            if (Disc* disc = app.disc()) config.program_image = [disc] { return disc->program_image(); }, config.specii = disc->info().specii;
             if (Disc* disc = app.disc()) config.region = disc->info().region, config.language = disc->info().language, config.product = disc->info().product;
             config.data_dir = app.save_dir();
             own_menus_ = std::make_unique<menu::Runtime>([vfs](const std::string& path) { return vfs->read(path); }, config);
@@ -4452,6 +4463,35 @@ public:
     }
 
     void update(App& app, double dt) override {
+        net::relay_directory().poll();
+        net::Lobby& public_lobby = net::lobby();
+        if (public_lobby.host() && public_lobby.session().via_server() && app.disc()) {
+            net::DirectoryLobby listing;
+            listing.relay = public_lobby.session().server_text();
+            listing.code = public_lobby.session().code();
+            listing.name = public_lobby.name(0);
+            listing.disc = net::online_disc(app.disc()->info()).value_or(gt3r::net::OnlineDisc{}).id;
+            listing.track = public_lobby.host_member().course;
+            listing.track_name = course_title(app, listing.track);
+            for (int i = 0; i < public_lobby.count(); ++i) {
+                const std::string name = public_lobby.name(i);
+                if (name.empty()) continue;
+                listing.players.push_back(name);
+                int entry = -1;
+                if (setup_.online) {
+                    const u8 id = public_lobby.id_of(i);
+                    for (size_t car = 0; car < setup_.online->cars.size(); ++car)
+                        if (setup_.online->cars[car].id == id)
+                            for (size_t e = 0; e < setup_.online_order.size(); ++e)
+                                if (setup_.online_order[e] == car) entry = int(e);
+                }
+                listing.positions.push_back(race_ && entry >= 0 ? race_->flow().place(size_t(entry)) : 0);
+                listing.laps.push_back(race_ && entry >= 0 ? race_->flow().lap_shown(size_t(entry)) : 0);
+            }
+            listing.player_limit = net::kMaxLobbyPlayers;
+            listing.racing = true;
+            net::relay_directory().publish(std::move(listing));
+        }
         // (The time from the last frame's drawing to this update: its present and the events.)
         if (render_end_ns_) outside_ns_ = SDL_GetTicksNS() - render_end_ns_;
         const MenuInput& m = app.menu();
@@ -4711,7 +4751,8 @@ public:
             // (the Race Monitor up: its speed's steps a frame, RaceBase::vf74 0x389A48 with vf30's scale from 0x3D8B00)
             const int steps = race_->viewing() ? race_->view().speed() : monitor_ && race_->watched() && !race_->replaying() ? monitor_speed_ : 1;
             for (int k = steps; k-- > 0;) race_->step(player_input_, setup_.auto_drive || spectator_ || (setup_.auto_after > 0 && race_->run_steps() >= size_t(setup_.auto_after)));
-            if (const sim::Session* session = race_->world().session(); session && playing()) feedback_.step(input::car_feel(*session, 0), float(kStep));
+            if (const sim::Session* session = race_->world().session(); session && playing())
+                feedback_.step(input::car_feel(*session, 0), float(kStep), app.disc() && app.disc()->info().specii);
         }
         if (playing()) feedback_.frame(app.input(), 0, input::FeedbackOptions::from(controllers_.port[0], wheel_.wheel), dt);
         else feedback_.stop(app.input(), 0);
@@ -7200,6 +7241,7 @@ private:
         e.onboard = race_->car_view() && !race_->opening() && !h.replay; // (Prologue: the car's own views)
         const race::CarState& me = race_->player();
         e.accelerator = me.throttle, e.brake = me.brake, e.pedals = race_->viewing() && race_->view().pedals();
+        e.clutch_shown = !h.replay && h.clutch_shown, e.clutch = h.clutch;
         if (!h.replay) {
             e.wrong_way = race_->wrong_way();
             e.auto_drive = race_->handing_over();

@@ -14,5 +14,5 @@ if [ -e "$out" ]; then
 fi
 keytool -genkeypair -v -keystore "$out" -storetype PKCS12 -alias gt4r \
     -keyalg RSA -keysize 4096 -validity 36500 \
-    -dname "CN=GT4 Revisited, O=GT4 Revisited"
+    -dname "CN=GT4 SpecII Revisited, O=GT4 SpecII Revisited"
 echo "Created $out (alias gt4r). Do not commit it."

@@ -120,6 +120,58 @@ bool read_table(ByteSpan program, u32 load_address, u32 address, std::vector<Dis
     return rows >= 4;
 }
 
+// SCUS-97436's ELF does not keep GT4's original layout tables at their retail addresses.
+// These coordinates are the reference GT4 tables (SCUS-97328 v1.01), used only when the
+// executable's own tables cannot be read. They keep Spec II's regular HUD usable while its
+// executable-specific table locations remain unmapped.
+const std::vector<DisplayPlace>& baseline_common() {
+    static const std::vector<DisplayPlace> v = {
+        {element::kPosition, 56, 86, 42, 45, 6, 1}, {element::kLapCount, 135, 74, 100, 0, 6, 1}, {element::kMap, 24, 96, 0, 0, 4, 0},
+        {element::kLapTime, 335, 107, 0, 0, 2, 1}, {element::kLapWord, 135, 21, 0, 0, 6, 0}, {element::kPositionWord, 56, 21, 0, 0, 6, 0},
+        {element::kEventLine, 320, 139, 580, 0, 2, 2}, {element::kMessage, 320, 224, 0, 0, 2, 2},
+        {element::kReplaySign, 32, 34, 400, 107, 4, 0}, {element::kReplayMode, 20, 22, 132, 20, 4, 0},
+    };
+    return v;
+}
+const std::vector<DisplayPlace>& baseline_times() {
+    static const std::vector<DisplayPlace> v = {{element::kBestTime, 550, 58, 82, 15, 14, 0}, {element::kLastTime, 550, 110, 82, 15, 14, 0},
+                                                {element::kBestWord, 550, 21, 0, 0, 14, 0}};
+    return v;
+}
+const std::vector<DisplayPlace>& baseline_total() {
+    static const std::vector<DisplayPlace> v = {{element::kTotalTime, 550, 58, 82, 15, 14, 0}, {element::kBestTime, 550, 110, 82, 15, 14, 0},
+                                                {element::kBestWord, 550, 21, 0, 0, 14, 0}};
+    return v;
+}
+const std::vector<DisplayPlace>& baseline_mode1() {
+    static const std::vector<DisplayPlace> v = {
+        {element::kPosition, 56, 86, 42, 45, 6, 1}, {element::kLapCount, 135, 74, 100, 0, 6, 1}, {element::kMap, 24, 96, 0, 0, 4, 0},
+        {element::kLapTime, 335, 107, 0, 0, 2, 1}, {element::kTotalTime, 550, 58, 82, 15, 14, 0}, {element::kBestWord, 550, 21, 0, 0, 14, 0},
+        {element::kLapWord, 135, 21, 0, 0, 6, 0}, {element::kPositionWord, 56, 21, 0, 0, 6, 0},
+        {element::kEventLine, 320, 139, 580, 0, 2, 2}, {element::kMessage, 320, 240, 0, 0, 2, 2},
+    };
+    return v;
+}
+const std::vector<DisplayPlace>& baseline_stacked() {
+    static const std::vector<DisplayPlace> v = {
+        {element::kPosition, 45, 8, 42, 45, 6, 0}, {element::kMap, 24, 52, 0, 0, 4, 0}, {element::kLapTime, 612, 170, 0, 0, 1, 1},
+        {element::kBestTime, 550, 42, 82, 15, 14, 0}, {element::kLastTime, 550, 90, 82, 15, 14, 0}, {element::kBestWord, 550, 8, 0, 0, 14, 0},
+        {element::kLastWord, 550, 55, 0, 0, 14, 0}, {element::kEventLine, 320, 68, 500, 0, 2, 1}, {element::kMessage, 320, 120, 0, 0, 2, 2},
+        {element::kReplaySign, 32, 16, 400, 107, 4, 0}, {element::kReplayMode, 20, 16, 132, 20, 4, 0},
+    };
+    return v;
+}
+const std::vector<DisplayPlace>& baseline_side() {
+    static const std::vector<DisplayPlace> v = {
+        {element::kPosition, 46, 86, 42, 45, 6, 1}, {element::kMap, 0, 110, 0, 0, 4, 0}, {element::kLapTime, 218, 130, 0, 0, 6, 1},
+        {element::kBestTime, 360, 58, 82, 15, 6, 0}, {element::kLastTime, 360, 110, 82, 15, 6, 0}, {element::kPositionWord, 46, 21, 0, 0, 6, 0},
+        {element::kBestWord, 360, 21, 0, 0, 6, 0}, {element::kLastWord, 360, 74, 0, 0, 6, 0}, {element::kEventLine, 203, 160, 390, 0, 6, 2},
+        {element::kMessage, 203, 220, 0, 0, 6, 2}, {element::kReplaySign, 15, 34, 400, 107, 4, 0}, {element::kReplayMode, 15, 22, 132, 20, 4, 0},
+    };
+    return v;
+}
+void append(std::vector<DisplayPlace>& to, const std::vector<DisplayPlace>& from) { to.insert(to.end(), from.begin(), from.end()); }
+
 } // namespace
 
 namespace {
@@ -262,32 +314,36 @@ const DisplayPlace* DisplayLayout::find(u32 member) const {
     return nullptr;
 }
 
-DisplayLayout read_single_race_layout(ByteSpan program, u32 load_address) {
+DisplayLayout read_single_race_layout(ByteSpan program, u32 load_address, bool baseline_fallback) {
     DisplayLayout l;
     if (!read_table(program, load_address, kTableCommon, l.places) || !read_table(program, load_address, kTableTimes, l.places)) l.places.clear();
     // The tables of this release name the position, the lap count and the map.
     if (!l.find(element::kPosition) || !l.find(element::kLapCount) || !l.find(element::kMap)) l.places.clear();
+    if (baseline_fallback && l.places.empty()) append(l.places, baseline_common()), append(l.places, baseline_times());
     return l;
 }
 
-DisplayLayout read_total_race_layout(ByteSpan program, u32 load_address) {
+DisplayLayout read_total_race_layout(ByteSpan program, u32 load_address, bool baseline_fallback) {
     DisplayLayout l;
     if (!read_table(program, load_address, kTableCommon, l.places) || !read_table(program, load_address, kTableTotal, l.places)) l.places.clear();
     if (!l.find(element::kLapCount) || !l.find(element::kTotalTime) || !l.find(element::kBestTime) || l.find(element::kLastTime)) l.places.clear();
+    if (baseline_fallback && l.places.empty()) append(l.places, baseline_common()), append(l.places, baseline_total());
     return l;
 }
 
-DisplayLayout read_mode1_layout(ByteSpan program, u32 load_address) {
+DisplayLayout read_mode1_layout(ByteSpan program, u32 load_address, bool baseline_fallback) {
     DisplayLayout l;
     if (!read_table(program, load_address, kTableMode1, l.places)) l.places.clear();
     if (!l.find(element::kPosition) || !l.find(element::kTotalTime) || l.find(element::kBestTime)) l.places.clear();
+    if (baseline_fallback && l.places.empty()) append(l.places, baseline_mode1());
     return l;
 }
 
-DisplayLayout read_split_layout(ByteSpan program, u32 load_address, bool side_by_side) {
+DisplayLayout read_split_layout(ByteSpan program, u32 load_address, bool side_by_side, bool baseline_fallback) {
     DisplayLayout l;
     if (!read_table(program, load_address, side_by_side ? kTableSide : kTableStacked, l.places)) l.places.clear();
     if (!l.find(element::kPosition) || !l.find(element::kMap) || !l.find(element::kLapTime) || l.find(element::kLapCount)) l.places.clear();
+    if (baseline_fallback && l.places.empty()) append(l.places, side_by_side ? baseline_side() : baseline_stacked());
     return l;
 }
 
@@ -342,7 +398,16 @@ std::vector<DialFace> read_faces(ByteSpan program, u32 load_address, u32 address
 
 } // namespace
 
-std::vector<DialFace> read_rev_faces(ByteSpan program, u32 load_address) { return read_faces(program, load_address, kRevFaces, true, "rev_"); }
+std::vector<DialFace> read_rev_faces(ByteSpan program, u32 load_address, bool baseline_fallback) {
+    std::vector<DialFace> out = read_faces(program, load_address, kRevFaces, true, "rev_");
+    if (out.empty() && baseline_fallback) {
+        // Spec II's executable moved the retail rev-face table, but its display pack still has
+        // these GT4 faces. Their number is also the face's upper RPM scale.
+        for (int rpm : {4000, 5000, 6000, 7000, 8000, 9000, 10000, 12000, 18000})
+            out.push_back({float(rpm), 0.0f, float(rpm), "rev_" + std::to_string(rpm)});
+    }
+    return out;
+}
 std::vector<DialFace> read_speed_faces(ByteSpan program, u32 load_address, bool mph) {
     return read_faces(program, load_address, mph ? kSpeedFacesMph : kSpeedFacesKmh, false, "speed_");
 }

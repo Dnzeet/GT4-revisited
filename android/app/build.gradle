@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-// GT4 Revisited's Android app (android/README.md): the game as libmain.so, hosted by the shared
+// GT4 SpecII Revisited's Android app (android/README.md): the game as libmain.so, hosted by the shared
 // engine's activity code (engine/gt3r/android/app/src/main/java: the disc picker's lasting access,
 // the save folder through the Storage Access Framework, the documents provider that shows the
 // user data folder in the Files app, display cutouts), compiled from the submodule as it is.
@@ -27,12 +27,12 @@ if (!file("${sdlDir}/android-project").exists()) {
     throw new GradleException("SDL3 source not found at ${sdlDir}. Run android/fetch-sdl.sh${quest ? ' --xr' : ''} first.")
 }
 
-// The version comes from the top-level CMakeLists.txt (project(GT4Revisited VERSION x.y.z)), the
+// The version comes from the top-level CMakeLists.txt (project(GT4SpecIIRevisited VERSION x.y.z)), the
 // single source: versionName "x.y.z", versionCode x*10000 + y*100 + z (minor and patch stay below
 // 100), so every release has a higher code than the one before.
 def gt4rVersion = {
-    def m = file('../../CMakeLists.txt').text =~ /project\(GT4Revisited VERSION (\d+)\.(\d+)\.(\d+)/
-    if (!m.find()) throw new GradleException('No project(GT4Revisited VERSION x.y.z) in CMakeLists.txt')
+    def m = file('../../CMakeLists.txt').text =~ /project\(GT4SpecIIRevisited VERSION (\d+)\.(\d+)\.(\d+)/
+    if (!m.find()) throw new GradleException('No project(GT4SpecIIRevisited VERSION x.y.z) in CMakeLists.txt')
     def v = [m.group(1) as int, m.group(2) as int, m.group(3) as int]
     if (v[1] > 99 || v[2] > 99) throw new GradleException("Version ${v.join('.')}: minor and patch must stay below 100")
     return v
@@ -52,7 +52,8 @@ android {
     ndkVersion '27.0.12077973'
 
     defaultConfig {
-        applicationId 'org.gt4revisited.gt4r'
+        // ReSpecII uses a distinct package id so its saves/install coexist with the separate GT4 Revisited app.
+        applicationId 'org.gt4revisited.gt4r.specii'
         minSdk 24
         targetSdk 35
         versionCode gt4rVersion[0] * 10000 + gt4rVersion[1] * 100 + gt4rVersion[2]

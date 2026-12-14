@@ -68,6 +68,17 @@ CarSoundFiles car_sound_files(gt3r::Vfs& vfs, const std::string& car_label);
 // stored in the order of the table, each layer's size from the next sample in the data.
 gt3r::sound::EngineBank parse_engine_bank(ByteSpan file);
 
+// The Spec II disc's engine recordings have substantially different layer gains from car to
+// car. Report and normalize a quiet bank using the same rule as race playback.
+struct EngineBankGainReport {
+    size_t positive_layers = 0;
+    int median_before = 0, median_after = 0;
+    int peak_before = 0, peak_after = 0;
+    float scale = 1.0f;
+};
+EngineBankGainReport engine_bank_gain_report(const gt3r::sound::EngineBank& bank);
+EngineBankGainReport normalize_specii_engine_bank(gt3r::sound::EngineBank& bank);
+
 // A wheel's surface as the sounds tell surfaces apart (the game's surface index): the road's
 // material, or for a wet triangle (flags bit 1) 20 for materials 0 and 7, 21 for 1, 10, 11
 // and 12, 22 for 9.
@@ -230,6 +241,8 @@ public:
 
     // The race's tables and levels (flat ones until set).
     void set_mix(std::shared_ptr<const RaceMix> mix);
+    void set_specii_audio(bool enabled) { specii_audio_ = enabled; }
+    void set_diagnostic_label(std::string label) { diagnostic_label_ = std::move(label); }
 
     // One step: 1/60 s. `target`: the camera is this car's.
     void update(const CarSoundState& car, const SoundListener& listener, bool target);
@@ -291,9 +304,11 @@ private:
     std::shared_ptr<SoundLibrary> library_;
     std::shared_ptr<const RaceMix> mix_;
     CarSoundFiles files_;
+    std::string diagnostic_label_;
     LayerPlayer engine_, exhaust_, wind_;
     std::shared_ptr<EngineBanks> banks_;
-    bool wind_tried_ = false, resolved_ = false;
+    bool wind_tried_ = false, resolved_ = false, specii_audio_ = false;
+    u32 diagnostic_steps_ = 0;
     int engine_level_ = 0, exhaust_level_ = 0;
     race::ExhaustFlames flames_; // the afterfire's flames: the sound's moment and what the race draws
     race::BackfireMode backfire_mode_ = race::BackfireMode::Original;

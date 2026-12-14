@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds GT4 Revisited for Linux, in Docker (from macOS or Linux) or on this Linux machine (--native),
+# Builds GT4 SpecII Revisited for Linux, in Docker (from macOS or Linux) or on this Linux machine (--native),
 # and optionally runs the unit tests. docs/BUILDING.md explains the options.
 #
 #   tools/linux/build.sh [--arch x86_64|arm64] [--compiler gcc|clang] [--base ubuntu:24.04]

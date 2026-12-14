@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=GT4 Revisited
+Name=GT4 SpecII Revisited
 Comment=Gran Turismo 4 reimplemented for modern computers (needs your own disc image)
 Exec=gt4r %f
 Icon=gt4r

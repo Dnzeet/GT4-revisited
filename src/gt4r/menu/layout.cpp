@@ -74,7 +74,7 @@ Property read_property(Lexer& lx, std::string name, int depth) {
     p.name = std::move(name);
     if (lx.peek().kind == Token::ListOpen) { // name [n] { items }
         lx.next();
-        const Token n = lx.next();
+        const Token declared = lx.next();
         lx.expect(Token::ListClose, "]");
         lx.expect(Token::Open, "{");
         p.is_list = true;
@@ -90,8 +90,9 @@ Property read_property(Lexer& lx, std::string name, int depth) {
             if (p.items.size() + p.widgets.size() > kMaxItems) throw FormatError("layout: too many items");
         }
         lx.next();
-        if (size_t(std::strtoul(n.text.c_str(), nullptr, 10)) != p.items.size() + p.widgets.size())
-            throw FormatError("layout: a list's count does not match its items");
+        // Some modified GT4 projects retain a stale item count after adding or removing widgets.
+        // The braces delimit the actual list, so read its contents and treat the count as a hint.
+        (void)declared;
         return p;
     }
     const Token type = lx.next();

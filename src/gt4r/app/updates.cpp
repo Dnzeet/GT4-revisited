@@ -243,8 +243,8 @@ void Updates::dialog_render(Ui& ui) {
     const std::string mine = ours().to_string();
     const std::string title = req ? "Update required to play online" : "Update available";
     const net::GameVersion need = min_online_.known() ? min_online_ : latest_;
-    const std::string body = req ? "Online play needs GT4 Revisited " + need.number() + " or newer. You have " + mine + ". Offline play is not affected."
-                                 : "GT4 Revisited " + latest_.number() + " is available. You have " + mine + ".";
+    const std::string body = req ? "Online play needs GT4 SpecII Revisited " + need.number() + " or newer. You have " + mine + ". Offline play is not affected."
+                                 : "GT4 SpecII Revisited " + latest_.number() + " is available. You have " + mine + ".";
     const gt3r::net::UpdateLinks l = links();
     const bool launcher = started_by_launcher(); // (a launcher installs the releases: OK alone)
     const bool notes = !launcher && !l.notes.empty() && l.notes != l.download;

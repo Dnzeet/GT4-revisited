@@ -989,6 +989,7 @@ bool stepless(const ex::Driveline& d) { return u8(d.kind - 1) < 2; } // 0x3DB658
 void clutch_by_style(ex::Car& c, const ex::PadFrame& f, u8 style) {
     const F held = F::raw(0x3F4CCCCC), walk = F::raw(0x3E8E38E3); // (0.8; 1 km/h)
     c.clutch_req = F();
+    c.pedal.on = 0;
     if (c.race_hold != 0 || c.hold != 0 || c.driver_kind == 8) return;
     if (style == 3) { // (the brake axis is the clutch pedal)
         const F b = kOne - c.brake_pedal;
@@ -997,6 +998,16 @@ void clutch_by_style(ex::Car& c, const ex::PadFrame& f, u8 style) {
         if (b == F()) return;
         c.reverse_req = 0, c.shift_req = 0;
         return;
+    }
+    // Ours: a bound clutch pedal (PadFrame::clutch). Pressed at all, it sets the clutch; let all the way out, the clutch is
+    // worked as without one (it opens below idle and under the brake at a standstill).
+    if (style == 1 && (f.flags & gt3r::sim::exact::kPadClutch)) {
+        c.pedal.on = 1;
+        c.pedal.engage = F(float(255 - f.clutch) / 255.0f);
+        if (c.pedal.engage < kOne) {
+            c.clutch_req = c.pedal.engage;
+            return;
+        }
     }
     if (style == 6 && (f.shift != 0 || s16(f.back) != 0)) return;
     if (c.p.d.driven_axle == 1 && held < c.handbrake) return;

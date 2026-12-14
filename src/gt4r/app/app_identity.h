@@ -13,7 +13,7 @@
 
 namespace gt4r {
 
-inline constexpr const char* kAppName = "GT4 Revisited";
+inline constexpr const char* kAppName = "GT4 SpecII Revisited";
 inline constexpr const char* kAppId = "org.gt4revisited.gt4r";
 
 // Once, first thing at start (before the log file opens).

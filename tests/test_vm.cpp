@@ -56,6 +56,68 @@ std::shared_ptr<const script::Code> block(u32 variables, std::vector<script::Ins
 
 } // namespace
 
+TEST(vm_runs_v7_loads) {
+    using I = script::Instruction;
+    script::Vm vm;
+    std::vector<I> code = {module({"demo"}), in(Op::StaticDefine, "answer"), name(1, "answer"),
+                           in(Op::IntConst, 42), in(Op::Assign), in(Op::Pop),
+                           in(Op::StaticDefine, "rendered"), name(2, "rendered")};
+    I variable_load = in(Op::VariableLoad, 3);
+    variable_load.symbols = {"answer", "answer"};
+    code.push_back(variable_load);
+    I member_load;
+    member_load.op = Op::MemberLoad, member_load.symbols = {"toString"}, member_load.line = 1;
+    code.insert(code.end(), {member_load, in(Op::Call, 0), in(Op::Eval), in(Op::Assign), in(Op::Pop)});
+    // A multi-part MemberLoad path uses its name components and discards the final qualified name.
+    code.insert(code.end(), {module({"inner"}), module({"deep"}), in(Op::StaticDefine, "value"), name(4, "value"),
+                             in(Op::IntConst, 9), in(Op::Assign), in(Op::Pop), in(Op::SetState, 0), in(Op::SetState, 0),
+                             in(Op::StaticDefine, "deepRendered"), name(5, "deepRendered")});
+    I inner_load = in(Op::VariableLoad, 6);
+    inner_load.symbols = {"inner", "inner"};
+    code.push_back(inner_load);
+    I nested_member;
+    nested_member.op = Op::MemberLoad, nested_member.symbols = {"deep", "value", "deep::value"}, nested_member.line = 1;
+    code.insert(code.end(), {nested_member, in(Op::Assign), in(Op::Pop), in(Op::SetState, 0)});
+    vm.run(block(7, std::move(code)));
+    CHECK(vm.lookup("demo::rendered").as_string() == "42");
+    CHECK(vm.lookup("demo::deepRendered").i == 9);
+
+    I source_file;
+    source_file.op = Op::SourceFile, source_file.text = "specii_source.ad", source_file.line = 1;
+    bool reports_source = false;
+    try {
+        vm.run(block(0, {source_file, in(Op::StringConst, "expected failure"), in(Op::Throw)}));
+    } catch (const script::ScriptError& e) {
+        reports_source = std::string(e.what()).find("specii_source.ad:1:") == 0;
+    }
+    CHECK(reports_source);
+}
+
+TEST(vm_numeric_array_members) {
+    script::Vm vm;
+    const script::Value nested = script::Value::array({
+        script::Value::integer(10),
+        script::Value::array({script::Value::string("Spec"), script::Value::string("II")}),
+    });
+    const script::Value row = vm.attribute(nested, "1");
+    CHECK(row.kind == script::Kind::Array);
+    CHECK(vm.attribute(row, "0").as_string() == "Spec");
+    CHECK(vm.attribute(row, "1").as_string() == "II");
+    CHECK(vm.attribute(nested, "size").i == 2);
+}
+
+TEST(vm_missing_script_module_members_are_nil) {
+    script::Vm vm;
+    vm.stub_natives = true;
+    auto data = std::make_shared<script::Module>();
+    data->name = "NationData";
+    const script::Value value = script::Value::of(script::Kind::Module, data);
+    CHECK(vm.attribute(value, "discount_week0").is_nil());
+    CHECK(vm.binary("[]", value, script::Value::string("discount_week0")).is_nil());
+    data->stubbed = true;
+    CHECK(!vm.attribute(value, "missing_native").is_nil());
+}
+
 // module demo {
 //   class Point : Object { attribute x; attribute y;
 //     method __init__(ax, ay) { x = ax; y = ay; }   method sum() { return x + y; } }
@@ -125,6 +187,9 @@ TEST(vm_runs_a_block) {
          name(11, "list"), in(Op::Eval), in(Op::AttributePush, "push"), in(Op::Eval), in(Op::StringConst, "x"), in(Op::Call, 1), in(Op::Eval), in(Op::Pop),
          in(Op::StaticDefine, "first"), in(Op::StaticDefine, "second"),
          name(12, "first"), name(13, "second"), name(11, "list"), in(Op::Eval), in(Op::ListAssign, 2), in(Op::Pop),
+         // A scalar multi-assignment keeps the first returned value and clears the rest.
+         in(Op::StaticDefine, "scalar_first"), in(Op::StaticDefine, "scalar_second"),
+         name(14, "scalar_first"), name(15, "scalar_second"), in(Op::IntConst, 1), in(Op::ListAssign, 2), in(Op::Pop),
          in(Op::StringConst, "done\n"), in(Op::Print, 1), in(Op::Pop),
          // static half = 2.5 * 2
          in(Op::StaticDefine, "half"), name(0, "half"), num(2.5f), in(Op::IntConst, 2), in(Op::BinaryOperator, "*"), in(Op::Assign), in(Op::Pop),
@@ -137,6 +202,7 @@ TEST(vm_runs_a_block) {
     CHECK(vm.lookup("demo::text").as_string() == "a1b");
     CHECK(vm.lookup("demo::both").kind == script::Kind::Int && vm.lookup("demo::both").i == 0 && vm.lookup("demo::either").i == 7);
     CHECK(vm.lookup("demo::first").i == 5 && vm.lookup("demo::second").as_string() == "x");
+    CHECK(vm.lookup("demo::scalar_first").i == 1 && vm.lookup("demo::scalar_second").is_nil());
     CHECK(vm.attribute(vm.lookup("demo::p"), "y").i == 4 && vm.attribute(vm.lookup("demo::list"), "size").i == 2);
     CHECK(vm.lookup("main::demo::Point").kind == script::Kind::Module && vm.lookup("demo::nothing").is_nil());
     CHECK(vm.output.size() == 1 && vm.output[0] == "done\n");

@@ -1,5 +1,5 @@
 #pragma once
-// The game's pages with a button of GT4 Revisited's own beside or over them (app/screen_menu_viewer.cpp draws and uses it):
+// The game's pages with a button of GT4 SpecII Revisited's own beside or over them (app/screen_menu_viewer.cpp draws and uses it):
 //   - GT4R menu, which leaves the game for the app's own menu underneath it (the game saved first): beside the title (Arcade's
 //     top page, arcade TopRoot; Prologue's board, prologue SchoolRoot, which is also its School Mode's home) and Gran Turismo
 //     mode's home, its map (gtmode TopRoot), where its races and pages come back to;

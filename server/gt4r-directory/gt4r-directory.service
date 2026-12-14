@@ -1,0 +1,27 @@
+[Unit]
+Description=GT4 SpecII Revisited lobby directory and website API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gt4r-directory
+Group=gt4r-directory
+WorkingDirectory=/opt/gt4r-directory
+EnvironmentFile=-/etc/gt4r-directory.env
+ExecStart=/usr/bin/python3 /opt/gt4r-directory/gt4r_directory.py
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

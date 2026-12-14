@@ -30,6 +30,8 @@ public:
     static Program from_image(Bytes image, u32 load_address);
     // A disc's program: Gran Turismo 4's tables served (ours), or Prologue's image.
     static Program from_core(std::shared_ptr<const gt3r::CoreImage> core);
+    // A disc's program when its title is known, including Spec II's temporary GT4 table baseline.
+    static Program from_core(std::shared_ptr<const gt3r::CoreImage> core, bool prologue_disc, bool specii_disc);
 
     // Gran Turismo 4's tables are served (any Gran Turismo 4 program; an image of v1.01's code).
     bool known() const { return known_; }
@@ -72,7 +74,6 @@ public:
     static constexpr u32 kSoft = 0x622430;
 
 private:
-    static Program from_core(std::shared_ptr<const gt3r::CoreImage> core, bool prologue_disc);
     std::shared_ptr<const gt3r::CoreImage> core_; // (shared: every Program of a disc holds the one image)
     std::shared_ptr<const TableCheck> check_;     // (shared likewise: made once per image)
     u32 base_ = 0;

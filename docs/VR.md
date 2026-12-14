@@ -1,6 +1,6 @@
 # VR headsets (Meta Quest, PC VR)
 
-GT4 Revisited runs in a VR headset through the shared engine's OpenXR layer (`engine/gt3r/src/xr`, its
+GT4 SpecII Revisited runs in a VR headset through the shared engine's OpenXR layer (`engine/gt3r/src/xr`, its
 `docs/dev/VR.md` has the session, the swapchains, the colours, the controllers and the runtimes in detail). The game's
 menus, movies, replays and the app's own pages show on a large virtual screen in front of the player; while the player
 drives, the race is drawn in stereo from the tracked head, with the race's display on a panel in front of the car.
@@ -14,9 +14,9 @@ desktop build configured with `-DGT3R_XR=ON`. Every other build compiles none of
 |---|---|
 | Linux + Monado's simulated headset | ✅ the session starts, frames go out, the menus and the app's pages show on the screen (pictures of the canvas: Settings, the opening movie); stereo races in the chase view, the in-car view (the mirror and the display on the panel) and at night (Route 5: the lamps' glows in each eye), the eyes offset from each other; the own car's body round the in-car view sits the player in the car's driver's seat (the NSX-R: on the right) |
 | macOS (a build with `GT3R_XR=ON`) | ✅ compiles; with no OpenXR runtime it opens the normal window (its pictures are the flat build's, byte for byte) |
-| Meta Quest 3 / 3S / Pro / 2 (`-Pquest`) | ⚠️ the APK builds (debug, and release signed with the phone APK's key; the release's `gt4r-quest.apk`, job `package-quest`); not run on a headset. Nothing here is checked on a Quest: the frame rate, the controllers, the pointer, the system's menu over the game |
-| Linux arm64 (Steam Frame) | ✅ the release's `gt4r-linux-arm64-vr.AppImage` (job `package`, `ubuntu-22.04-arm`, with `lib/libopenxr_loader.so.1`); a local build of it starts on a Steam Frame, the disc chosen in the game's file browser. Races in the headset not yet checked |
-| PC VR (Quest Link, SteamVR) | ⚠️ the release's `gt4r-windows-x64-vr.zip` (job `package`, with `openxr_loader.dll`), not yet built on Windows; the engine's runtime choice and the window's mirror are in, untried here |
+| Meta Quest 3 / 3S / Pro / 2 (`-Pquest`) | ⚠️ debug APK builds; not packaged for the ReSpecII release or checked on a headset |
+| Linux arm64 (Steam Frame) | ✅ a local build starts on a Steam Frame; not packaged for the ReSpecII release; races in the headset not yet checked |
+| PC VR (Quest Link, SteamVR) | ⚠️ the shared engine supports it, but this project does not package a ReSpecII VR release |
 
 ## How it works
 
@@ -79,9 +79,9 @@ Desktop: `cmake -S . -B build-xr -DGT3R_XR=ON` (SDL's development branch at the 
 `-DFETCHCONTENT_SOURCE_DIR_SDL3=<path>`). Windows also gets the Khronos OpenXR loader next to `gt4r.exe`; Linux builds it from source and `gt4r` finds it by
 its run path (in a package, `lib/libopenxr_loader.so.1`). The package (`cmake --install`) carries it.
 
-Release packages (`.github/workflows/build.yml`, docs/BUILDING.md "Making a release"): `gt4r-quest.apk`,
-`gt4r-windows-x64-vr.zip` and `gt4r-linux-arm64-vr.AppImage` (the engine's `tools/release/appimage.sh` packs it; it
-plays on a screen as well when no headset runtime answers). A VR build's **Download update** fetches its own package, never the flat one.
+The shared engine can build VR versions, but the ReSpecII release workflow does not package them: GT4 SpecII Revisited
+releases currently provide Windows x64, Linux x86_64 and Android phone builds only. A locally built VR version does not
+have a matching SpecII release update asset.
 
 ## Testing without a headset
 

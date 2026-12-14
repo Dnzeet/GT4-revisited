@@ -2,8 +2,11 @@
 
 #include "gt4r/sim/session.h"
 
+#include "base/log.h"
+
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace gt4r::input {
 
@@ -111,8 +114,8 @@ FeedbackOptions FeedbackOptions::from(const PortConfig& port, u8 wheel) {
     return o;
 }
 
-void RaceFeedback::step(const CarFeel& feel, float dt) {
-    feel_ = feel;
+void RaceFeedback::step(const CarFeel& feel, float dt, bool specii) {
+    feel_ = feel, specii_ = specii;
     gt3r::sim::VehicleState s;
     gt3r::sim::VehicleTelemetry t;
     s.speed_kmh = feel.speed * 3.6f;
@@ -128,12 +131,29 @@ void RaceFeedback::step(const CarFeel& feel, float dt) {
     gt3r::sim::ControlInputs in;
     in.throttle = feel.throttle, in.brake = feel.brake;
     model_.update(s, &t, e, in, dt);
+    static const bool log = std::getenv("GT4R_HAPTIC_LOG") != nullptr;
+    static float log_after = 0;
+    if (log && (log_after += dt) >= 2.0f) {
+        log_after = 0;
+        const gt3r::PadRumble modern = rumble(false, false);
+        LOG_INFO("Race haptics: pad=%s speed=%.1f km/h throttle=%.2f brake=%.2f original=%u modern=%u/%u slip=%.2f slide=%.2f impact=%.2f kerb=%s offroad=%s",
+                 feel.pad_output ? "on" : "off", double(feel.speed * 3.6f), double(feel.throttle), double(feel.brake), unsigned(feel.rumble),
+                 unsigned(modern.large), unsigned(modern.small), double(feel.wheels[0].slip_ratio), double(feel.wheels[0].slide), double(feel.impact),
+                 e.kerb ? "yes" : "no", e.offroad ? "yes" : "no");
+    }
     jolt_ = std::max(jolt_, std::min(1.0f, feel.impulse / 5000.0f));
     age_ = 0;
 }
 
 gt3r::PadRumble RaceFeedback::rumble(bool original, bool dualsense) const {
-    if (!original) return model_.rumble(false, dualsense);
+    if (!original) {
+        gt3r::PadRumble r = model_.rumble(false, dualsense);
+        // Spec II can tune the game's own vibration data. Keep that GT4 signal in Modern mode
+        // too, scaled to the host motor's 0..255 range, so ordinary road feedback is not lost
+        // when the newer slip/kerb model has no event to amplify.
+        if (specii_ && feel_.pad_output) r.large = std::max(r.large, u8(std::clamp(int(feel_.rumble) * 255 / 127, 0, 255)));
+        return r;
+    }
     gt3r::PadRumble r;
     if (!feel_.pad_output) return r;
     r.small = (feel_.small & 1) ? 255 : 0, r.large = feel_.rumble;

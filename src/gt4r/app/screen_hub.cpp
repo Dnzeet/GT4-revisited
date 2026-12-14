@@ -61,7 +61,7 @@ std::unique_ptr<Screen> make_courses_screen(App& app) {
     });
 }
 
-// The home screen, GT4 Revisited's own menu (developer_ false): the game, Quick race, Online battle, its saves, the settings, the controls, the mods, the
+// The home screen, GT4 SpecII Revisited's own menu (developer_ false): the game, Quick race, Online battle, its saves, the settings, the controls, the mods, the
 // save editor, the disc library, Quit; Developer tools (developer_ true): the disc's cars, courses and
 // menu pages, the asset browser and a race set up by hand.
 class HubScreen : public Screen {
@@ -171,7 +171,7 @@ private:
             if (!prologue) items_.push_back({"Event creator", "", "Make your own Gran Turismo mode events: courses, opponents, prizes and a picture for each.", 30});
             // Arcade's Multi-LAN Race at once (Prologue has none).
             if (net::online_disc(app.disc()->info()))
-                items_.push_back({"Online battle", "", "Race other players over the local network or the internet: open a lobby, join one by its code, or find one on the local network.", 28});
+                items_.push_back({"Online battle", "", "Race over the local network or internet: create a session, join by code, browse public lobbies, or find a LAN lobby.", 28});
             items_.push_back({"Saved games", "", "Your games: load one, start a new one beside the others, delete one, or move one to or from a PlayStation 2 memory card image.", 9});
             items_.push_back({"Settings", "", "Display, sound, both players' controls, views and replays, the disc and the save folder.", 20});
             items_.push_back({"Controls", app.touch_ui() && app.input().device_name(0) == "Keyboard" ? std::string("Touch screen") : app.input().device_name(0), "Which controller drives, the race controls and your own bindings, steering, rumble, triggers and a wheel's force feedback.", 8});
@@ -181,7 +181,7 @@ private:
             items_.push_back({"Discs...", "", "Your disc library: switch to another disc, or add one.", 25});
             items_.push_back({"Developer tools", "", "Viewers for the disc's cars, courses, menu pages and files, and a race set up by hand.", 23});
 #if !defined(SDL_PLATFORM_IOS) // (iOS apps do not quit themselves: the app switcher closes them)
-            items_.push_back({"Quit", "", "Leave GT4 Revisited.", 4});
+            items_.push_back({"Quit", "", "Leave GT4 SpecII Revisited.", 4});
 #endif
             return;
         }

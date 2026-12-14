@@ -133,7 +133,7 @@ std::string user_data_dir() {
         return dir;
     }
 #if defined(SDL_PLATFORM_IOS)
-    // iOS: the app's Documents, which the Files app and Finder show as GT4 Revisited (Info-iOS.plist's UIFileSharingEnabled):
+    // iOS: the app's Documents, which the Files app and Finder show as GT4 SpecII Revisited (Info-iOS.plist's UIFileSharingEnabled):
     // the disc image and mods go in, pictures, replays and saves come out. SDL_GetPrefPath's Library folder is hidden from both.
     if (const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS)) return docs;
 #endif
@@ -337,7 +337,7 @@ bool App::init(int argc, char** argv) {
         const bool has_value = i + 1 < argc;
         if (a == "--host") online = {gt3r::LaunchSession::Kind::Host, {}, {}};
         else if (a == "--join" && has_value) online = {gt3r::LaunchSession::Kind::Join, argv[++i], {}};
-        else if (std::string server, code; gt3r::net::parse_join_link(a, server, code)) // gt4r://join/<CODE>
+        else if (std::string server, code; gt3r::net::parse_join_link(a, server, code)) // gt4specii://join/<CODE>
             online = {gt3r::LaunchSession::Kind::Join, code, server, true};
         else if (a == "--browse" && has_value) browse_ = argv[++i];
         else if (a == "--shot" && has_value) shot_path_ = argv[++i];
@@ -954,7 +954,7 @@ SDL_AppResult App::event(const SDL_Event& e) {
     if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) input_->window_focus_gained();
     if (audio_ && (e.type == SDL_EVENT_AUDIO_DEVICE_ADDED || e.type == SDL_EVENT_AUDIO_DEVICE_REMOVED)) audio_->device_event(e);
     mouse_event(e);
-    // macOS hands a join link (gt4r://join/<CODE>; the engine's net/join_link.h) to the game as a dropped file.
+    // macOS hands a join link (gt4specii://join/<CODE>; the engine's net/join_link.h) to the game as a dropped file.
     if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && gt3r::net::is_join_link(e.drop.data))
         gt3r::net::join_links().add(e.drop.data);
     else if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && (screens_.empty() || !screens_.back()->takes_dropped_file(e.drop.data))) {
@@ -1040,7 +1040,9 @@ void App::write_stats(double frame_ms) {
 void App::shutdown() {
     discord_status().shutdown(); // clears the Discord status
     recorder_.reset(); // (the video and its sound closed)
-    screens_.clear(); // (screens stop their streams before the audio and the disc go)
+    // Screens are a stack: destroy the top screen before the one below it. A race started by
+    // a menu keeps a non-owning pointer to that menu's Runtime for its final report.
+    while (!screens_.empty()) screens_.pop_back(); // (screens stop their streams before the audio and the disc go)
     pending_.clear();
     course_ahead_.forget();
     music_.library().cancel(); // (a scan's and the measuring's threads)

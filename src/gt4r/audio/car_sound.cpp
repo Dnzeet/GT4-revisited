@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
+#include <numeric>
 
 namespace gt4r::audio {
 
@@ -121,6 +123,43 @@ gt3r::sound::EngineBank parse_engine_bank(ByteSpan d) {
         l.size = (next == starts.end() ? data_size : *next) - l.offset;
     }
     return b;
+}
+
+EngineBankGainReport engine_bank_gain_report(const gt3r::sound::EngineBank& bank) {
+    EngineBankGainReport r;
+    std::vector<int> levels;
+    for (const auto& layer : bank.layers) {
+        if (layer.volume <= 0) continue;
+        levels.push_back(layer.volume);
+        r.peak_before = std::max(r.peak_before, int(layer.volume));
+    }
+    r.positive_layers = levels.size();
+    if (levels.empty()) return r;
+    std::sort(levels.begin(), levels.end());
+    r.median_before = levels[levels.size() / 2];
+    r.peak_after = r.peak_before;
+    r.median_after = r.median_before;
+    return r;
+}
+
+EngineBankGainReport normalize_specii_engine_bank(gt3r::sound::EngineBank& bank) {
+    EngineBankGainReport r = engine_bank_gain_report(bank);
+    constexpr int kQuietBankLimit = 4000, kReferenceLevel = 24000;
+    if (r.median_before <= 0 || r.median_before >= kQuietBankLimit) return r;
+    r.scale = float(kReferenceLevel) / float(r.median_before);
+    r.peak_after = 0;
+    std::vector<int> levels;
+    for (auto& layer : bank.layers) {
+        if (layer.volume > 0)
+            layer.volume = s16(std::clamp(std::lround(float(layer.volume) * r.scale), 1l, 32767l));
+        if (layer.volume > 0) {
+            levels.push_back(layer.volume);
+            r.peak_after = std::max(r.peak_after, int(layer.volume));
+        }
+    }
+    std::sort(levels.begin(), levels.end());
+    r.median_after = levels.empty() ? 0 : levels[levels.size() / 2];
+    return r;
 }
 
 // --- the mix ----------------------------------------------------------------------------
@@ -293,7 +332,19 @@ bool CarSound::load(int sound_id, int variant) {
             if (const auto it = banks_->find(path); it != banks_->end()) return it->second;
         std::shared_ptr<const gt3r::sound::EngineBank> b;
         try {
-            if (const auto d = vfs_.read(path)) b = std::make_shared<const gt3r::sound::EngineBank>(parse_engine_bank(*d));
+            if (const auto d = vfs_.read(path)) {
+                gt3r::sound::EngineBank parsed = parse_engine_bank(*d);
+                const EngineBankGainReport raw = engine_bank_gain_report(parsed);
+                EngineBankGainReport final = raw;
+                // SpecII's replacement and untouched banks both contain quiet recordings; the
+                // old ID cutoff missed ordinary production cars (including several stock cars).
+                if (specii_audio_ && path != kWindBank) final = normalize_specii_engine_bank(parsed);
+                if (specii_audio_ && sound_log() && path != kWindBank)
+                    LOG_INFO("SpecII sound bank: car=%s id=%d path=%s layers=%zu median=%d->%d peak=%d->%d scale=%.3f",
+                             diagnostic_label_.empty() ? "?" : diagnostic_label_.c_str(), files_.id, path.c_str(), raw.positive_layers,
+                             raw.median_before, final.median_after, raw.peak_before, final.peak_after, double(final.scale));
+                b = std::make_shared<const gt3r::sound::EngineBank>(std::move(parsed));
+            }
         } catch (const std::exception& e) {
             LOG_WARN("%s: %s", path.c_str(), e.what());
         }
@@ -461,6 +512,23 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
     feed(wind_, wind_rpm, report_.wind_gain, at_engine, doppler);
     const bool mono = mode == OutputMode::Mono;
     engine_.step(&mixer_, mono, effects_), exhaust_.step(&mixer_, mono, effects_), wind_.step(&mixer_, mono, effects_);
+    if (sound_log() && specii_audio_ && target && !diagnostic_label_.empty() && (++diagnostic_steps_ % 300 == 0)) {
+        const auto slots = [&](const char* name, const LayerPlayer& player) {
+            const auto& bank = player.bank();
+            const auto& ss = player.slots();
+            LOG_INFO("SpecII sound live: car=%s id=%d %s rpm=%.0f input=%d/%d bank=%s layers=%d:%d vols=%d:%d slots=%d:%d/%d:%d gain=%.4f",
+                     diagnostic_label_.c_str(), files_.id, name, double(car.rpm), player.input().left, player.input().right,
+                     bank ? "loaded" : "missing", ss[0].layer, ss[1].layer,
+                     bank && ss[0].layer >= 0 && size_t(ss[0].layer) < bank->layers.size() ? bank->layers[size_t(ss[0].layer)].volume : 0,
+                     bank && ss[1].layer >= 0 && size_t(ss[1].layer) < bank->layers.size() ? bank->layers[size_t(ss[1].layer)].volume : 0,
+                     ss[0].left, ss[0].right, ss[1].left, ss[1].right, double(name[0] == 'e' ? report_.engine_gain : report_.exhaust_gain));
+        };
+        LOG_INFO("SpecII race mix: car=%s view=%d target=%d rpm=%.0f throttle=%.2f levels=%d/%d engine_gain=%.4f exhaust_gain=%.4f master=%.3f table=%.3f/%.3f",
+                 diagnostic_label_.c_str(), int(view), int(target), double(car.rpm), double(car.throttle), engine_level_, exhaust_level_,
+                 double(report_.engine_gain), double(report_.exhaust_gain), double(master), double(k.engine_level), double(k.exhaust_level));
+        slots("engine", engine_);
+        slots("exhaust", exhaust_);
+    }
     if (!effects_) return;
 
     // The turbo's spool and the gearbox's whine, at the engine.

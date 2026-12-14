@@ -87,9 +87,9 @@ Program Program::from_image(Bytes image, u32 load_address) {
     return p;
 }
 
-Program Program::from_core(std::shared_ptr<const gt3r::CoreImage> core) { return from_core(std::move(core), false); }
+Program Program::from_core(std::shared_ptr<const gt3r::CoreImage> core) { return from_core(std::move(core), false, false); }
 
-Program Program::from_core(std::shared_ptr<const gt3r::CoreImage> core, bool prologue_disc) {
+Program Program::from_core(std::shared_ptr<const gt3r::CoreImage> core, bool prologue_disc, bool specii_disc) {
     Program p;
     p.core_ = std::move(core);
     p.base_ = p.core_->load_address;
@@ -107,6 +107,12 @@ Program Program::from_core(std::shared_ptr<const gt3r::CoreImage> core, bool pro
         prologue_checked(p.core_, build);
         return p;
     }
+    if (specii_disc) {
+        // Let the game and races start on Revisited's GT4 baseline while the Spec II table locations are mapped.
+        p.known_ = p.ours_ = true;
+        p.issue_ = "Spec II's MIPS executable is loaded; GT4 baseline tables are used until Spec II's own tables are mapped";
+        return p;
+    }
     p.known_ = p.ours_ = true;
     p.issue_ = "";
     p.check_ = checked(p.core_);
@@ -117,7 +123,7 @@ Program Program::from_core(std::shared_ptr<const gt3r::CoreImage> core, bool pro
 
 Program Program::load(Disc& disc) {
     try {
-        return from_core(disc.program_image(), disc.info().game == Game::Prologue);
+        return from_core(disc.program_image(), disc.info().game == Game::Prologue, disc.info().specii);
     } catch (const std::exception& e) {
         Program p;
         p.issue_ = std::string("the disc's program cannot be read: ") + e.what();

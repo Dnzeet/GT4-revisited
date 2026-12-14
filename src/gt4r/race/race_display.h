@@ -105,20 +105,20 @@ struct DisplayLayout {
 // first byte's address): the two tables the program applies for a race of the usual kind. They
 // are read at the addresses of the release this was read on (SCUS-97328 v1.01) and checked for
 // the tables' shape; empty when the program is another one.
-DisplayLayout read_single_race_layout(ByteSpan program, u32 load_address);
+DisplayLayout read_single_race_layout(ByteSpan program, u32 load_address, bool baseline_fallback = false);
 // The single race's layout with the total time (the tables 0x6A09A8 and 0x6A08F0: "Total Time" and the race's time where the best
 // lap is, "Best Lap" and the best lap where the last is), which RaceDisplay::vf34 takes for the race's kind 2 or when the display's
 // flag +0x38 is set: a race of 10 laps or more, or one with a time limit (RaceDisplay::vf9 0x39B5F0 .. 0x39B638).
-DisplayLayout read_total_race_layout(ByteSpan program, u32 load_address);
+DisplayLayout read_total_race_layout(ByteSpan program, u32 load_address, bool baseline_fallback = false);
 // Whether a race shows that layout: `laps` its laps, `limit_ms` its time limit (0 none).
 inline bool total_time_display(int laps, s64 limit_ms) { return laps >= 10 || limit_ms != 0; }
 // The layout of display mode 1 (the table 0x6A0BA0: the place, laps, map, the lap's time and the
 // total time, the message lower): the B-spec race's display here.
-DisplayLayout read_mode1_layout(ByteSpan program, u32 load_address);
+DisplayLayout read_mode1_layout(ByteSpan program, u32 load_address, bool baseline_fallback = false);
 
 // A two-player half's layout (RaceSplitDisplayBase: the display's kinds 8 and 9): a view above or below (the table 0x6A0DE0, on a
 // canvas 240 high), or one of two side by side (0x6A0FD8, on a canvas 426.667 wide). Empty when the program is another one.
-DisplayLayout read_split_layout(ByteSpan program, u32 load_address, bool side_by_side);
+DisplayLayout read_split_layout(ByteSpan program, u32 load_address, bool side_by_side, bool baseline_fallback = false);
 
 // A total time as display mode 1 writes it: H:MM'SS.mmm.
 std::string format_total_time(s64 milliseconds);
@@ -132,7 +132,7 @@ struct DialFace {
 };
 // The rev counter's faces and the speedometer's (in km/h, or with `mph` the mph table's), from
 // the same program; empty when the program is another one.
-std::vector<DialFace> read_rev_faces(ByteSpan program, u32 load_address);
+std::vector<DialFace> read_rev_faces(ByteSpan program, u32 load_address, bool baseline_fallback = false);
 std::vector<DialFace> read_speed_faces(ByteSpan program, u32 load_address, bool mph);
 const DialFace* pick_face(const std::vector<DialFace>& faces, float value);
 // A dial face's picture set from the first of the disc's race display packs that has it (`read`: a file of the disc by its path). The

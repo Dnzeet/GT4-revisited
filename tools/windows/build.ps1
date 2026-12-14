@@ -1,4 +1,4 @@
-# Builds GT4 Revisited natively with MSVC (Visual Studio 2022 or its Build Tools) from the sources
+# Builds GT4 SpecII Revisited natively with MSVC (Visual Studio 2022 or its Build Tools) from the sources
 # tools/windows/send.sh put in the root folder: gt4r, gt4tool, gt4r_diff and gt4r_tests, with a
 # static SDL (the tests run without SDL3.dll beside them).
 #   powershell -NoProfile -ExecutionPolicy Bypass -File D:\gt4r\build.ps1 [-Clean] [-Config Release]

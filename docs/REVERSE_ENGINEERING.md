@@ -1,6 +1,6 @@
 # Reverse-engineering workflow
 
-GT4 Revisited follows GT3 Revisited's rules and workflow
+GT4 SpecII Revisited follows GT3 Revisited's rules and workflow
 ([engine/gt3r/docs/REVERSE_ENGINEERING.md](../engine/gt3r/docs/REVERSE_ENGINEERING.md)).
 
 ## Ground rules

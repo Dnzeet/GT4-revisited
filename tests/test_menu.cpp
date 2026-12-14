@@ -108,8 +108,10 @@ TEST(layout_parses) {
     const menu::Widget* car = root.child("car");
     CHECK(car && car->find("camera_trans") && car->find("camera_trans")->items.size() == 3 && car->find("camera_trans")->items[1].values[0] == "1.5");
     CHECK(car && car->find("model_rotate")->type == "vector3" && car->find("model_rotate")->values.size() == 3);
-    // A list whose count is wrong, a widget that does not end, text after the end.
-    CHECK(throws([] { menu::parse_layout(std::string_view("A { children [2] { B { name string {\"x\"} } } }")); }));
+    // A modified layout can leave its declared list count stale; braces still delimit the actual items.
+    const menu::Widget stale_count = menu::parse_layout(std::string_view("A { children [2] { B { name string {\"x\"} } } }"));
+    CHECK(stale_count.children().size() == 1);
+    // A widget that does not end, text after the end.
     CHECK(throws([] { menu::parse_layout(std::string_view("A { name string {\"x\"}")); }));
     CHECK(throws([] { menu::parse_layout(std::string_view("A { } B { }")); }));
 }

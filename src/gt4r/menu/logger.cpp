@@ -280,7 +280,7 @@ Logger* logger_of_face(const LiveWidget& face) {
 
 void install_logger_natives(Runtime& rt, script::Module& menu) {
     auto cls = std::make_shared<script::Module>();
-    cls->name = "MLoggerControl", cls->is_class = true;
+    cls->name = "MLoggerControl", cls->is_class = true, cls->stubbed = true;
     Runtime* r = &rt;
     cls->construct = [r](Vm&, Args) {
         auto o = std::make_shared<LoggerControl>();

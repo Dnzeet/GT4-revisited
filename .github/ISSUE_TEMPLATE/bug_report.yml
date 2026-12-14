@@ -39,7 +39,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: GT4 Revisited version
+      label: GT4 SpecII Revisited version
       description: Shown at the top right of Settings, and under Settings → Disc & saves → Version. For a build from source, the commit.
       placeholder: v0.1.0
     validations:

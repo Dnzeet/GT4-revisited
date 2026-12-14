@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a release package of GT4 Revisited from a clean build folder, as CI's package job does
+# Builds a release package of GT4 SpecII Revisited from a clean build folder, as CI's package job does
 # (.github/workflows/build.yml), and writes it with its checksum:
 #
 #   tools/release/package.sh [--out <folder>] [--build <folder>] [--keep-build]
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-VERSION="$(sed -n 's/^project(GT4Revisited VERSION \([0-9.]*\).*/\1/p' "$ROOT/CMakeLists.txt")"
+VERSION="$(sed -n 's/^project(GT4SpecIIRevisited VERSION \([0-9.]*\).*/\1/p' "$ROOT/CMakeLists.txt")"
 [ -n "$VERSION" ] || { echo "no version in CMakeLists.txt" >&2; exit 1; }
 [ -f "$ROOT/engine/gt3r/CMakeLists.txt" ] || { echo "engine/gt3r is empty: git submodule update --init" >&2; exit 1; }
 

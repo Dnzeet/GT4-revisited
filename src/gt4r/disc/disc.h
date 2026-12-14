@@ -27,6 +27,7 @@ struct DiscInfo {
     std::string video;    // SYSTEM.CNF VMODE
     std::string volume_id;
     Game game = Game::GT4;
+    bool specii = false; // SCUS-97436 Spec II ELF, using GT4 assets and v7 scripts
     bool verified = false; // a release in the tested list with that release's files
     bool modified = false; // a release in the list whose files are not that release's
     std::string description;

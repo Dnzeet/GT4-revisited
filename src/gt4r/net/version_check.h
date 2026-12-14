@@ -20,7 +20,7 @@ using gt3r::net::GameVersion;
 using gt3r::net::RvPlatform;
 
 // The game's id on a relay server (its game tag's).
-inline constexpr const char* kGameId = "gt4r";
+inline constexpr const char* kGameId = "gt4r-specii";
 
 // This build's version (CMakeLists.txt's project VERSION: gt4r_version.h); not the engine's.
 const GameVersion& this_version();

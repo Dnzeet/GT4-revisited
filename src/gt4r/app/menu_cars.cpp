@@ -546,7 +546,8 @@ void MenuCars::add_model_motions(Face& f, const menu::CarFaceSettings& s, const 
         const float k = m.model_scale;
         // The motion's start: the car's matrix, the place, turned, scaled (flattened onto the
         // floor for a shadow).
-        const Mat4 start = car * render::translate({p.x, 0, p.z}) * render::rotate_y((mm.rot + p.yaw) * kDeg) * render::scale({k, mm.shadow ? 0.0f : k, k});
+        const Mat4 frame = car * render::translate({p.x, 0, p.z}) * render::rotate_y((mm.rot + p.yaw) * kDeg) * render::scale({k, k, k});
+        const Mat4 start = mm.shadow ? frame * render::scale({1, 0, 1}) : frame;
         const float t = m.clock.time(motion_frame_, motion->length(), motion->loop_start());
         const std::map<std::string, Mat4> nodes = motion->nodes(t, start);
         // A symbol named as a node: that model drawn there (the oil change's cart, careerPos).
@@ -759,6 +760,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     }
     f.widget = live.weak_from_this();
     f.car = key;
+    if (f.posed_car != key) f.posed_car = key, f.posed.clear();
     f.seen = true;
     menu::CarMotion& m = model->m;
     if (!model->first_picture) model->first_picture = m;

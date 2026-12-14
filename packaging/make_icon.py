@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the GT4 Revisited application icon (original artwork, no game assets).
+"""Draws the GT4 SpecII Revisited application icon (original artwork, no game assets).
 
 The same family as the shared engine's own icon (a rounded square with a road on it): white,
 an S-bend seen from above with navy and blue kerbs, and a 4 in Barlow Condensed SemiBold (the

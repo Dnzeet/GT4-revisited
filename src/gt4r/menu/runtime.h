@@ -145,6 +145,7 @@ struct RuntimeConfig {
     FolderLister list;           // the disc's folders (the car database's)
     std::function<Bytes()> program; // the disc's program file (CORE.GT4): the name lists the scripts read through MCarData
     std::function<std::shared_ptr<const gt3r::CoreImage>()> program_image; // the same unpacked (Disc::program_image), read before `program`
+    bool specii = false; // use the GT4 baseline tables while Spec II's own tables are not mapped
     // The program's image by the one or the other; null without a program. Throws as they do.
     std::shared_ptr<const gt3r::CoreImage> image() const {
         if (program_image) return program_image();

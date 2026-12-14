@@ -374,6 +374,9 @@ struct GameState {
         bool license_open = false;
         DayEvent license_day;       // type 0 until a graded run
         u32 license_best = kNoTime; // the sequence's best graded time (0x11CB38 starts it at 359,999,999)
+        // Payouts applied by race_finished; matching calls from the disc's result scripts are
+        // consumed so the same prize is never credited twice.
+        std::vector<s64> paid_prizes_pending;
         // A course visit's sequence (the free run 1, practice 3, photo drive 4, machine test 6) puts one day when it
         // ends, whatever its runs (0x1179F8, 0x1184DC, 0x11B0D8, 0x115E90): the course's code and the kind (0: none).
         u8 course_kind = 0;

@@ -160,7 +160,7 @@ public:
             page_header(app, ui, "SETTINGS", "The camera's name");
             return keys_.draw(ui, typed_text_);
         }
-        page_header(app, ui, "SETTINGS", "GT4 Revisited " GT4R_VERSION);
+        page_header(app, ui, "SETTINGS", "GT4 SpecII Revisited " GT4R_VERSION);
         static constexpr const char* kNames[kPages] = {"Display", "Audio", "Controls", "Views & replays", "Disc & saves", "Mods"};
         float x = 20;
         for (int i = 0; i < kPages; ++i) {
@@ -405,7 +405,7 @@ private:
         std::string shown = app.music_folder();
         while (shown.size() > 1 && (shown.back() == '/' || shown.back() == '\\')) shown.pop_back();
         if (mobile) shown = shown.substr(shown.find_last_of("/\\") + 1);
-        PageRow& folder = rows_.action("Music folder", chosen ? shown : mobile ? "GT4 Revisited > music" : "music, in the data folder", "choose another", [this, a] { choose_music_folder(*a); });
+        PageRow& folder = rows_.action("Music folder", chosen ? shown : mobile ? "GT4 SpecII Revisited > music" : "music, in the data folder", "choose another", [this, a] { choose_music_folder(*a); });
         if (chosen) folder.other = [a] { a->set_music_folder(""); }, folder.other_hint = "the game's music folder";
         if (!mobile || !chosen) rows_.action("Open the music folder", "", mobile ? "in the Files app" : "copy songs in", [this, a] { show(*a, a->music_folder()); });
         // Android: reading audio files not allowed (refused, or turned off in its settings).
@@ -814,7 +814,7 @@ private:
             if (gt3r::host_path_exists(before)) rows_.action("Log of the session before", "", "open it", [this, a, before] { show(*a, before); });
             rows_.action("Copy both logs", "to the clipboard", "copy", [this, log, before] { copy_logs(log, before); });
         }
-        rows_.info("Version", "GT4 Revisited " GT4R_VERSION ", engine " GT3R_VERSION);
+        rows_.info("Version", "GT4 SpecII Revisited " GT4R_VERSION ", engine " GT3R_VERSION);
         rows_.info("Settings file", app.config_path());
     }
 
@@ -864,7 +864,7 @@ private:
 #endif
             // Phones and tablets: a chosen folder by its name (its path is long), the game's as the Files app shows it.
             if (mobile && !picked) shown = shown.substr(shown.find_last_of("/\\") + 1);
-            if (!chosen) shown = mobile ? "GT4 Revisited" : "the data folder";
+            if (!chosen) shown = mobile ? "GT4 SpecII Revisited" : "the data folder";
             saves_view_.shown = std::move(shown);
         }
         PageRow& saves = rows_.action("Save folder", saves_view_.shown, "choose another", [this, a] { choose_save_folder(*a); });

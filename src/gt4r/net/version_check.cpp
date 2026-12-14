@@ -28,14 +28,14 @@ std::string release_asset(RvPlatform platform, bool arm64, bool vr) {
     switch (platform) {
     case RvPlatform::Windows:
         if (arm64) return "";
-        return vr ? "gt4r-windows-x64-vr.zip" : "gt4r-windows-x64.zip";
-    case RvPlatform::MacOS: return arm64 && !vr ? "gt4r-macos-arm64.zip" : "";
+        return vr ? "" : "gt4r-specii-windows-x64.zip";
+    case RvPlatform::MacOS: return "";
     case RvPlatform::Linux: // x86_64: the flat build; arm64: the VR build, which also plays on a screen
-        if (arm64) return vr ? "gt4r-linux-arm64-vr.AppImage" : "";
-        return vr ? "" : "gt4r-linux-x86_64.tar.gz";
+        if (arm64 || vr) return "";
+        return "gt4r-specii-linux-x86_64.tar.gz";
     case RvPlatform::Android: // one phone APK for arm64-v8a and x86_64; the Quest APK is arm64 only
-        if (vr) return arm64 ? "gt4r-quest.apk" : "";
-        return "gt4r-android.apk";
+        if (vr) return "";
+        return "gt4r-specii-android.apk";
     default: return "";
     }
 }

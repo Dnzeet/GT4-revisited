@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 
 namespace gt4r::script {
 
@@ -237,7 +238,8 @@ std::shared_ptr<Reference> Module::member(Vm& vm, const Value&, const std::strin
     if (std::shared_ptr<Variable> cell = find(n)) return cell;
     if (std::shared_ptr<Reference> r = vm.builtin_member(Value::of(Kind::Module, shared_from_this()), n)) return r;
     // (Named from its module: "menu::MGame::setLoadingMode"; a name of the root's, alone.)
-    if ((stubbed || vm.stub_natives) && !vm.probing()) return define(n, vm.make_stub((this == vm.root().get() ? std::string() : path() + "::") + n));
+    if ((stubbed || (vm.stub_natives && this == vm.root().get())) && !vm.probing())
+        return define(n, vm.make_stub((this == vm.root().get() ? std::string() : path() + "::") + n));
     return nullptr;
 }
 
@@ -573,6 +575,7 @@ void Vm::load_into(const std::shared_ptr<Module>& module, const std::string& nam
 
 struct Frame {
     std::shared_ptr<const Code> code;
+    std::string source;
     size_t pc = 0;
     size_t base_scopes = 1;
     std::shared_ptr<Reference> evaluated; // what the last EVAL read, and where
@@ -622,14 +625,27 @@ void Vm::note_stub(const std::string& what) {
 
 void Vm::fail(const Frame& f, size_t pc, const std::string& what) const {
     const u32 line = pc < f.code->instructions.size() ? f.code->instructions[pc].line : 0;
-    throw ScriptError(f.code->source + ":" + std::to_string(line) + ": " + what);
+    throw ScriptError(f.source + ":" + std::to_string(line) + ": " + what);
 }
 
 std::shared_ptr<Reference> Vm::member(const Value& of_, const std::string& name) {
     const Value of = deref(*this, of_);
     std::shared_ptr<Reference> r = of.p ? of.p->member(*this, of, name) : nullptr;
+    // The game's scripts use both brackets (`items[0]`) and numeric member paths
+    // (`items.0`, including nested paths such as `items.1.0`). Treat a decimal
+    // member on an array as the same zero-based element reference as `[]`.
+    if (!r && of.kind == Kind::Array && !name.empty()) {
+        char* end = nullptr;
+        const long index = std::strtol(name.c_str(), &end, 10);
+        if (end == name.c_str() + name.size() && index >= 0 && index <= std::numeric_limits<s32>::max()) {
+            auto element = std::make_shared<Element>();
+            element->array = std::static_pointer_cast<Array>(of.p);
+            element->index = s32(index);
+            r = std::move(element);
+        }
+    }
     if (!r) r = builtin_member(of, name);
-    if (!r && stub_natives && !of.is_nil()) {
+    if (!r && stub_natives && !of.is_nil() && of.kind != Kind::Module) {
         const char* type = of.kind == Kind::Int ? "int" : of.kind == Kind::Float ? "float" : of.kind == Kind::String ? "string"
                          : of.kind == Kind::Array ? "array" : of.kind == Kind::Function ? "function" : "object";
         r = std::make_shared<Variable>(make_stub(std::string("(") + type + ")." + name));
@@ -674,6 +690,7 @@ void Vm::push_frame(Task& t, const Function& fn, const Value& self, Args args) {
     if (t.frames.size() >= size_t(kMaxDepth)) throw ScriptError("calls nested too deep in " + fn.name);
     auto f = std::make_unique<Frame>();
     f->code = fn.code;
+    f->source = f->code->source;
     const size_t params = f->code->parameters.size();
     f->slots.resize(std::max<size_t>(f->code->variables, params));
     for (size_t i = 0; i < params; ++i) f->slots[i] = std::make_shared<Variable>(i < args.size() ? args[i] : Value{});
@@ -776,6 +793,7 @@ void Vm::run(std::shared_ptr<const Code> code, std::shared_ptr<Module> scope) {
     Task t;
     auto f = std::make_unique<Frame>();
     f->code = std::move(code);
+    f->source = f->code->source;
     f->slots.resize(f->code->variables);
     f->scopes.push_back(scope ? std::move(scope) : root_);
     t.frames.push_back(std::move(f));
@@ -991,6 +1009,35 @@ Vm::Step Vm::execute(Task& t, Frame& f) {
         for (Value& x : v) x = deref(*this, std::move(x));
         return v;
     };
+    auto eval_top = [&]() {
+        if (st.empty()) fail(f, pc, "the value stack is empty");
+        if (st.back().kind == Kind::Reference) {
+            f.evaluated = std::static_pointer_cast<Reference>(st.back().p), f.evaluated_at = pc;
+            // A variable that holds a pointer gives the pointer (`*result = 1` assigns
+            // through it); everything else its value.
+            const auto cell = std::dynamic_pointer_cast<Variable>(st.back().p);
+            if (cell && cell->value.kind == Kind::Reference && dynamic_cast<Pointer*>(cell->value.p.get())) st.back() = cell->value;
+            else st.back() = deref(*this, std::move(st.back()));
+        }
+    };
+    auto push_attribute = [&](const std::string& name, bool load) {
+        // `x.value` of a number or a string is the variable it was just read from
+        // (`count.value = 3` assigns `count`: in the program a number is an object and
+        // `value` what it holds).
+        if (name == "value" && f.evaluated && f.evaluated_at + 1 == pc && !st.empty()) {
+            const Kind k = st.back().kind;
+            if (k == Kind::Nil || k == Kind::Int || k == Kind::Float || k == Kind::String) {
+                st.back() = reference(f.evaluated);
+                return;
+            }
+        }
+        const Value of = deref(*this, pop());
+        std::shared_ptr<Reference> r = of.p ? of.p->dotted(*this, of, name) : nullptr;
+        if (!r) r = member(of, name);
+        if (!r) fail(f, pc, "no \"" + name + "\" in " + of.to_string());
+        st.push_back(reference(std::move(r)));
+        if (load) eval_top();
+    };
     try {
         for (; pc < code.size(); ++pc) {
             const Instruction& in = code[pc];
@@ -1018,35 +1065,32 @@ Vm::Step Vm::execute(Task& t, Frame& f) {
                 st.push_back(reference(slot));
                 break;
             }
-            case Op::Eval:
-                if (st.empty()) fail(f, pc, "the value stack is empty");
-                if (st.back().kind == Kind::Reference) {
-                    f.evaluated = std::static_pointer_cast<Reference>(st.back().p), f.evaluated_at = pc;
-                    // A variable that holds a pointer gives the pointer (`*result = 1` assigns
-                    // through it); everything else its value.
-                    const auto cell = std::dynamic_pointer_cast<Variable>(st.back().p);
-                    if (cell && cell->value.kind == Kind::Reference && dynamic_cast<Pointer*>(cell->value.p.get())) st.back() = cell->value;
-                    else st.back() = deref(*this, std::move(st.back()));
-                }
-                break;
-            case Op::AttributePush: {
-                // `x.value` of a number or a string is the variable it was just read from
-                // (`count.value = 3` assigns `count`: in the program a number is an object and
-                // `value` what it holds).
-                if (in.text == "value" && f.evaluated && f.evaluated_at + 1 == pc && !st.empty()) {
-                    const Kind k = st.back().kind;
-                    if (k == Kind::Nil || k == Kind::Int || k == Kind::Float || k == Kind::String) {
-                        st.back() = reference(f.evaluated);
-                        break;
-                    }
-                }
-                const Value of = deref(*this, pop());
-                std::shared_ptr<Reference> r = of.p ? of.p->dotted(*this, of, in.text) : nullptr;
-                if (!r) r = member(of, in.text);
-                if (!r) fail(f, pc, "no \"" + in.text + "\" in " + of.to_string());
-                st.push_back(reference(std::move(r)));
+            case Op::VariableLoad: {
+                if (in.value >= f.slots.size()) f.slots.resize(in.value + 1);
+                std::shared_ptr<Reference>& slot = f.slots[in.value];
+                if (!slot) slot = in.symbols.size() < 2 ? std::make_shared<Variable>() : resolve(f, in.symbols);
+                st.push_back(reference(slot));
+                eval_top();
                 break;
             }
+            case Op::Eval:
+                eval_top();
+                break;
+            case Op::AttributePush: {
+                push_attribute(in.text, false);
+                break;
+            }
+            case Op::MemberLoad: {
+                if (in.symbols.empty()) fail(f, pc, "member path is empty");
+                // A single symbol is a member name. Longer paths end with the fully qualified
+                // name, like VariablePush; the preceding names are the member chain.
+                const size_t parts = in.symbols.size() == 1 ? 1 : in.symbols.size() - 1;
+                for (size_t i = 0; i < parts; ++i) push_attribute(in.symbols[i], true);
+                break;
+            }
+            case Op::SourceFile:
+                f.source = in.text;
+                break;
             case Op::Assign: {
                 Value v = keep_variable(*this, pop());
                 const Value to = pop();
@@ -1065,7 +1109,14 @@ Vm::Step Vm::execute(Task& t, Frame& f) {
                 for (u32 i = 0; i < in.value; ++i) {
                     const Value& to = st[st.size() - in.value + i];
                     if (to.kind != Kind::Reference) fail(f, pc, "assignment to a value");
-                    Value item = items ? (i < items->size() ? (*items)[i] : Value{}) : is_stub(v) ? v : Value{};
+                    // Spec II's BuyCarRoot destructures [result, debug_free] from its dialog opener,
+                    // which returns a scalar result. Keep that first result instead of dropping the
+                    // whole assignment; remaining targets have no value.
+                    Value item;
+                    if (items)
+                        item = i < items->size() ? (*items)[i] : Value{};
+                    else if (is_stub(v) || i == 0)
+                        item = v;
                     static_cast<Reference*>(to.p.get())->set(*this, item);
                 }
                 st.resize(st.size() - in.value);
@@ -1317,8 +1368,11 @@ Value Vm::binary(const std::string& op, const Value& a, const Value& b) {
             if (b.i < 0 || size_t(b.i) >= s.size()) throw ScriptError("index outside a string");
             return Value::string(s.substr(size_t(b.i), 1));
         }
-        if (a.p && b.kind == Kind::String) // a member by name: page["open"], Root["Grid1"]
+        if (a.p && b.kind == Kind::String) { // a member by name: page["open"], Root["Grid1"]
             if (std::shared_ptr<Reference> r = a.kind == Kind::Module ? a.p->element(*this, a, b.as_string()) : member(a, b.as_string())) return reference(std::move(r));
+            if (a.kind == Kind::Module) return Value{}; // a missing module table entry (for example an absent discount week)
+        }
+        if (a.kind == Kind::Module) return Value{}; // scripts guard optional module lookups with a nil check
         if (is_stub(a)) return reference(a.p->member(*this, a, "[]"));
         throw ScriptError("no [" + b.to_string() + "] in " + a.to_string());
     }

@@ -85,7 +85,8 @@ int cmd_save(Disc& disc, const std::vector<std::string>& a) {
     if (what == "progress" && a.size() >= 2) {
         menu::Runtime::Config config;
         config.list = disc_lister(disc);
-        config.program = [&disc] { return disc.read_program(); };
+        config.program_image = [&disc] { return disc.program_image(); };
+        config.specii = disc.info().specii;
         const std::vector<std::string> languages = menu::project_languages(config.list, "boot");
         if (!languages.empty()) config.language = languages[0];
         config.data_dir = a[1];

@@ -1,5 +1,5 @@
 #pragma once
-// The Options' top page (the project option's OptionRoot) as GT4 Revisited has it, wherever it runs: the menus
+// The Options' top page (the project option's OptionRoot) as GT4 SpecII Revisited has it, wherever it runs: the menus
 // (app/screen_menu_viewer.cpp) and a race's own menus before and after it (app/screen_race.cpp).
 //   - Screen asks with the game's own question (Cancel and OK) over the page in place of opening the Screen page: OK opens
 //     Settings > Display, which decides the picture's shape and size.

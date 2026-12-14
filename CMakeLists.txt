@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
-project(GT4Revisited VERSION 0.2.1 LANGUAGES C CXX)
+project(GT4SpecIIRevisited VERSION 0.9.8 LANGUAGES C CXX)
 
-# GT4 Revisited: a reimplementation of the Gran Turismo 4 engine on GT3 Revisited's engine.
+# GT4 SpecII Revisited: a reimplementation of the Gran Turismo 4 engine on GT3 Revisited's engine.
 # No game data is part of this project; everything is read at runtime from the user's own
 # disc image.
 
@@ -23,6 +23,10 @@ endif()
 if(NOT EXISTS ${GT3R_DIR}/CMakeLists.txt)
   message(FATAL_ERROR "engine/gt3r is missing. Run: git submodule update --init")
 endif()
+
+# SpecII adds a game-specific internet-lobby browser row to the shared lobby start page. Keep
+# that small engine integration patch in this repository so ReSpecII builds remain self-contained.
+include(cmake/ApplyGt3rOnlineLobbyBrowser.cmake)
 
 if(IOS)
   # iPhone and iPad (docs/BUILDING.md "iOS"), as GT3 Revisited builds them: the warnings are the flags below, not Xcode's iOS
@@ -135,9 +139,9 @@ set(GT3R_UI_SOURCES ${GT3R_DIR}/src/app/ui.cpp ${GT3R_DIR}/src/app/ui_font.cpp $
     ${GT3R_DIR}/src/app/camera_editor.cpp) # (and the camera editor, Settings -> Cameras)
 
 # ---------------------------------------------------------------------------
-# GT4 Revisited: everything under src/gt4r except the executable (src/gt4r/app).
+# GT4 SpecII Revisited: everything under src/gt4r except the executable (src/gt4r/app).
 # ---------------------------------------------------------------------------
-# The game's version: project(GT4Revisited VERSION x.y.z) is the only source, plus a suffix for
+# The game's version: project(GT4SpecIIRevisited VERSION x.y.z) is the only source, plus a suffix for
 # builds that are not releases (-DGT4R_VERSION_SUFFIX=-nightly.20261201, -dev): the game shows it,
 # and the online checks count such a build as x.y.z, older than the x.y.z release (the update
 # notice shows once that release is out).

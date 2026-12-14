@@ -479,14 +479,23 @@ IPv6 socket is refused and the next one tried).
 ### The relay server
 
 The shared engine's (`Session::host_via`, `join_code`, its `docs/dev/ONLINE.md` "Server"), named in `config.ini` `[online]
-server`. While the key is absent the server is `gt3r.gameversions.com` (`online_server`), so a new copy creates and joins
-sessions without asking; the lobby's first page and Settings change it to a name typed or to none (an empty value), and with
-none the first thing that needs one asks, offering `gt3r.gameversions.com` or a name typed. A player's own (`gt3r-relay`) is typed there too. Tests use a server of their own on
-the loopback.
+server`. For SpecII Revisited the default is `gtmods.site` (`online_server`), so a new copy creates and joins sessions
+without asking. Existing configs that still contain the shared engine's former default, `gt3r.gameversions.com`, are
+migrated to `gtmods.site`; a player's custom relay is kept. The lobby's first page and Settings can change it to a name
+typed or to none (an empty value), and with none the first thing that needs one asks, offering `gtmods.site` or a name
+typed. A player's own (`gt4r-relay`) is typed there too. Tests use a server of their own on the loopback.
+
+### Public internet lobby browser
+
+The Online Battle start page puts **Browse internet lobbies** directly between **Create a session** and **Join with a
+code**. Choosing it scans the SpecII public directory on `gtmods.site` (UDP 47632), lists active sessions for the same
+disc, and lets the player join a selected lobby through the relay and code it advertises. Hosts publish their name, track,
+player count, and whether a race is underway. The list can be refreshed and paged; LAN discoveries remain on the start
+page. The lobby directory and the relay are separate services (UDP 47632 and 47631 respectively).
 
 ### Versions and updates
 
-This game's version is its own (`project(GT4Revisited VERSION x.y.z)`, `gt4r_version.h`; `net::this_version()`), not the
+This game's version is its own (`project(GT4SpecIIRevisited VERSION x.y.z)`, `gt4r_version.h`; `net::this_version()`), not the
 shared engine's. The update check (`net/version_check.*`, `app/updates.*`) asks the relay server which versions of **this
 game** it announces:
 
@@ -497,8 +506,8 @@ game** it announces:
   (the public relay until the engine's relay with games is deployed there) answers its main game's versions without the
   id: that answer is not taken, and nothing is shown, as when nobody answers.
 - **When**: at startup when Settings > Disc & saves > *Check for updates* is *At startup* (the default) **and a server is
-  set** (`[online] server`: `gt3r.gameversions.com` while absent, none when empty), and on *Check now*, which
-  asks the chosen server or else `gt3r.gameversions.com`. Scripted runs use only the kept answer unless
+  set** (`[online] server`: `gtmods.site` while absent, none when empty), and on *Check now*, which
+  asks the chosen server or else `gtmods.site`. Scripted runs use only the kept answer unless
   `GT4R_UPDATE_CHECK=1`. A game started by a launcher that installs its releases (`RECOMPLAUNCHER=1`: `started_by_launcher`)
   checks the same way and tells only *Update required to play online* (the dialog with OK alone, the home screen's notice);
   a newer release that online play does not need shows nothing, and Settings names the setting *Online version check* and
@@ -509,11 +518,10 @@ game** it announces:
   check counts them as their x.y.z, and older than that release: the notice shows once the relay's latest is x.y.z or
   newer. Nightly builds are the next patch version ([BUILDING.md](../BUILDING.md) "Nightly builds"), so the relay's latest,
   always a release, tells their players when that release is out and never tells a release's players about a nightly.
-- **The dialog**, drawn by the app over any screen, as the engine's: *Update available* ("GT4 Revisited x.y.z is
-  available. You have a.b.c.") or *Update required to play online* ("Online play needs GT4 Revisited x.y.z or newer. You
-  have a.b.c. Offline play is not affected."); *Download update* (this platform's package: `gt4r-macos-arm64.zip`,
-  `gt4r-windows-x64.zip`, `gt4r-linux-x86_64.tar.gz`, `gt4r-android.apk` in place of the page's `{asset}`; the VR builds their own:
-  `gt4r-windows-x64-vr.zip`, `gt4r-quest.apk`, `gt4r-linux-arm64-vr.AppImage`), *Later*, *Release notes*. At
+- **The dialog**, drawn by the app over any screen, as the engine's: *Update available* ("GT4 SpecII Revisited x.y.z is
+  available. You have a.b.c.") or *Update required to play online* ("Online play needs GT4 SpecII Revisited x.y.z or newer. You
+  have a.b.c. Offline play is not affected."); *Download update* (this platform's package: `gt4r-specii-windows-x64.zip`,
+  `gt4r-specii-linux-x86_64.tar.gz` or `gt4r-specii-android.apk` in place of the page's `{asset}`), *Later*, *Release notes*. At
   startup it shows once per release over the home screen or the game's title (Arcade's `TopRoot`); Later remembers the
   release.
 - **Enforcement**: every request of our online session to the relay carries the same game tag (`net::name_the_game`: the
@@ -548,11 +556,11 @@ race, the game's other menus) the Join waits until one of those is up. When the 
 through the URL scheme `discord-<application id>`: registered for the user when the status starts (Windows: the user's
 registry classes; Linux: a `.desktop` handler), declared in the macOS bundle's `Info.plist`.
 
-Join links (the engine's `net/join_link.*`; its docs/dev/ONLINE.md "Join links"): `gt4r://join/ABCD-2345` opens the game
+Join links (the engine's `net/join_link.*`; its docs/dev/ONLINE.md "Join links"): `gt4specii://join/ABCD-2345` opens the game
 joining that session, as `--join` does, through the player's own relay server (`?server=<host:port>`: through that one
-for this session only). `main.cpp` sets the scheme and the local port (`net::set_join_link_config({"gt4r", 47628})`)
+for this session only). `main.cpp` sets the scheme and the local port (`net::set_join_link_config({"gt4specii", 47628})`)
 before anything reads the command line. On a desktop run (not scripted) `Presence::startup` registers the scheme for the
-user (Windows: the user's registry classes, running the game with the link as its argument; Linux: `gt4r-join.desktop`,
+user (Windows: the user's registry classes, running the game with the link as its argument; Linux: a `gt4specii-join.desktop`,
 made the handler with `xdg-mime`; macOS: the bundle's `Info.plist`) whether or not the status is on, and listens on
 127.0.0.1:47628. A copy started with a link offers it there first and ends when the running copy takes it, so a link
 never starts a second copy; macOS gives the running copy the link itself (an `SDL_EVENT_DROP_FILE` the app passes on).

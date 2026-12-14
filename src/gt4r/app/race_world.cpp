@@ -506,9 +506,12 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         std::shared_ptr<const gt3r::CoreImage> program;
         try {
             if (app.disc()) program = app.disc()->program_image();
-        } catch (const std::exception&) { // (the sound's tables stay flat)
+        } catch (const std::exception&) { // the Spec II fallback mix is used if its program cannot be read
         }
-        m.sound = std::make_unique<audio::RaceSound>(vfs, engine.voices(), sound->driver(), sound->library_ptr(), audio::RaceSoundTables::from_program(program ? ByteSpan(program->program) : ByteSpan{}), music);
+        const bool specii_audio = app.disc() && app.disc()->info().specii;
+        m.sound = std::make_unique<audio::RaceSound>(vfs, engine.voices(), sound->driver(), sound->library_ptr(),
+                                                     audio::RaceSoundTables::from_program(program ? ByteSpan(program->program) : ByteSpan{}, specii_audio),
+                                                     music, specii_audio);
         for (const WorldEntry& e : setup.entries)
             if (!m.sound->add_car(*app.db(), e.label, e.equipment ? &*e.equipment : nullptr)) LOG_WARN("Drive: no engine sound for %s", e.label.c_str());
         m.sound->set_course(course_->section(course::kSlotSound), std::make_shared<const course::Runway>(course_->road()));
@@ -1238,6 +1241,10 @@ int RaceWorld::suggested_gear(size_t i) const {
     if (!field_ || !session_ || i >= car_visuals_.size()) return -1;
     const sim::ai::Field::Suggestion sg = field_->suggestion(i);
     return sg.on ? session_->gear_for_speed(i, sg.speed) : -1;
+}
+
+int RaceWorld::forward_gears(size_t i) const {
+    return session_ && i < session_->cars().size() ? session_->record(i).p.d.gears : 7;
 }
 
 bool RaceWorld::suggested_gear_blinks(size_t i) const {

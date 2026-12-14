@@ -92,7 +92,7 @@ struct BspecOrderChime {
 class RaceSound {
 public:
     RaceSound(gt3r::Vfs& vfs, gt3r::VoiceMixer& mixer, SoundDriver& driver, std::shared_ptr<SoundLibrary> library, const RaceSoundTables& tables,
-              StreamPlayer music = {});
+              StreamPlayer music = {}, bool specii_audio = false);
     ~RaceSound();
     RaceSound(const RaceSound&) = delete;
     RaceSound& operator=(const RaceSound&) = delete;
@@ -230,6 +230,7 @@ private:
     std::shared_ptr<EngineBanks> banks_ = std::make_shared<EngineBanks>(); // the cars' banks, each read once
     StreamPlayer music_;
     std::shared_ptr<RaceMix> mix_;
+    bool specii_audio_ = false;
     RaceSoundOptions options_;
     RaceMusic kind_ = RaceMusic::Race;
     std::vector<std::unique_ptr<CarSound>> cars_;

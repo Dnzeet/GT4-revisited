@@ -31,7 +31,7 @@
 	<key>GCSupportsControllerUserInteraction</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>GT4 Revisited finds and joins Multi-LAN Races on your local network.</string>
+	<string>GT4 SpecII Revisited finds and joins Multi-LAN Races on your local network.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -40,7 +40,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<!-- Discord starts the game for a Join through discord-<application id> (kDiscordAppId, app/presence.h) -->
-				<string>discord-1577735861234049085</string>
+				<string>discord-1581763777135780033</string>
 			</array>
 		</dict>
 		<dict>
@@ -48,8 +48,8 @@
 			<string>Join link</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<!-- gt4r://join/<CODE> opens Online battle joining that session (the engine's net/join_link.h) -->
-				<string>gt4r</string>
+				<!-- gt4specii://join/<CODE> opens Online battle joining that session (the engine's net/join_link.h) -->
+				<string>gt4specii</string>
 			</array>
 		</dict>
 	</array>

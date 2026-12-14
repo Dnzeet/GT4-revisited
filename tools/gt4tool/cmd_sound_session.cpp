@@ -94,8 +94,8 @@ int sound_session_wav(Disc& disc, const std::vector<std::string>& a) {
     gt3r::Vfs vfs(&disc.volume());
     audio::OfflineSound s;
     auto library = std::make_shared<audio::SoundLibrary>(vfs);
-    const audio::RaceSoundTables tables = audio::RaceSoundTables::from_core(disc.read_program());
-    audio::RaceSound sound(vfs, s.mixer(), s.driver(), library, tables);
+    const audio::RaceSoundTables tables = audio::RaceSoundTables::from_core(disc.read_program(), disc.info().specii);
+    audio::RaceSound sound(vfs, s.mixer(), s.driver(), library, tables, {}, disc.info().specii);
     if (only != "course" && !sound.add_car(label)) {
         std::fprintf(stderr, "error: the car's engine sounds do not load\n");
         return 1;

@@ -21,6 +21,7 @@
 #include "gt4r/menu/save_editor.h"
 #include "gt4r/menu/text_table.h"
 #include "gt4r/net/identity.h"
+#include "gt4r/net/relay_directory.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/net/presence_text.h"
 #include "net/socket.h"
@@ -45,6 +46,15 @@ class OnlineLobbyScreen : public Screen, public gt3r::OnlineLobby {
 public:
     OnlineLobbyScreen(App& app, menu::Runtime& rt) : app_(app), rt_(rt) {
         available_ = online_setup(app);
+        // The shared engine reads [online] server directly from config. Upgrade copies whose
+        // saved value is still its old GT3R default before it initializes the lobby controls.
+        if (const std::optional<std::string> saved = app.config().get("online", "server")) {
+            const std::string old_default = gt3r::to_lower(std::string(gt3r::trim(*saved)));
+            if (old_default == "gt3r.gameversions.com" || old_default == "gt3r.gameversions.com:47631") {
+                app.config().set("online", "server", kOfferedServer);
+                app.save_config();
+            }
+        }
         net::Lobby& l = net::lobby();
         l.observe = [this](const rv::Event& e) { session_event(e); };
         const menu::GameState::Unit u = rt.game().power_unit();
@@ -67,10 +77,13 @@ public:
         menu::driving_aids(rt.game(), choice_);
         if (cars_ && !cars_->find(choice_.label) && !cars_->cars().empty()) choice_.label = cars_->cars().front().label, choice_.paint = 0, choice_.tire = -1;
         search_.search(loopback_only());
+        refresh_directory();
         if (!available_) status("This disc has no online races", true);
     }
 
     ~OnlineLobbyScreen() override {
+        if (directory_published_) net::relay_directory().withdraw();
+        net::relay_directory().stop_browsing();
         net::Lobby& l = net::lobby();
         l.observe = {};
         l.end();
@@ -96,11 +109,18 @@ public:
     }
     gt3r::TouchLayout touch_layout() const override { return keyboard_open() ? gt3r::TouchLayout::None : gt3r::TouchLayout::Menu; }
     // Joining from Discord (app/presence.h).
-    std::optional<std::string> take_discord_join() override { return discord_status().take_join(); }
+    std::optional<std::string> take_discord_join() override {
+        if (!directory_join_.empty()) {
+            std::string join = std::move(directory_join_);
+            directory_join_.clear();
+            return join;
+        }
+        return discord_status().take_join();
+    }
 
 private:
     struct Page {
-        enum : int { Courses = kFirstSidePage, CarRules, Tires };
+        enum : int { Courses = kFirstSidePage, CarRules, Tires, InternetLobbies };
     };
     // Our rows of the lobby page.
     enum Row { kWear, kBoost, kCarRules, kAllowedTires, kCar, kColor, kTires, kGearbox, kAsm, kTcs };
@@ -155,6 +175,19 @@ private:
     u16 default_port() const override { return net::kLanPort; }
     std::string default_server() const override { return online_server(app_.config()); }
     std::string suggested_server() const override { return kOfferedServer; }
+    bool has_lobby_browser() const override { return true; }
+    std::string lobby_browser_value() const override {
+        const std::string& error = net::relay_directory().error();
+        if (!error.empty()) return "Refresh public lobby list";
+        const int total = net::relay_directory().total();
+        return total ? std::to_string(total) + " active" : "Scan and join public lobbies";
+    }
+    void open_lobby_browser() override {
+        internet_offset_ = 0;
+        internet_sel_ = 0;
+        refresh_directory();
+        open_page(Page::InternetLobbies);
+    }
     std::string default_name() const override { return net::online_name(std::nullopt); }
     void clean_name(std::string& name) const override { name = net::online_name(name); }
     std::string join_address(const std::string& address) const override {
@@ -175,7 +208,8 @@ private:
         return rows;
     }
     void start_row_action(int id, int h) override {
-        if (h || id < 0 || size_t(id) >= found_.size()) return;
+        if (h) return;
+        if (id < 0 || size_t(id) >= found_.size()) return;
         address_ = found_[size_t(id)].address;
         join();
     }
@@ -204,6 +238,7 @@ private:
         if (std::optional<net::OnlineRace> online = l.take_race()) race(std::move(*online));
     }
     void side_frame() override {
+        net::relay_directory().poll();
         // The local network's lobbies are found while the host's is open.
         net::Lobby& l = net::lobby();
         const bool answers = l.host() && !l.session().via_server();
@@ -216,6 +251,7 @@ private:
             a.players = l.count(), a.limit = net::kMaxLobbyPlayers, a.open = l.session().in_lobby();
             discovery_.poll(a);
         }
+        publish_directory();
         // The host's tire rule changed: our car onto tires it allows, when it has some.
         if (l.active() && l.heard(0)) {
             const u16 mask = l.host_member().limits.tires;
@@ -238,6 +274,7 @@ private:
         if (!l.active()) return;
         l.enter_sync();
         announce();
+        publish_directory();
     }
 
     void open_course_page() override {
@@ -479,12 +516,121 @@ private:
     void side_page_update(MenuInput& m) override {
         if (page() == Page::Courses) update_courses(m);
         else if (page() == Page::Tires) update_tires(m);
+        else if (page() == Page::InternetLobbies) update_internet_lobbies(m);
         else update_rules(m);
     }
     void side_page_render(Ui& ui) override {
         if (page() == Page::Courses) render_courses(ui);
         else if (page() == Page::Tires) render_tires(ui);
+        else if (page() == Page::InternetLobbies) render_internet_lobbies(ui);
         else render_rules(ui);
+    }
+
+    std::vector<net::DirectoryLobby> internet_lobbies() const {
+        std::vector<net::DirectoryLobby> out;
+        const std::string disc = app_.disc() ? net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id : std::string();
+        for (const net::DirectoryLobby& lobby : net::relay_directory().found())
+            if (lobby.disc == disc) out.push_back(lobby);
+        return out;
+    }
+
+    void update_internet_lobbies(MenuInput& m) {
+        const std::vector<net::DirectoryLobby> lobbies = internet_lobbies();
+        const bool more = internet_offset_ + net::RelayDirectory::kPageSize < net::relay_directory().total();
+        const int refresh_row = int(lobbies.size());
+        const int more_row = refresh_row + 1;
+        const int back_row = more_row + int(more);
+        const int rows = back_row + 1;
+        internet_sel_ = std::clamp(internet_sel_, 0, rows - 1);
+        bool back = false;
+        row_pointer(internet_sel_, [&](int row, int, bool cross) {
+            if (row < 0 || row == back_row) {
+                open_page(kPageStart);
+                return false;
+            }
+            if (!cross) return true;
+            if (row >= 0 && row < int(lobbies.size())) {
+                gt3r::LaunchSession session;
+                session.kind = gt3r::LaunchSession::Kind::Join;
+                session.code = lobbies[size_t(row)].code;
+                session.server = lobbies[size_t(row)].relay;
+                gt3r::request_launch_session(std::move(session));
+                open_page(kPageStart);
+                return false;
+            }
+            if (row == refresh_row) {
+                internet_offset_ = 0;
+                internet_sel_ = 0;
+                refresh_directory();
+            } else if (more && row == more_row) {
+                internet_offset_ = u16(internet_offset_ + net::RelayDirectory::kPageSize);
+                const std::string disc = app_.disc() ? net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id : std::string();
+                net::relay_directory().browse(online_server(app_.config()), disc, internet_offset_);
+                internet_sel_ = 0;
+            }
+            return true;
+        }, rows, &back);
+        if (page() != Page::InternetLobbies) return;
+        internet_sel_ = (internet_sel_ + m.vertical() + rows) % rows;
+        if (back || m.pressed(PadButton::Triangle) || m.pressed(PadButton::Circle)) return open_page(kPageStart);
+        if (m.pressed(PadButton::Cross)) {
+            if (internet_sel_ < int(lobbies.size())) {
+                gt3r::LaunchSession session;
+                session.kind = gt3r::LaunchSession::Kind::Join;
+                session.code = lobbies[size_t(internet_sel_)].code;
+                session.server = lobbies[size_t(internet_sel_)].relay;
+                gt3r::request_launch_session(std::move(session));
+                open_page(kPageStart);
+            } else if (internet_sel_ == refresh_row) {
+                internet_offset_ = 0;
+                internet_sel_ = 0;
+                refresh_directory();
+            } else if (more && internet_sel_ == more_row) {
+                internet_offset_ = u16(internet_offset_ + net::RelayDirectory::kPageSize);
+                const std::string disc = app_.disc() ? net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id : std::string();
+                net::relay_directory().browse(online_server(app_.config()), disc, internet_offset_);
+                internet_sel_ = 0;
+            } else {
+                open_page(kPageStart);
+            }
+        }
+    }
+
+    void render_internet_lobbies(Ui& ui) {
+        const std::vector<net::DirectoryLobby> lobbies = internet_lobbies();
+        const bool more = internet_offset_ + net::RelayDirectory::kPageSize < net::relay_directory().total();
+        const std::string hint = net::relay_directory().error().empty()
+                                     ? std::to_string(net::relay_directory().total()) + " public lobbies on " + kOfferedServer
+                                     : Ui::clip(net::relay_directory().error(), 220);
+        ui.fill(0, 20, Ui::kWidth, Ui::kHeight - 36, colors::kBackground);
+        themed_header(ui, "INTERNET LOBBIES", hint, kBlue);
+        for (size_t i = 0; i < lobbies.size(); ++i) {
+            const net::DirectoryLobby& lobby = lobbies[i];
+            const std::string players = std::to_string(lobby.players.size()) + "/" + std::to_string(lobby.player_limit) +
+                                        (lobby.racing ? " racing" : " waiting");
+            const std::string detail = lobby.track_name.empty() ? players : lobby.track_name + " · " + players;
+            draw_row(ui, int(i), kListY + float(i) * kListH, int(i) == internet_sel_,
+                     lobby.name.empty() ? "Join public lobby" : "Join " + lobby.name, detail, true, false, 400, 620, 0, {},
+                     colors::kDim, 20, {&kBlue});
+        }
+        const int refresh = int(lobbies.size());
+        draw_row(ui, refresh, kListY + float(refresh) * kListH, refresh == internet_sel_, "Refresh lobby list",
+                 "Scan " + std::string(kOfferedServer), true, false, 400, 620, 0, {}, colors::kDim, 20, {&kBlue});
+        int next = refresh + 1;
+        if (more) {
+            draw_row(ui, next, kListY + float(next) * kListH, next == internet_sel_, "More lobbies",
+                     "Next page", true, false, 400, 620, 0, {}, colors::kDim, 20, {&kBlue});
+            ++next;
+        }
+        draw_row(ui, next, kListY + float(next) * kListH + 4, next == internet_sel_, "Back to Online Battle", "", true,
+                 false, 400, 620, 0, {}, colors::kDim, 20, {&kBlue});
+        if (lobbies.empty()) {
+            const std::string message = net::relay_directory().error().empty() ? "No public lobbies found yet. Refresh to scan again."
+                                                                                : "Could not reach the public lobby directory.";
+            ui.text(24, 84, message, colors::kDim);
+        }
+        gt3r::footer_actions(ui, "{Up/Down}: choose   {Cross}: join or refresh", {{"{Triangle}: back", 0}}, hits_, kHitFooter,
+                             pointer_);
     }
 
     static constexpr int kCourseRows = 16;
@@ -738,6 +884,34 @@ private:
             m.choice = c, m.sequence = sequence;
             if (host) m.rules = rules_, m.limits = limits_, m.course = course_label();
         });
+        publish_directory();
+    }
+
+    void refresh_directory() {
+        internet_offset_ = 0;
+        const std::string disc = app_.disc() ? net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id : std::string();
+        net::relay_directory().browse(online_server(app_.config()), disc, internet_offset_);
+    }
+    void publish_directory() {
+        net::Lobby& l = net::lobby();
+        if (!l.host() || !l.session().via_server() || l.session().code().empty() || !app_.disc()) {
+            if (directory_published_) net::relay_directory().withdraw(), directory_published_ = false;
+            return;
+        }
+        net::DirectoryLobby listing;
+        listing.relay = l.session().server_text();
+        listing.code = l.session().code();
+        listing.name = l.name(0);
+        listing.disc = net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id;
+        listing.track = course_label();
+        for (const gt3r::LobbyCourse& course : courses_)
+            if (course.label == listing.track || course.label == "_" + listing.track) { listing.track_name = course.name; break; }
+        for (int i = 0; i < l.count(); ++i)
+            if (!l.name(i).empty()) listing.players.push_back(l.name(i));
+        listing.player_limit = net::kMaxLobbyPlayers;
+        listing.racing = l.racing();
+        net::relay_directory().publish(std::move(listing));
+        directory_published_ = true;
     }
     int index_of(u8 id) const {
         net::Lobby& l = net::lobby();
@@ -849,6 +1023,9 @@ private:
     std::vector<std::string> favorites_;
     net::Discovery search_, discovery_;
     std::vector<net::FoundLobby> found_;
+    u16 internet_offset_ = 0;
+    int internet_sel_ = 0;
+    bool directory_published_ = false;
     net::RaceRules rules_;
     net::LobbyLimits limits_;
     net::CarChoice choice_;
@@ -862,6 +1039,7 @@ private:
     mutable std::vector<int> choices_;
     int garage_at_ = kDiscCar;
     bool ready_ = false, starting_ = false, code_written_ = false;
+    std::string directory_join_;
     float power_factor_ = 1;
     std::string power_name_ = "PS";
     int course_top_ = 0, course_pick_ = 0, rules_sel_ = 0, tires_sel_ = 0;

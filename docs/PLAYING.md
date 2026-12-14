@@ -1,6 +1,6 @@
-# Playing GT4 Revisited
+# Playing GT4 SpecII Revisited
 
-GT4 Revisited runs Gran Turismo 4 from your own disc image. This page says how to start, how to
+GT4 SpecII Revisited runs Gran Turismo 4 from your own disc image. This page says how to start, how to
 play, what works and what does not yet. It describes the US disc (SCUS-97328); the European (SCES-51719), Japanese
 (SCPS-17001), Korean (SCKA-30001), Simplified Chinese (SCCS-60002) and Traditional Chinese (SCAJ-30007) discs and the
 Japanese (SCPS-15055) and Traditional Chinese (SCAJ-20066) Prologue discs start the same way. The European disc asks for its language (English,
@@ -23,7 +23,7 @@ language, and the options' Language changes it.
    the next launch goes straight there. `gt4r <disc image>` starts with that disc.
 3. Your saved games, options and replays are kept in the app's data folder (on macOS
    `~/Library/Application Support/GT4Revisited/GT4Revisited/`; on iOS the app's Documents, in the Files app On My
-   iPhone › GT4 Revisited; a `portable.ini` beside the program
+   iPhone › GT4 SpecII Revisited; a `portable.ini` beside the program
    keeps them beside it: on macOS in the folder that holds `gt4r.app`, not inside the app, which would break its
    signature; `GT4R_DATA_DIR` names another folder, and a launcher that keeps a folder for the game names it in
    `RECOMPLAUNCHER_DATA`, which comes before a `portable.ini`). The game saves itself after every race and purchase (Options,
@@ -31,7 +31,7 @@ language, and the options' Language changes it.
    **Saved games** (the home screen, the title's *Save Game*, Prologue's *Save* and *Load*) lists them: play one, start a
    new one beside the others, delete one, *Export to PS2* (a memory card image the original loads) and *Import from a PS2
    memory card image*.
-4. GT4 Revisited's own menu, the home screen, is underneath the game: press **Select** on the title (on a keyboard Tab),
+4. GT4 SpecII Revisited's own menu, the home screen, is underneath the game: press **Select** on the title (on a keyboard Tab),
    or click or tap the **GT4R menu** button beside it. The button and Select do the same on Gran Turismo mode's map. Leaving
    saves the game first, as it saves itself (Options, Miscellaneous, Autosave). (On Prologue's board, while a sign has the
    focus Select is the board's and the button is hidden: Triangle first goes back to its menu.) The button is drawn as the
@@ -95,6 +95,15 @@ Triangle and Square go back). In races, unless you change it:
 | Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*); a touch screen's NOS |
 | The driving line (the B and A license tests, Prologue's lessons 1 to 25) | direction buttons' Down (*Gran Turismo 4* controls: R3) | | R3; a touch screen's racing line button |
 | Pause | Start | Escape, P | Start |
+
+With a manual gearbox, Settings → Controls also lets you bind a **Clutch** pedal and **Gear R**, **Gear 1** through
+**Gear 7** gates. Gear gates step through the gearbox one shift at a time; selecting reverse uses the throttle to back up
+while Gear R is held. Gear controls are unbound by default. When a clutch is bound, the pedal controls the clutch's
+open, slipping and engaged states. The **Clutch starts to grip at** and **Clutch fully engaged at** sliders set the
+pedal's slipping range; without a clutch binding, GT4R operates the clutch for you. With a clutch bound and a manual
+gearbox the race display shows how far the clutch is pressed in: a blue bar under the speed in *Gran Turismo 4*, and in
+*Prologue* the pedal monitor at the bottom left with a "C" box beside the brake and the throttle. Without a clutch binding
+the display is unchanged.
 
 Menus on a keyboard: arrows move, Enter (or W) is Cross, Escape and Backspace Triangle, Space Circle, S Square,
 Q and E L1 and R1, Z and C L2 and R2, P Start, Tab Select. On the name entry a keyboard types: each letter presses the
@@ -172,11 +181,11 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   are kept in, such as one a sync app (Syncthing, a cloud drive) keeps the same on your other devices (a new one gets a copy of
   what it does not have; nothing is written over; on Android any folder the system's folder picker offers, kept through its
   app); the server of the races over the
-  internet (`gt3r.gameversions.com` until you choose another, or none); what opens at the start; the data
+  internet (`gtmods.site` until you choose another, or none); what opens at the start; the data
   folder; the log of this session and of the one before (`gt4r.log`, `gt4r.prev.log` in the data folder: an uncaught error or
   a crash is its last line; your name is taken out of the paths); the version. *Updates*: *Check for updates* at startup
   (the default) or only when asked; at startup it asks the internet server (none when you chose none), and *Check now* asks that
-  one or else `gt3r.gameversions.com`. When a newer release exists, or online races need a newer one, a window over the home
+  one or else `gtmods.site`. When a newer release exists, or online races need a newer one, a window over the home
   screen or the title says so once per release, with *Download update*, *Later* and *Release notes*; playing on this
   machine and over the local network is never blocked. When a launcher that installs and updates the game started it
   (`RECOMPLAUNCHER=1`, as RecompLauncher sets), the launcher brings the updates: the check (*Online version check* there)
@@ -355,7 +364,7 @@ front = 225/40R18            ; rear = ..., or size = ... for both; width and asp
 grip_pct = 105               ; its tires as sold
 [dealer]
 for_sale = yes               ; at its maker's dealer in Gran Turismo mode
-list = new                   ; which page: new (default), legendary (the Legendary cars) or both; a page the maker lacks appears
+list = new                   ; which page: new (default), legendary (the Classic cars) or both; Classic appears for a maker only when its list has cars
 thumb = images/thumb.png     ; the car's icon (the car strips, Car database, save editor); logo = the name's artwork (PNG)
 [model]
 file = models/my_coupe.glb   ; a body of its own (binary glTF, as GT3 Revisited's MODDING.md "Car models" says); also
@@ -396,20 +405,6 @@ Custom `.glb` bodies plug into GT4's race LOD system (mid-distance LOD 1, far an
 that do not include authored LODs, players can opt into automatic LOD 1 and LOD 2 generation on load via **Settings →
 Display → Generate LODs for mod cars** (`[video] generate_mod_lods = on`, off by default; used when **Car detail in
 races** is `Original` or `High`), keeping LOD 0 untouched close up and in menus/photo mode.
-
-**Rising spoilers and air brakes.** A body can use the same four moving-part values as a disc car.
-The usual `.glb` roots show the car at rest. For each value used, add a root in the same scene with
-`"extras":{"gt3r":{"layer":"speed_part_0"}}` (slots `0` to `3`). Its children show the whole body with
-just that part fully out. Reuse the same meshes in the same order and change the moving nodes' transforms.
-The game blends the changed triangles, including their reflections, and uses the rest pose's materials.
-Supply matching LODs: if the mesh topology differs, the car stays at rest and the log says why.
-
-The donor supplies the controller unless overridden. For example, `[raw.RACINGMODIFY]` with `0x18 = 1`,
-`0x19 = 60`, `0x1A = 80`, `0x1B = 10` on separate lines raises slot 0 at 80 km/h and retracts it below
-60 km/h, taking one second each way. This moves the model; it does not set downforce.
-Type 6 uses slot 0 as an air brake (partly raised at speed, fully out under braking). Type 4 uses
-slots 0 and 1 for the two directions of lateral acceleration, and 2 and 3 for the same movements
-combined with braking. Give each slot its own moving vertices: the offsets from rest are added.
 
 `[material.<name>]` is the same section as GT3 Revisited's (its MODDING.md "Material settings"): the lighting
 (`ambient`, `diffuse`, `specular`, `emission`, `shininess`) and the reflection pass (`reflection`, its weight from 0 to
@@ -486,7 +481,7 @@ named as the car: the mod `mods/wheels_<disc>/`, one file per car, `<rim>_stock`
 The button then reads *Remove wheels from shop* and takes them out again (a car wearing them keeps them in the save).
 
 **Your music.** MP3, FLAC, WAV and Ogg Vorbis files in the music folder (by default `music/` in the data folder, any
-depth; on Android the Files app shows it as *GT4 Revisited > music*) play as race songs. Settings > Audio > *Race songs*:
+depth; on Android the Files app shows it as *GT4 SpecII Revisited > music*) play as race songs. Settings > Audio > *Race songs*:
 the game's music list (the jukebox's, on Gran Turismo mode's map), *Your songs*, or *Both, mixed* (shuffled, each song
 drawn from both lists by how many each has left in its round; in order, one of each in turn). The order or shuffle is the
 game's list's own (the jukebox's play mode), for yours too. *Your songs' list* checks songs on and off; songs added to the
@@ -517,10 +512,11 @@ race each other, and the European, Japanese, Simplified Chinese and Traditional 
 (their cars handle differently). A modified copy, or a release the game has not been tested with, meets only the same files.
 Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where it was opened.
 
-1. The first page connects. *Create a session* and *Join with a code* go through a relay server, for players who are not
-   on one network: the first time, the server's name is offered to confirm or change, and nothing is sent to any server
-   before that. *Host by address* opens a lobby on the local network (UDP port 47634, or one of the next three); *Join by
-   address* takes the host's address. Lobbies found on the local network are listed below the relay server: Cross joins one.
+1. The first page connects. *Create a session* and *Join with a code* go through the relay server for players who are not
+   on one network. *Browse internet lobbies* is the second option: it scans the SpecII directory and lets you select a
+   public lobby to join. The relay server defaults to `gtmods.site`; the lobby directory uses UDP port 47632, separate
+   from the relay's UDP port 47631. *Host by address* opens a lobby on the local network (UDP port 47634, or one of the
+   next three); *Join by address* takes the host's address. Lobbies found on the local network are listed farther down.
 2. The lobby: the grid of players with their cars, whether they are ready and their round trip; the race rules; your car;
    and the session. The host chooses the course (every course of the disc, whatever your saved game has open), the laps,
    above which round trip two cars drive through each other, tire wear, the boost for the cars behind, the car rules (a
@@ -537,7 +533,7 @@ Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where 
    players' letters, the list at the right the order. A player whose connection goes leaves the race; the others race on.
 6. After the results everyone is back in the lobby for another race.
 
-A link such as `gt4r://join/ABCD-2345` (opened from a browser, a chat or a web page) joins that session as *Join with a
+A link such as `gt4specii://join/ABCD-2345` (opened from a browser, a chat or a web page) joins that session as *Join with a
 code* does, starting the game when it is not running; `?server=relay.example.org:7650` after it joins through that relay
 server, and when it is not your own the game shows its name and asks first. The game registers the link for you each time it starts on Windows, Linux and macOS.
 
@@ -546,7 +542,7 @@ Copies of two versions of the game may not meet: the page says which must be upd
 
 ```
 [online]
-server =                 ; gt3r.gameversions.com while unset; empty: none (Settings > Disc & saves, or the lobby's first page)
+server =                 ; gtmods.site while unset; empty: none (Settings > Disc & saves, or the lobby's first page)
 port = 47634             ; the local network's (the next three are tried too)
 name = Player1           ; what the others see
 course = tsukuba         ; the host's

@@ -176,7 +176,7 @@ std::string quick_project(const std::string& sequence) {
 
 void install_race_natives(Runtime& rt, script::Module& menu) {
     auto cls = std::make_shared<script::Module>();
-    cls->name = "MQuickWork", cls->is_class = true;
+    cls->name = "MQuickWork", cls->is_class = true, cls->stubbed = true;
     Runtime* r = &rt;
     cls->construct = [r](Vm&, Args) {
         // Every script object reads and writes the one quick work of the game.

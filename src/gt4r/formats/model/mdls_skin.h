@@ -84,7 +84,7 @@ private:
     std::unordered_map<Key, SkinVertex, Hash> map_;
 };
 
-// The bones' matrices for a pose: palette[bone.index] = world(bone) x inverse_bind(bone), world the
+// The bones' matrices for a pose: palette[bone.index] = inverse_bind(bone) x world(bone), world the
 // bone's matrix in the drawing's space. A bone the pose does not name keeps the identity.
 using Palette = std::vector<gt3r::render::Mat4>;
 

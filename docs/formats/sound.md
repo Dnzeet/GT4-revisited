@@ -489,7 +489,11 @@ sides' crossfaded levels).
 
 `gt4tool sound <disc> race-tables` prints the tables below from the disc's program;
 `gt4tool sound <disc> pass-wav <car> <out.wav> [km/h]` renders a car passing a still camera
-10 m away, mixed by them. `tests/test_sound_race.cpp` measures what is said here on renderings.
+10 m away, mixed by them. `gt4tool sound <disc> audit` prints every car's engine and exhaust bank
+layer gains, both as stored and after the SpecII quiet-bank normalization. At runtime,
+`GT4R_SOUND_LOG=1` also logs each SpecII bank's ID, path, layer gain summary, race-table selection,
+and the target car's active bank layers and calculated mix levels every five seconds. The logging
+is disabled by default. `tests/test_sound_race.cpp` measures what is said here on renderings.
 
 ### Per car, every step
 

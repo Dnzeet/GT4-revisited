@@ -22,7 +22,7 @@ struct GameState;
 }
 
 // The relay server used until the player chooses another (or none) in Settings or on the lobby's first page.
-inline constexpr const char* kOfferedServer = "gt3r.gameversions.com";
+inline constexpr const char* kOfferedServer = "gtmods.site";
 // The relay server of `config.ini` [online] `server`: kOfferedServer while the key is absent, "" when the player chose none.
 std::string online_server(const gt3r::IniDocument& cfg);
 

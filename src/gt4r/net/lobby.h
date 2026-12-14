@@ -24,7 +24,8 @@
 
 namespace gt4r::net {
 
-constexpr int kMaxLobbyPlayers = 6; // (the pregrid page's slots; the grid's places)
+// GT4R's online engine supports 16 human players and up to 32 total grid cars (humans plus CPU).
+constexpr int kMaxLobbyPlayers = gt3r::net::kMaxPlayers;
 constexpr int kTireKinds = 13;         // the tire kinds 0 .. 12 (sim::tire_kind; the words Tire_00 .. Tire_12)
 constexpr u16 kAllTires = (1u << kTireKinds) - 1;
 

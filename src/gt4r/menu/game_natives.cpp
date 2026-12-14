@@ -79,7 +79,7 @@ script::Value format_with(Vm& vm, const Value& format, std::vector<Value> args) 
 
 std::shared_ptr<script::Module> make_class(script::Module& into, const std::string& name) {
     auto m = std::make_shared<script::Module>();
-    m->name = name, m->is_class = true;
+    m->name = name, m->is_class = true, m->stubbed = true;
     into.define(name, Value::of(Kind::Module, m));
     return m;
 }
@@ -187,7 +187,7 @@ db::SpecDb* Database::get(const RuntimeConfig& config) {
         try {
             const std::shared_ptr<const gt3r::CoreImage> image = config.image();
             names = ProgramTables::of(image);
-            program = sim::Program::from_core(image);
+            program = sim::Program::from_core(image, false, config.specii);
         } catch (const std::exception& e) {
             rt->note(std::string("the program's tables were not read: ") + e.what());
         }
@@ -414,6 +414,21 @@ struct OptionObject : Object {
 Value GameNatives::make_option() {
     if (!option) option = build_option(state(), nullptr);
     return object_value(option);
+}
+
+Value GameNatives::make_option3() {
+    if (!option3) {
+        // Spec II edits a working copy on its settings page and copies accepted values to
+        // MGame.option. Keep canceling the popup from changing the live settings.
+        option3_state = std::make_shared<GameState>();
+        option3_state->options = state().options;
+        option3 = build_option(*option3_state, option3_state);
+    }
+    return object_value(option3);
+}
+
+void GameNatives::refresh_option3() {
+    if (option3_state) option3_state->options = state().options;
 }
 
 Value GameNatives::copy_option() {
@@ -923,8 +938,15 @@ g.method("menuRef", [s](Vm&, const Value&, Args a) {
     // Credits: kept as a number, given to the scripts as the money text ("10,000"; "--" for
     // none, 0x42E6B8; Japan's: 100 times, "1,000,000"). No cap: the scripts keep their own.
     g.property("money", [s, r] { return text(money_text(s->money, money_factor(*r))); }, [s](const Value& v) { s->money = v.kind == Kind::Int ? s64(v.i) : s64(v.as_float()); });
-    g.method("incMoney", [s](Vm&, const Value&, Args a) {
-        s->money += a.empty() ? 0 : a[0].kind == Kind::Int ? s64(a[0].i) : s64(a[0].as_float());
+    g.method("incMoney", [s, r](Vm&, const Value&, Args a) {
+        const s64 delta = a.empty() ? 0 : a[0].kind == Kind::Int ? s64(a[0].i) : s64(a[0].as_float());
+        const auto pending = std::find(s->race_session.paid_prizes_pending.begin(), s->race_session.paid_prizes_pending.end(), delta);
+        if (pending != s->race_session.paid_prizes_pending.end()) {
+            s->race_session.paid_prizes_pending.erase(pending);
+        }
+        const s64 before = s->money;
+        s->money += delta;
+        r->note("MGame.incMoney(" + std::to_string(delta) + "): " + std::to_string(before) + " -> " + std::to_string(s->money));
         return Value{};
     });
     g.method("setMoneyZero", [s](Vm&, const Value&, Args) {
@@ -1080,6 +1102,10 @@ g.method("menuRef", [s](Vm&, const Value&, Args a) {
                              number(o.view == "BONNET" ? 1 : o.view == "OVERLOOK" ? 2 : 0), number(o.display.map ? 1 : 0)});
     });
     g.property("option", [this] { return make_option(); });
+    // Spec II's GT Mode project addresses its added preferences through option3, then copies
+    // those values into option when the settings page is accepted. It is the same persistent
+    // option block, not a separate script-only object.
+    g.property("option3", [this] { return make_option3(); });
     g.method("getOption", [this](Vm&, const Value&, Args) { return copy_option(); });
     g.method("setOption", [this](Vm&, const Value&, Args a) {
         if (!a.empty()) commit_option(a[0]);

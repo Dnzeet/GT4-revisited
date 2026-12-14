@@ -263,7 +263,8 @@ struct GameNatives {
     Runtime& rt;
     RuntimeConfig config;
     std::shared_ptr<Database> database;
-    std::shared_ptr<Object> game, option, sound;
+    std::shared_ptr<Object> game, option, option3, sound;
+    std::shared_ptr<GameState> option3_state;
 
     GameState& state() { return rt.game(); }
     Database& db() {
@@ -273,6 +274,8 @@ struct GameNatives {
     std::shared_ptr<Object> make_music(const std::string& object);
     script::Value make_sound();
     script::Value make_option();
+    script::Value make_option3();
+    void refresh_option3();
     // MGame.getOption: a copy of the options; setOption: a copy made the game's options and applied.
     script::Value copy_option();
     void commit_option(const script::Value& from);

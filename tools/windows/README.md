@@ -1,6 +1,6 @@
 # Windows build scripts
 
-Developer scripts for building, testing and packaging GT4 Revisited natively with MSVC on a Windows
+Developer scripts for building, testing and packaging GT4 SpecII Revisited natively with MSVC on a Windows
 PC driven from another machine over SSH (OpenSSH server on Windows; its shell is `cmd.exe`, so
 anything longer than one line goes in a script file). Everything lives in one folder on the PC,
 `D:\gt4r` unless `-Root` says otherwise. The PC needs Git, CMake 3.21 or newer and Visual Studio

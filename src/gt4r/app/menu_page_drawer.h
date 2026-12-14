@@ -669,7 +669,7 @@ private:
     std::string wrapped(const std::string& s, const menu::TextStyle& st, float width, const Widget& face, bool drawn = true) const {
         const bool box = face.type == "TextBoxFace";
         if (drawn && face.number("equalized") != 0 && word_wrapper()) return wrapped_words(s, st, width);
-        if (!box) return face.has("aligned") && face.number("aligned") == 0 ? broken_characters(s, st, width) : s;
+        if (!box && face.number("multiline") == 0) return face.has("aligned") && face.number("aligned") == 0 ? broken_characters(s, st, width) : s;
         // ❓ A text box's own break (mTextBoxFace) is not read: at a space where the next word would
         // pass the width. Prologue's carry their line ends (its card dialog's first line passes
         // its face's width by 5 pixels in one line).
@@ -812,16 +812,27 @@ private:
         const bool empty = s.empty();
         if (empty && typing) s = " ";
         if (s.empty()) return;
+        const bool dialog = page_ == "ConfirmDialog";
+        const auto in_dialog = [&](std::string_view name) { return id && static_cast<const LiveWidget*>(id)->name == name; };
+        const bool dialog_message = dialog && w.type == "TextFace" && in_dialog("message");
+        const bool dialog_title = dialog && w.type == "TextFace" && (in_dialog("title") || in_dialog("titleE"));
         gt3r::text::FontVariant variant = gt3r::text::FontVariant::Plain;
         menu::TextStyle st = style_of(w, &variant);
         if (!st.font) return;
         // (A text face's or tool tip's line ends do nothing without `multiline`, 0x490760: the cars' descriptions run on one line.)
-        st.one_line = (w.type == "TextFace" || w.type == "ToolTipFace") && w.number("multiline") == 0;
+        st.one_line = (w.type == "TextFace" || w.type == "ToolTipFace") && w.number("multiline") == 0 && !dialog_message;
         // adjustScale(): drawn narrower when it would pass the face's width; abbreviate(): cut
         // there and ended in dots.
+        if (dialog_message && at.w > 0) s = wrapped(s, st, at.w, w);
         if (at.w > 0) {
             const float width = width_of(s, st); // the widest line's
-            if (const int adjust = int(w.number("adjust_scale")); adjust != 0) {
+            if (dialog_message) {
+                const menu::TextLayout layout = menu::layout_menu_text(s, st, 0, 0);
+                if (width > at.w) st.scale_x *= at.w / width;
+                if (layout.height > at.h && at.h > 0) st.scale_y *= at.h / layout.height;
+            } else if (dialog_title && width > at.w) {
+                st.scale_x *= at.w / width;
+            } else if (const int adjust = int(w.number("adjust_scale")); adjust != 0) {
                 // (0x2455C0: each axis by itself, where the text passes the face.)
                 menu::TextStyle plain = st;
                 plain.align = gt3r::text::HAlign::Left, plain.valign = gt3r::text::VAlign::Top;
@@ -833,7 +844,8 @@ private:
                 s += "...";
             }
         }
-        if ((w.number("multiline") != 0 || w.type == "TextBoxFace") && w.number("packing") == 0 && at.w > 0) s = wrapped(s, st, at.w, w);
+        if (!dialog_message && (w.number("multiline") != 0 || w.type == "TextBoxFace") && w.number("packing") == 0 && at.w > 0)
+            s = wrapped(s, st, at.w, w);
         // Where in its rectangle: 0..8, rows from the top, columns from the left; the middle (4)
         // when not given (the text style's default).
         // The program's word wrapper (`equalized`, 0x245C90) draws word by word from the pen at the
@@ -932,7 +944,40 @@ private:
         Rect at = parent;
         if (const std::optional<Rect> g = w.rect("geometry")) at = {parent.x + g->x, parent.y + g->y, g->w, g->h};
         const Rect base_at = at;
-        opacity *= std::clamp(w.number("opacity", 1), 0.0f, 1.0f);
+        // GT Mode's map notices use the same yellow callout treatment as the original game.
+        // The Spec II layout sets NoticeBase to 10% opacity, which makes the background
+        // effectively disappear over the busy map. Keep the notice readable and tint its
+        // frame/nozzle to the game's yellow.
+        bool map_notice = false;
+        if (page_ == "TopRoot")
+            for (const LiveWidget* up = &live; up; up = up->parent_widget())
+                if (up->name == "NoticeBase") {
+                    map_notice = true;
+                    break;
+                }
+        // Spec II's map notice leaves its FBox at the primitive 32x36 size and its label at
+        // 16x20 after changing the label's value. The retail scripts expect those boxes to be
+        // resized for the new text; without that, every word wraps into a separate line and
+        // only a small patch of the yellow callout sits behind it. Give the notice a readable
+        // panel and let the label use its padded inner area. Keep the script's placement, only
+        // shifting it when the wider panel would run off the map.
+        const LiveWidget* notice_parent = live.parent_widget();
+        const bool map_notice_box = map_notice && live.name == "Notice";
+        const bool map_notice_label = map_notice && live.name == "label" && notice_parent && notice_parent->name == "Notice";
+        if (map_notice_box) {
+            constexpr float notice_w = 256, notice_h = 120;
+            at.x = std::clamp(at.x, 4.0f, 640.0f - notice_w - 4.0f);
+            at.y = std::clamp(at.y, 4.0f, 480.0f - notice_h - 4.0f);
+            at.w = notice_w;
+            at.h = notice_h;
+        } else if (map_notice_label) {
+            constexpr float padding = 10;
+            at = {parent.x + padding, parent.y + padding, std::max(0.0f, parent.w - padding * 2),
+                  std::max(0.0f, parent.h - padding * 2)};
+        }
+        float widget_opacity = std::clamp(w.number("opacity", 1), 0.0f, 1.0f);
+        if (page_ == "TopRoot" && live.name == "NoticeBase") widget_opacity = 0.92f;
+        opacity *= widget_opacity;
         if (opacity <= 0) return;
         // A widget made larger (a move actor's, a list's chosen row) grows about its middle.
         if (const float sx = w.number("sx", 1), sy = w.number("sy", 1); sx != 1 || sy != 1)
@@ -954,6 +999,8 @@ private:
         } restore{m_, outer};
         if (boxes) boxes->push_back({&live, menu::cut(clip, bounds(at)), live.weak_from_this()});
         std::vector<Rgba> colors = w.colors("color");
+        if (map_notice && (t == "FrameImageFace" || t == "ImageFace") && (live.name == "bg" || live.name == "nozzle"))
+            colors = {Rgba{255, 218, 72, 255}};
         if (colored && w.has("alpha")) {
             if (colors.empty()) colors.push_back(Rgba{});
             for (Rgba& c : colors) c.a = u8(std::lround(own_alpha * 255));

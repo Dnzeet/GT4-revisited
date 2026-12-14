@@ -1,4 +1,4 @@
-# The Linux build environment for GT4 Revisited (tools/linux/build.sh builds this image).
+# The Linux build environment for GT4 SpecII Revisited (tools/linux/build.sh builds this image).
 # BASE: ubuntu:24.04 (GCC 13, Clang 18) by default; ubuntu:22.04 (GCC 11, Clang 14) for an older glibc.
 # The package list is the one the shared engine's Linux build uses for SDL's backends
 # (engine/gt3r/docs/dev/PLATFORMS.md, "Linux"), and Mesa's software Vulkan for scripted runs' pictures (docs/BUILDING.md).

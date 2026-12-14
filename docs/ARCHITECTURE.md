@@ -1,6 +1,6 @@
 # Architecture
 
-GT4 Revisited is its own game on a shared engine. The engine is GT3 Revisited, pinned as the
+GT4 SpecII Revisited is its own game on a shared engine. The engine is GT3 Revisited, pinned as the
 git submodule `engine/gt3r`; this repository adds what Gran Turismo 4 needs on top.
 
 ```
@@ -22,7 +22,7 @@ three files of the submodule's `src/app`: its UI toolkit (`ui.cpp`, `ui_font.cpp
 Includes tell the two apart: `"gt4r/disc/disc.h"` is ours, `"disc/iso9660.h"` the shared
 engine's. Our code is in namespace `gt4r`, the engine's in `gt3r`.
 
-The app's name, "GT4 Revisited", is in `src/gt4r/app/app_identity.h`: the window, the system's
+The app's name, "GT4 SpecII Revisited", is in `src/gt4r/app/app_identity.h`: the window, the system's
 app name (`org.gt4revisited.gt4r`), message boxes, `--version`. At start it gives the engine the
 name, version and log file stem (the engine's `base/app_identity.h`), which the engine uses for
 the log (`gt4r.log`, `gt4r.prev.log`, its first line), the text a host sends a player whose copy

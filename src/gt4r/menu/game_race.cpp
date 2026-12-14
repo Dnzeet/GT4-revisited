@@ -523,6 +523,11 @@ s64 Runtime::race_finished(const RaceResult& r) {
     DayEvent day;
     bool sequence_day = false; // the day is the sequence's, put when it ends
     s64 prize = 0;
+    std::vector<s64> payouts;
+    // If a previous result script skipped incMoney and another race starts
+    // before the sequence's normal end hook, finish its fallback payout here.
+    for (const s64 amount : s.race_session.paid_prizes_pending) s.money += amount;
+    s.race_session.paid_prizes_pending.clear();
     switch (r.kind) {
     case RaceResult::Kind::Event: {
         // 0x114498: not finished, no prize, a race counted as such; finished, the place's
@@ -536,6 +541,7 @@ s64 Runtime::race_finished(const RaceResult& r) {
         } else {
             const int p = std::clamp(place, 0, 15);
             prize = prize_of(p);
+            if (prize > 0) payouts.push_back(prize);
             if (p < 6) ++s.rank_counts[size_t(p) + 1];
             s.total_prize_money += prize;
             if (!r.watched && r.score >= 0) unit_score(w, r.score);
@@ -638,6 +644,8 @@ s64 Runtime::race_finished(const RaceResult& r) {
         }
         // (The race's prize and the grand prize are paid apart: the scripts pay `prize` and `GrandPrize` each.)
         s.total_prize_money += prize + grand;
+        if (prize > 0) payouts.push_back(prize);
+        if (grand > 0) payouts.push_back(grand);
         work.set("prize", s32(prize));
         break;
     }
@@ -652,6 +660,7 @@ s64 Runtime::race_finished(const RaceResult& r) {
         // the score; the diary's mission day (place, note 15, time).
         const int p = std::clamp(place, 0, 15);
         prize = prize_of(p);
+        if (prize > 0) payouts.push_back(prize);
         s.total_prize_money += prize;
         if (recorded) unit_result(w, 3, u32(p));
         if (r.score >= 0) unit_score(w, r.score);
@@ -715,6 +724,12 @@ s64 Runtime::race_finished(const RaceResult& r) {
         day.code = d.code(kCourseTable, r.course);
         break;
     }
+    // Let the result script's incMoney call apply the payout so its prize
+    // animation can run. A script that omits the call is handled when the race
+    // sequence ends (or another result starts).
+    for (s64 amount : payouts) {
+        s.race_session.paid_prizes_pending.push_back(amount);
+    }
     // The course rankings (Gran Turismo 4's; Prologue keeps its own). A driven run (mode 0; a B-spec run's sequence inserts
     // nothing) whose best lap beats the sequence's best: the time trial's (0x112620 -> 0x113320) and the free run's (0x116E20
     // -> 0x117898, inside its "the run made a best-lap recording", race information +0x98: ❓ here a lap timed) go into the
@@ -777,6 +792,8 @@ s64 Runtime::race_finished(const RaceResult& r) {
         if (day.type == 4) s.race_session.license_day = day;
     } else if (!sequence_day && (r.kind != RaceResult::Kind::License || day.type == 4))
         s.put_day(day);
+    note("race result " + race + ": place " + std::to_string(place + 1) + ", prize " + std::to_string(prize) +
+         ", credits " + std::to_string(s.money));
     return prize;
 }
 

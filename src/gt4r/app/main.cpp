@@ -37,19 +37,19 @@ void to_console() {
 } // namespace
 
 SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
-    // GT4 Revisited's join links (the engine's net/join_link.h): gt4r://join/<CODE>, and the local port the running copy
+    // GT4 SpecII Revisited's join links (the engine's net/join_link.h): gt4specii://join/<CODE>, and the local port the running copy
     // takes them on (beside the LAN's 47634..47637).
-    gt3r::net::set_join_link_config({"gt4r", 47628});
+    gt3r::net::set_join_link_config({"gt4specii", 47628});
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) {
             to_console();
-            std::printf("GT4 Revisited %s (engine %s)\n", GT4R_VERSION, GT3R_VERSION);
+            std::printf("GT4 SpecII Revisited %s (engine %s)\n", GT4R_VERSION, GT3R_VERSION);
             return SDL_APP_SUCCESS;
         }
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h")) {
             to_console();
-            std::printf("GT4 Revisited %s\n\n", GT4R_VERSION);
+            std::printf("GT4 SpecII Revisited %s\n\n", GT4R_VERSION);
             std::printf("usage: gt4r [disc.iso|disc.chd] [options]\n\n"
                         "With a disc and no other choice the game starts from power on; Select on the\n"
                         "title or Gran Turismo mode's map (or their GT4R menu button) leaves it for the\n"
@@ -61,7 +61,7 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
                         "                      (\"Session code: ABCD-EFGH\"; hosted by address when no relay\n"
                         "                      server is set)\n"
                         "  --join <code>       start in Online battle joining the session with this code\n"
-                        "  gt4r://join/<code>  the same, as a link (?server=<relay>: through that relay server)\n"
+                        "  gt4specii://join/<code>  the same, as a link (?server=<relay>: through that relay server)\n"
                         "  --shot <out.png>    save a picture of one frame, then quit\n"
                         "  --shot-frame <n>    which frame --shot saves (default 30); with --shot a frame\n"
                         "                      is a 60th of a second, held to that pace (--fast: not held;\n"

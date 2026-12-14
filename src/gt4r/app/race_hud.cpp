@@ -359,6 +359,7 @@ struct RaceHud::Impl {
     void draw_dial(const DisplayRect& at, const std::string& face, const DialShape& shape, float value, float min, float max, float a0,
                    float a1, float red_from, float& last_angle, float opacity);
     void draw_gear(const DisplayRect& box, const HudState& s);
+    void draw_clutch(const DisplayRect& box, const HudState& s);
     void draw_small_parts(const HudState& s, bool driver);
     void draw_shift_lamp(const HudState& s, bool driver);
     void draw_odometer(const HudState& s);
@@ -431,12 +432,13 @@ RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
         // The elements' places and the dials' faces are tables of the game's program.
         const std::shared_ptr<const gt3r::CoreImage> image = app.disc()->program_image();
         const gt3r::CoreImage& core = *image;
-        m.layout = race::read_single_race_layout(core.program, core.load_address);
-        m.mode1 = race::read_mode1_layout(core.program, core.load_address);
-        m.total = race::read_total_race_layout(core.program, core.load_address);
-        for (int k = 0; k < 2; ++k) m.split[k] = race::read_split_layout(core.program, core.load_address, k == 1);
+        const bool specii = app.disc()->info().specii;
+        m.layout = race::read_single_race_layout(core.program, core.load_address, specii);
+        m.mode1 = race::read_mode1_layout(core.program, core.load_address, specii);
+        m.total = race::read_total_race_layout(core.program, core.load_address, specii);
+        for (int k = 0; k < 2; ++k) m.split[k] = race::read_split_layout(core.program, core.load_address, k == 1, specii);
         if (const auto colors = menu::find_button_colors(core.program)) m.button_colors = *colors;
-        m.rev_faces = race::read_rev_faces(core.program, core.load_address);
+        m.rev_faces = race::read_rev_faces(core.program, core.load_address, specii);
         for (int k = 0; k < 2; ++k) m.speed_faces_by[k] = race::read_speed_faces(core.program, core.load_address, k == 1);
         m.speed_faces = m.speed_faces_by[m.mph ? 1 : 0];
         m.map = race::CourseMap::parse(gtcm);
@@ -1002,6 +1004,14 @@ void RaceHud::draw_map_box(float cx, float cy, float size, std::span<const Lette
     }
 }
 
+// Ours: the bound clutch's bar (HudState::clutch_shown), a dark track filled left to right in the meters' blue as far as
+// the pedal is pressed in.
+void RaceHud::Impl::draw_clutch(const DisplayRect& box, const HudState& s) {
+    fill(box, 0x30, 0x30, 0x30, s.opacity);
+    const float clutch = std::clamp(s.clutch, 0.0f, 1.0f);
+    fill({box.x, box.y, box.w * clutch, box.h}, u8(kMeterBlue), u8(kMeterBlue >> 8), u8(kMeterBlue >> 16), s.opacity);
+}
+
 // The gear in its pale box (RaceShiftPositionDisplay::vf5 0x3A6DE0, vf11 0x3A6D60): in the meters' font, black, the meters'
 // blue x 1.5 x the flash of a new gear (a ramp of 0.15 s); at half while the clutch is open ("R" reverse, "C" a stepless
 // gearbox; the font's "K" draws N).
@@ -1050,6 +1060,7 @@ void RaceHud::Impl::draw_chase_panel(const HudState& s) {
     const FontSpec meter = font("GT4meter", 100, 1);
     const DisplayPlace speed{0, R - 59, B - 26, 0, 0, right, 1};
     if (s.show_gauges) draw_text(meter, race::place_x(speed, true), float(speed.y), kEndsAtPen, kMeterBlue, o, speed_text(s));
+    if (s.show_gauges && s.clutch_shown) draw_clutch(race::place_rect({0, 320, B - 14, 38, 3, 2, 1}, 38, 3, true), s);
     if (s.show_gear) {
         draw_gear(race::place_rect({0, R - 114, B - 44, 24, 26, right, 0}, 24, 26, true), s);
         draw_suggested_gear(race::place_rect({0, R - 143, B - 45, 44, 32, right, 0}, 44, 32, true), s);
@@ -1306,13 +1317,14 @@ void RaceHud::Impl::draw_driver_panel(const HudState& s) {
     // The tire diagram (the panel's member 0xB0C) left of the plate, in a race that wears its tires.
     if (s.show_tires) draw_tires(s, {0, C - 294, B + 13, 40, 68, 0, 1});
     if (s.show_gauges) draw_at(mph ? "mph" : "kmph", {0, C, B - 24, 28, 9, 2, 1}, kNeutral, o);
+    if (s.show_gauges && s.clutch_shown) draw_clutch({float(C - 19), float(B - 14), 38, 3}, s);
     draw_small_parts(s, true);
     draw_bars(s, float(C - 168), float(B - 100));
 }
 
 // The driver's panel's bars (0x3A8968, from the speedometer's corner x, y): the brake (red, 0x800000F0) at
 // x + 121 and the throttle (light blue, 0x80E3B896) at x + 195, `pedal_bar` 20 x 58 filled from y + 79.5 up by the
-// pedal, the throttle's picture mirrored (its quad's u runs from the picture's width to 0, 0x3A8C04); the fuel gauge `fuel_a0` 38 x 64 at x - 22, y + 19 and over it `fuel_a1` lit from the bottom in ten steps
+// pedal. The throttle's picture is mirrored (its quad's u runs from the picture's width to 0, 0x3A8C04); the fuel gauge `fuel_a0` 38 x 64 at x - 22, y + 19 and over it `fuel_a1` lit from the bottom in ten steps
 // of the fuel left (its top 60 - 5.2 n, 4 higher from the sixth), red under three steps, else light blue.
 void RaceHud::Impl::draw_bars(const HudState& s, float x, float y) {
     const float o = s.opacity;

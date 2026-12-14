@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        GT4 Revisited aims to play exactly like GT4 on the PS2: where GT4 has its own way of doing something (physics, AI, rules, GT Mode), that comes first. New options and features around the game are welcome.
+        GT4 SpecII Revisited aims to play exactly like GT4 Spec II on the PS2: where the game has its own way of doing something (physics, AI, rules, GT Mode), that comes first. New options and features around the game are welcome.
 
         Open-ended ideas can start in [Ideas](https://github.com/matt-pulsipher/GT4-revisited/discussions/categories/ideas).
 

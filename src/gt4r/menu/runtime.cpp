@@ -4,6 +4,7 @@
 #include "gt4r/photo/film.h"
 
 #include "gt4r/menu/game_network.h"
+#include "gt4r/menu/game_internal.h"
 #include "gt4r/menu/race_natives.h"
 
 #include "gt4r/menu/game_settings.h"
@@ -220,13 +221,13 @@ void Runtime::install_natives() {
                                 "MScrollBase", "MScrollBox", "MScrollPinch", "MScrollWindow", "MScrollable", "MSelectBar", "MSelectBox",
                                 "MSlideShowFace", "MSliderBar", "MTextBoxFace", "MTextFace", "MToolTipFace", "MVBox", "MVirtualFace", "MWidget"}) {
             auto m = std::make_shared<script::Module>();
-            m->name = cls, m->is_class = true;
+            m->name = cls, m->is_class = true, m->stubbed = true;
             into.define(cls, Value::of(Kind::Module, m));
         }
         // MMovieFace's own functions: the movie player is not part of the menus here.
         {
             auto movie = std::make_shared<script::Module>();
-            movie->name = "MMovieFace", movie->is_class = true;
+            movie->name = "MMovieFace", movie->is_class = true, movie->stubbed = true;
             for (const char* f : {"initialize", "terminate", "preload", "loadIpic", "asyncSound", "setPause"})
                 movie->define(f, Vm::native(std::string("MMovieFace::") + f, [](Vm&, const Value&, Args) { return Value{}; }));
             movie->define("expandAlpha", Vm::native("MMovieFace::expandAlpha", [r](Vm&, const Value&, Args a) {
@@ -1035,6 +1036,26 @@ void Runtime::open_page(const std::shared_ptr<LiveWidget>& page, bool replace, s
     if (replace)
         while (!pages_.empty()) close_page(pages_.back());
     if (std::find(pages_.begin(), pages_.end(), page) != pages_.end()) return;
+    if (project_ && project_->name() == "gtmode" && page->name == "SpecIISettingRoot")
+        if (const std::shared_ptr<GameNatives> n = natives_of(*this)) n->refresh_option3();
+    // Spec II's BuyCarDialog packs its ten spec rows, balance panel, and buttons into a
+    // 386-unit VBox, while their combined requested height is 406. The box clips its last
+    // 20 units, hiding the purchase buttons. Give this dialog the remaining screen space.
+    if (project_ && project_->name() == "gtmode" && page->name == "BuyCarDialog")
+        if (const std::shared_ptr<LiveWidget> pane = page->child("Pane")) {
+            pane->set_property("h", Value::number(410));
+            if (const std::shared_ptr<LiveWidget> box = pane->child("VBox")) box->set_property("h", Value::number(410));
+        }
+    // ConfirmDialog's message face is only 50 units high even though its message panel has
+    // 82 units available. Long Spec II notices were therefore vertically squeezed to fit
+    // that undersized face. Use the panel's inner area so wrapped text remains readable.
+    if (page->name == "ConfirmDialog")
+        if (const std::shared_ptr<LiveWidget> dialog = page->child("Dialog"))
+            if (const std::shared_ptr<LiveWidget> message = dialog->child("Message"))
+                if (const std::shared_ptr<LiveWidget> text = message->child("message")) {
+                    text->set_property("y", Value::number(4));
+                    text->set_property("h", Value::number(74));
+                }
     pages_.push_back(page);
     autosave_due_ = true;
     note("page " + page->name);

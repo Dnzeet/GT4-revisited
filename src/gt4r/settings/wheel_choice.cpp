@@ -27,7 +27,7 @@ std::vector<std::string> parse_wheel_choice(const std::string& text) {
 }
 
 std::string wheel_choice_text(const std::vector<std::string>& labels, const std::function<std::string(const std::string&)>& name) {
-    std::string t = "# GT4 Revisited: the cars whose showroom wheels keep their own texture in races (Developer tools, Car wheel\n"
+    std::string t = "# GT4 SpecII Revisited: the cars whose showroom wheels keep their own texture in races (Developer tools, Car wheel\n"
                     "# texture choice). One car's label a line; every other car's showroom wheel takes its race wheel's colors.\n";
     for (const std::string& l : labels) {
         t += l;

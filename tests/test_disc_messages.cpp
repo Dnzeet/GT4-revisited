@@ -5,6 +5,7 @@
 
 #include "base/file.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -27,6 +28,59 @@ bool contains(const std::string& s, const char* part) { return s.find(part) != s
 
 // No internals reach the player: file names of the disc, format words.
 bool plain(const std::string& s) { return !contains(s, "CORE.") && !contains(s, ".VOL") && !contains(s, "ISO9660") && !contains(s, "volume"); }
+
+void both16(Bytes& b, size_t at, u16 v) {
+    b[at] = u8(v), b[at + 1] = u8(v >> 8), b[at + 2] = u8(v >> 8), b[at + 3] = u8(v);
+}
+
+void both32(Bytes& b, size_t at, u32 v) {
+    for (size_t i = 0; i < 4; ++i) b[at + i] = u8(v >> (8 * i));
+    for (size_t i = 0; i < 4; ++i) b[at + 4 + i] = u8(v >> (8 * (3 - i)));
+}
+
+size_t iso_record(Bytes& b, size_t at, u32 lba, u32 size, u8 flags, const std::string& name) {
+    const size_t length = (33 + name.size() + 1) & ~size_t(1);
+    b[at] = u8(length);
+    b[at + 1] = 0;
+    both32(b, at + 2, lba);
+    both32(b, at + 10, size);
+    b[at + 25] = flags;
+    both16(b, at + 28, 1);
+    b[at + 32] = u8(name.size());
+    std::copy(name.begin(), name.end(), b.begin() + at + 33);
+    return at + length;
+}
+
+std::filesystem::path online_beta_iso() {
+    constexpr size_t sector = 2048;
+    Bytes image(40 * sector);
+    Bytes pvd(sector);
+    pvd[0] = 1;
+    std::copy_n("CD001", 5, pvd.begin() + 1);
+    pvd[6] = 1;
+    std::fill_n(pvd.begin() + 40, 32, ' ');
+    std::copy_n("GRANTURISMO4", 12, pvd.begin() + 40);
+    both32(pvd, 80, 40);
+    both16(pvd, 120, 1);
+    both16(pvd, 128, sector);
+    iso_record(pvd, 156, 20, sector, 2, std::string(1, '\0'));
+    std::copy(pvd.begin(), pvd.end(), image.begin() + 16 * sector);
+    image[17 * sector] = 255;
+    std::copy_n("CD001", 5, image.begin() + 17 * sector + 1);
+    image[17 * sector + 6] = 1;
+
+    size_t at = 20 * sector;
+    at = iso_record(image, at, 20, sector, 2, std::string(1, '\0'));
+    at = iso_record(image, at, 20, sector, 2, std::string(1, '\1'));
+    const std::string config = "BOOT2 = cdrom0:\\SCUS_974.36;1\nVER = 1.00\nVMODE = NTSC\n";
+    iso_record(image, at, 21, u32(config.size()), 0, "SYSTEM.CNF;1");
+    std::copy(config.begin(), config.end(), image.begin() + 21 * sector);
+
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "gt4r-online-beta.iso";
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(image.data()), std::streamsize(image.size()));
+    return path;
+}
 
 } // namespace
 
@@ -62,4 +116,13 @@ TEST(disc_message_other_game) {
     CHECK(contains(m, "Gran Turismo 3 A-Spec or Gran Turismo Concept"));
     CHECK(contains(m, "Gran Turismo 4"));
     CHECK(plain(m));
+}
+
+TEST(disc_message_online_beta_not_supported) {
+    const std::filesystem::path path = online_beta_iso();
+    const std::string m = open_message(path.string());
+    CHECK(contains(m, "Gran Turismo 4 Online Public Beta"));
+    CHECK(contains(m, "SCUS-97436"));
+    CHECK(contains(m, "not the Online Beta executable"));
+    std::filesystem::remove(path);
 }

@@ -140,7 +140,7 @@ CarDatabase::CarDatabase(FileReader read, RuntimeConfig config) {
     try {
         if (const std::shared_ptr<const gt3r::CoreImage> image = config.image()) {
             d.names = ProgramTables::of(image);
-            d.program = sim::Program::from_core(image);
+            d.program = sim::Program::from_core(image, false, config.specii);
         }
     } catch (const std::exception& e) {
         LOG_WARN("Car database: the program's tables were not read: %s", e.what());

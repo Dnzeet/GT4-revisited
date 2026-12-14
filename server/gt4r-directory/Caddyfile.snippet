@@ -1,0 +1,10 @@
+# Add these handlers inside the gtmods.site site block, before its catch-all `handle`.
+handle /specii/api/* {
+	uri strip_prefix /specii
+	reverse_proxy 127.0.0.1:8765
+}
+
+handle /specii/healthz {
+	uri strip_prefix /specii
+	reverse_proxy 127.0.0.1:8765
+}

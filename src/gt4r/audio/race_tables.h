@@ -100,12 +100,15 @@ struct RaceSoundTables {
 
     // Every gain 1, flat curves.
     static RaceSoundTables flat();
-    // From the unpacked program. What is not found stays flat.
-    static RaceSoundTables find(ByteSpan image);
-    // From the packed program file of the disc (CORE.GT4); flat when it does not read.
-    static RaceSoundTables from_core(ByteSpan core_file);
+    // Gran Turismo 4's US 1.01 race mix; used for the Online Beta / Spec II program when its
+    // changed executable layout prevents locating the equivalent data tables.
+    static RaceSoundTables gt4_baseline();
+    // From the unpacked program. Missing data uses a flat mix, or the GT4 baseline for Spec II.
+    static RaceSoundTables find(ByteSpan image, bool specii_disc = false);
+    // From the packed program file of the disc (CORE.GT4); falls back when it cannot be read.
+    static RaceSoundTables from_core(ByteSpan core_file, bool specii_disc = false);
     // The same from the program unpacked.
-    static RaceSoundTables from_program(ByteSpan program);
+    static RaceSoundTables from_program(ByteSpan program, bool specii_disc = false);
 };
 
 } // namespace gt4r::audio

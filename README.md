@@ -1,8 +1,8 @@
-# GT4 Revisited
+# GT4 SpecII Revisited
 
-A reimplementation of Gran Turismo 4 for modern platforms, built on
-[GT3 Revisited](https://github.com/matt-pulsipher/GT3-revisited)'s engine. It contains no game
-code, data or assets: everything is read at runtime from your own disc image.
+GT4 SpecII Revisited is a Spec II edition built from this project's `ReSpecII` branch, based on the
+NTSC Gran Turismo 4 Online Public Beta. It requires your own compatible disc image, read at runtime;
+the repository contains no game data or assets.
 
 **Status: the whole game runs, with gaps.** From power on to the title, Arcade, Gran Turismo mode
 with its licenses, events, championships, missions, the garage, shops and saves, 2 Player Battle,
@@ -19,8 +19,8 @@ All of it is optional.
 - Any resolution and aspect ratio, high refresh rates, anti-aliasing (Settings).
 - Saved games are files: several games side by side, saved by themselves, no memory card
   questions; export to and import from PlayStation 2 memory card images; a save editor.
-- Controllers, wheels with force feedback, rumble made for modern controllers, remappable controls.
-- Online races in Arcade's Multi-LAN Race, on one network or with a session code.
+- Controllers, wheels with force feedback, modern rumble, remappable controls, clutch pedals and H-pattern shifters.
+- Online races in Arcade's Multi-LAN Race, on one network or through session codes; public internet lobbies can be browsed and joined from Online Battle.
 - Mods layered over the disc's files, and texture packs.
 - Replay effects and extra views as options.
 
@@ -33,42 +33,28 @@ saved games. The Japanese release's own driving rules are still being added (it 
 
 ## Installing
 
-Download the package for your computer or phone from the [Releases](../../releases) page. Each
+Download the package for your computer or phone from the [SpecII Revisited Releases](https://github.com/sxdot/GT4-SpecII-Revisited/releases) page. Each
 release lists `SHA256SUMS`, and every file carries a build attestation: `gh attestation verify
 <file> --repo <owner>/<repository>` checks that it was built by this repository's workflow from the
 tagged source. The packages are not signed with a developer certificate, so the first launch
 needs one extra step:
 
-- **macOS** (Apple Silicon, macOS 12 or later): `gt4r-macos-arm64.zip`. Unzip it and move
-  `gt4r.app` to Applications. On the first launch macOS says it cannot verify the app; open
-  **System Settings → Privacy & Security**, scroll down and choose **Open Anyway** next to GT4
-  Revisited. Later launches open normally.
-- **Windows** (x64): `gt4r-windows-x64.zip`. Unzip it and run `gt4r.exe`. If SmartScreen says
+- **Windows** (x64): [`gt4r-specii-windows-x64.zip`](https://github.com/sxdot/GT4-SpecII-Revisited/releases/latest/download/gt4r-specii-windows-x64.zip). Unzip it and run `gt4r.exe`. If SmartScreen says
   "Windows protected your PC", choose **More info → Run anyway**.
-- **Linux** (x86_64): `gt4r-linux-x86_64.tar.gz`. Extract it and run `bin/gt4r`. 3D needs a
+- **Linux** (x86_64): [`gt4r-specii-linux-x86_64.tar.gz`](https://github.com/sxdot/GT4-SpecII-Revisited/releases/latest/download/gt4r-specii-linux-x86_64.tar.gz). Extract it and run `bin/gt4r`. 3D needs a
   Vulkan driver (Mesa's `mesa-vulkan-drivers` on AMD and Intel, or your GPU maker's), or on
   older GPUs OpenGL ES 3.0.
-- **Android** (7.0 or later, arm64 or x86_64, with Vulkan): `gt4r-android.apk`. Open it on the
+- **Android** (7.0 or later, arm64 or x86_64, with Vulkan): [`gt4r-specii-android.apk`](https://github.com/sxdot/GT4-SpecII-Revisited/releases/latest/download/gt4r-specii-android.apk). Open it on the
   phone or tablet (from the browser's downloads or the Files app) and allow installing apps from
   that source when Android asks. Where Android requires verified developers for apps installed
   this way, use its install flow for unverified apps (in Developer options), or install it from a
-  computer with `adb install gt4r-android.apk`. Copy your disc image to the device (or an SD card
-  or USB drive), start GT4 Revisited, tap **Choose a disc image** and pick the image in Android's
-  file picker; it is remembered. A newer release's APK installs over this one and keeps your saves
-  and settings. A copy you built yourself is signed with another key: Android won't update it
+  computer with `adb install gt4r-specii-android.apk`. Copy your disc image to the device (or an SD card
+  or USB drive), start GT4 SpecII Revisited, tap **Choose a disc image** and pick the image in Android's
+  file picker; it is remembered. A v0.9.7 or newer release installs over the previous release and
+  keeps your saves and settings. The original v0.2.1 release used a different signing key: uninstall
+  that version before installing v0.9.7 or newer. A copy you built yourself is signed with another key: Android won't update it
   with the release's APK, so uninstall it first, which deletes its storage (move the saves out
-  through the Files app, "GT4 Revisited", before).
-- **Meta Quest** (Quest 2, 3, 3S and Pro): `gt4r-quest.apk`, the game in the headset: the menus on a large screen in
-  front of you, races in 3D from the car's seat ([docs/VR.md](docs/VR.md)). Install it with `adb install gt4r-quest.apk`
-  from a computer (the headset in developer mode) or with a sideloading app, copy your disc image to the headset, and
-  choose it in the file picker as on Android. It has the Android app's identity, so a headset holds one or the other.
-- **PC VR** (Windows x64, a headset through Quest Link, SteamVR or another OpenXR runtime): `gt4r-windows-x64-vr.zip`.
-  Unzip it and run `gt4r.exe` with the headset's software running; without a headset it opens its window as the
-  Windows package does.
-- **Steam Frame and other arm64 Linux** (a Linux headset through SteamVR or another OpenXR runtime, or an arm64
-  computer on its screen; glibc 2.35 or later): `gt4r-linux-arm64-vr.AppImage`. Make it executable
-  (`chmod +x gt4r-linux-arm64-vr.AppImage`) and run it; without a headset it opens its window. In the headset the disc
-  and every other file are chosen in the game's own file browser.
+  through the Files app, "GT4 SpecII Revisited", before).
 - **iPhone and iPad** (iOS 16 or later): there is no package, because an iOS app has to be signed for the device it
   runs on. Build it on a Mac and install it with Xcode and your own Apple ID; a free account is enough
   ([docs/BUILDING.md](docs/BUILDING.md#ios)). With a free account the installed app stops opening after 7 days:
@@ -117,9 +103,9 @@ your own Apple ID): [docs/BUILDING.md](docs/BUILDING.md#ios).
 
 VR headsets (the Meta Quest APK, a desktop build with OpenXR): [docs/VR.md](docs/VR.md).
 
-A release package (`gt4r-macos-arm64.zip` or `gt4r-linux-<arch>.tar.gz` with `SHA256SUMS`, built
-from a clean build folder as CI builds it): `tools/release/package.sh`. The app icon is drawn by
-`packaging/make_icon.py` (Pillow).
+A locally built package for macOS or Linux (with `SHA256SUMS`): `tools/release/package.sh`.
+Published SpecII releases are built by GitHub Actions for Windows, Linux and Android. The app icon
+is drawn by `packaging/make_icon.py` (Pillow).
 
 ## Running
 
@@ -146,6 +132,6 @@ Tests: `build/gt4r_tests` runs without a disc; set `GT4R_DISC` to one or more im
 
 ## License
 
-GT4 Revisited's own code is released under the [MIT License](LICENSE). The engine and the
+GT4 SpecII Revisited's own code is released under the [MIT License](LICENSE). The engine and the
 third-party components it includes keep their own licenses:
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which every package carries.

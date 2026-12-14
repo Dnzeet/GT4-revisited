@@ -144,6 +144,9 @@ constexpr float kTurboOtherViews = 0.6f;
 // Ours: the whistle's boost follows the engine's own loudness (its level, 0 .. 127): kTurboBoost times this factor, low when the engine is quiet so the
 // whistle does not stand out over it, high when the engine is loud so it is not lost under it.
 constexpr float kTurboLoadLow = 0.75f, kTurboLoadHigh = 1.25f;
+// Ours: a turbo only starting to spool is relatively a little louder than a full one, so its start is heard: the spool is raised to 1 - kSpoolCurve above
+// kSpoolKnee (at most 1 / kSpoolKnee^kSpoolCurve, about 2.1 times, at the knee and below it; none at a full spool).
+constexpr float kSpoolKnee = 0.08f, kSpoolCurve = 0.3f;
 
 float lerp_clamped(float v, float lo, float hi, float at_lo, float at_hi) {
     if (v < lo) return at_lo;
@@ -463,7 +466,8 @@ void CarSound::update(const CarSoundState& car, const SoundListener& listener, b
     // The turbo's spool and the gearbox's whine, at the engine.
     report_.turbine = g_engine * gain(SoundChannel::Turbine) * float(car.live ? car.turbine_level : 0) / 128.0f;
     const float whistle_gain = std::max(gain(SoundChannel::Turbine), kTurboOtherViews * t.view_gain(SoundView::InCarTarget, SoundChannel::Turbine));
-    const float whistle = g_engine * whistle_gain * float(car.live ? car.turbine_level : 0) / 128.0f;
+    const float spool = float(car.live ? car.turbine_level : 0) / 128.0f;
+    const float whistle = g_engine * whistle_gain * spool * std::pow(std::max(spool, kSpoolKnee), -kSpoolCurve);
     const float engine_load = std::clamp(float(engine_level_) / 127.0f, 0.0f, 1.0f);
     const float whistle_boost = kTurboBoost * (kTurboLoadLow + (kTurboLoadHigh - kTurboLoadLow) * engine_load);
     send(turbine_, turbine_fx_, std::min(whistle * whistle_boost, 2.0f), at_engine, float(car.turbine_pitch) / 6144.0f);

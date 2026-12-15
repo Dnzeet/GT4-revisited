@@ -108,7 +108,7 @@ public:
     void shutdown();
 
     // Opens a disc image and makes it the current one; an error message for the player on
-    // failure (the open disc stays), empty on success.
+    // failure (the open disc stays), empty on success (every screen closed: the caller opens the next).
     std::string open_disc(const std::string& path);
     void show_open_dialog();
     // A disc to open on the next frame (the dialog's answer, a dropped file).
@@ -212,6 +212,9 @@ public:
     // The on-screen controls' overlay: a screen's own button moved clear of them (clear_above) or drawn in the window's bars
     // beside the game area (draw_whole_window).
     const gt3r::TouchOverlay& touch_overlay() const { return touch_; }
+    // A picture over the 640 x 480 page, drawn after the screen and fading out over `seconds` from its first drawing (the loading
+    // page's capture leaving as the race's menus come in); the app owns it from here.
+    void fade_out_picture(SDL_Texture* picture, float seconds);
     // The on-screen song buttons (drive.music, shown from the layout editor): the direction pressed now and the one held (1 next,
     // -1 the song before, 0 none).
     std::pair<int, int> touch_song_buttons() {
@@ -268,6 +271,9 @@ public:
     audio::AppSound* sound();
     gt3r::IniDocument& config() { return config_; }
     void save_config();
+    // The GPU builds the optional lighting and spray passes' pipelines in the background when the config
+    // uses them (race/replay_effects.h), so a race does not wait for them: at startup and as a setting changes.
+    void prepare_rendering_passes();
     const MenuInput& menu() const { return menu_; }
     MenuInput& menu() { return menu_; } // (a page that types text suppresses the keys typed)
     // The pad the menus read this frame, its sticks too.
@@ -275,6 +281,11 @@ public:
     SDL_Renderer* renderer() { return renderer_; }
     // The 3D device; null when the system has none (the 2D screens still work).
     gt3r::render::GpuContext* gpu() { return gpu_.get(); }
+    // The cars are built with their reflections per pixel (CarVisual::Options::frame_alpha): [video] car_reflection_method asks
+    // for it and the GPU context has a stencil (render/car_reflections.h). Taken as cars load, a race's and the menus'.
+    bool per_pixel_reflections() const {
+        return gpu_ && gt3r::render::per_pixel_reflections(video_.car_reflections, gt3r::platform::is_mobile(), gpu_->stencil());
+    }
 #if GT3R_XR
     // A VR headset's session (app_xr.cpp; null on a screen): the frames go into its canvas, the race may draw its eyes.
     gt3r::xr::Session* xr() { return xr_.get(); }
@@ -398,6 +409,10 @@ private:
     std::string data_dir_, config_path_;
     MenuInput menu_;
     std::vector<std::unique_ptr<Screen>> screens_, pending_;
+    SDL_Texture* parting_ = nullptr; // fade_out_picture's
+    float parting_seconds_ = 0, parting_left_ = 0;
+    Uint64 parting_ticks_ = 0;
+    void draw_parting();
     int pops_ = 0;
     bool quit_ = false;
     Uint64 last_ticks_ = 0;

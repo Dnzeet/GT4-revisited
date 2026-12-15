@@ -15,8 +15,12 @@
 // runs the replay unseen and checks every step's cars' places against the run's, with a log line); `bspec=1` a B-spec run, `pit=1` its car asked into the pits from the start (GT4R_HITCH=<ms>
 // logs every frame longer than that, with the race's work and the present before it); `menus=single_race` the race
 // sequence's own menus (quick-arcade) before and after the race (any sequence: solo_event,
-// championship, license, mission, time_trial, freerun, practice, machinetest), `race=<label>` its event.
+// championship, license, mission, time_trial, freerun, practice, machinetest), `race=<label>` its event; `language=<code>`
+// the race display's language (JP, US, GB, ...: as the game's options give it, with their speed unit).
 
+#include "app/replay_scrubber.h"
+#include "app/replay_timeline.h"
+#include "race/replay_scrub.h"
 #include "gt4r/app/app.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
@@ -36,6 +40,7 @@
 #include "gt4r/audio/race_sound.h"
 #include "gt4r/audio/sound_library.h"
 
+#include "base/flight_recorder.h"
 #include "base/log.h"
 #include "gt4r/formats/db/mod_events.h"
 #include "gt4r/formats/db/race_labels.h"
@@ -104,7 +109,9 @@
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <future>
 #include <iterator>
+#include <chrono>
 #include <array>
 #include <optional>
 #include <map>
@@ -166,6 +173,12 @@ struct Setup {
     int laps = 3;
     int replay = 0;
     bool check_replay = false; // `check=1`: the run's replay checked against the run step by step (RaceWorld::check_steps)
+    // `scrub_check=1`: the replay played through unseen, then seeks back and on checked against it (every car's state and the
+    // replay's count of laps, places and lap times).
+    bool scrub_check = false;
+    // Screenshots (`scrub=<frame>:<action>/...`): replay scrubbing at those frames of the replay; actions pause, play, speed
+    // (the next speed), seek<step>, touch (the timeline's touch layout).
+    std::string scrub;
     bool smoke = true;
     bool drivers = true;
     bool reflection = true;
@@ -290,7 +303,8 @@ Setup setup_from_env() {
             for (std::string_view n : gt3r::split(v, ':'))
                 if (i < p.size()) p[i++] = std::clamp(std::atoi(std::string(n).c_str()), -5, 5);
             picture_settings(false).v = picture_settings(true).v = p;
-        } else if (k == "bspec") s.bspec = v != "0";
+        } else if (k == "language") s.options["language"] = v; // (the race display's pack and words, as the game's options give them)
+        else if (k == "bspec") s.bspec = v != "0";
         else if (k == "pit") s.pit = v != "0";
         else if (k == "mt") s.player.automatic = v == "0";
         else if (k == "asm") s.player.asm_on = v != "0";
@@ -303,6 +317,8 @@ Setup setup_from_env() {
         else if (k == "replay") s.replay = std::max(0, std::atoi(v.c_str()));
         else if (k == "photo") s.photo_pause = v != "0";
         else if (k == "check") s.check_replay = v != "0";
+        else if (k == "scrub_check") s.scrub_check = v != "0";
+        else if (k == "scrub") s.scrub = v;
         else if (k == "smoke") s.smoke = v != "0";
         else if (k == "driver") s.drivers = v != "0";
         else if (k == "reflection") s.reflection = v != "0";
@@ -382,10 +398,39 @@ void apply_course_start(App& app, Setup& setup, bool start) {
     }
 }
 
+// A mod event's race that asks for its own start (db::ModRaceRules): a standing start from the grid, or a rolling one at
+// the course's speed (the program's 80 km/h, 400 m, 20 m where the course has none).
+void apply_mod_start(App& app, Setup& setup, const std::string& race_code) {
+    if (db::SpecDb* sdb = app.db())
+        if (const std::optional<race::StartType> start = race::mod_race_start(*sdb, race_code)) setup.start = *start;
+}
+
 // The disc's region ("us", "uk", "jp"): the prefix of its license tests' and missions' labels.
 std::string region_of(App& app) { return app.disc() ? app.disc()->info().region : std::string("us"); }
 std::vector<std::string> race_movie(App& app, const char* name) {
     return race::race_movie_paths(name, app.disc() ? app.disc()->info().language : std::string(), app.db() && app.db()->prologue());
+}
+
+// The results movies (the race's, a license test's), read ahead on a thread of their own while the race runs: the disc
+// read and the parse held the first frame after the player's finish for ~80 ms on a tablet.
+struct ResultMovies {
+    std::shared_ptr<const race::StrobeMovie> result, license;
+};
+ResultMovies read_result_movies(gt3r::Vfs& vfs, const std::vector<std::string>& result_paths, const std::vector<std::string>& license_paths) {
+    ResultMovies m;
+    const auto first = [&vfs](const std::vector<std::string>& paths, const char* what) -> std::shared_ptr<const race::StrobeMovie> {
+        for (const std::string& path : paths)
+            try {
+                if (const std::optional<Bytes> file = vfs.read(path); file && race::StrobeMovie::is_movie(*file))
+                    return std::make_shared<const race::StrobeMovie>(race::StrobeMovie::parse(*file));
+            } catch (const std::exception& e) {
+                LOG_WARN("%s: %s", what, e.what());
+            }
+        return nullptr;
+    };
+    m.result = first(result_paths, "Results");
+    m.license = first(license_paths, "License results");
+    return m;
 }
 
 // A license test's, pace car test's or mission's event: its row, rules, target times and start. The conductors' starts
@@ -868,6 +913,7 @@ public:
         world_ = std::make_unique<RaceWorld>(app, ws);
         world_->check_steps(setup.check_replay);
         world_->set_player(setup.player);
+        world_->prepare_gap_pictures(RaceHud::canvas()); // (made here, not at their first showing: no pause in the race)
         inputs_.resize(size_t(setup.cars));
         if (const ByteSpan rep = world_->course().section(course::kSlotReplay); race::ReplayScript::is_script(rep)) {
             try {
@@ -1026,6 +1072,7 @@ public:
         // B-spec: the pace "Steady", the course's cameras (the camera manager's mode 1), the help strip shown.
         bspec_pace_ = 3, overtake_steps_ = 0, bspec_help_ = true, focus_ = 0, name_steps_ = -1;
         mail_ = {}, records_.clear();
+        shifter_.reset(); // (a gate held from the last run is taken afresh)
         recording_ = !demo && recordable();
         bspec_start_ = watched ? world_->bspec_record(0) : std::nullopt;
         snapshot_ = false, dissolve_total_ = dissolve_left_ = 0; // (a cut of the menus' scene behind the page ends with it)
@@ -1056,11 +1103,13 @@ public:
         ran_steps_ = 0, record_.reset(), rerun_ = false;
         demo_history_ = demo;
         if (!demo) page_demo_ = false;
+        world_->set_license_scene_shown(!demo && !shown);
         begin_ghost(watched || demo || shown);
         if (audio::RaceSound* sound = world_->sound()) {
             sound->forget_recording();
-            // (built for its menus, the run is not begun yet: its page comes first)
-            if (built_ || setup_.sequence.empty()) sound->begin_run(audio::race_music(setup_.sequence, setup_.race, last_race_), int(flow_.setup().start), demo && setup_.demo_run);
+            // (built for its menus, the run is not begun yet: its page comes first; the demonstration behind a license test's page
+            // is not heard, its page's music plays on)
+            if (!page_demo_ && (built_ || setup_.sequence.empty())) sound->begin_run(audio::race_music(setup_.sequence, setup_.race, last_race_), int(flow_.setup().start), demo);
             license_sounded_ = false;
         }
         split_prev_.clear(), split_first_.clear(), split_through_.clear(), split_steps_ = -1;
@@ -1070,12 +1119,17 @@ public:
         session_best_.reset();
         lead_gap_steps_ = gap_line_steps_ = -1;
         distance_ = 0, bspec_distance_ = 0, shown_steps_ = 0, hand_over_step_ = -1;
+        car_start_initial_.resize(world_->car_count());
+        for (size_t i = 0; i < car_start_initial_.size(); ++i) car_start_initial_[i] = int(world_->start_counter(i));
+        player_start_steps_ = -1;
+        player_was_held_ = flow_.hold_left() + (car_start_initial_.empty() ? 0 : car_start_initial_[0]) > 0;
         replaying_ = page_replay_ = false, over_ = false;
+        forget_keyframes();
         event_steps_ = -1, license_line_ms_ = -1, machine_line_.clear(), machine_speed_ = gt3r::ee::F();
         release_past_line();
-        // (a recorded race of the disc's, the Replay Theater's or the title's: the replay's opening shots, as the program's
-        // load_replay plays it as a replay; a license test's best lap goes past its hold unseen)
-        begin_start_camera(demo && setup_.demo_run && !is_license(setup_.sequence));
+        // (a replay and a demonstration run in mode 2, under the replay's opening shots: 0x374720, 0x375860; a license test's
+        // best lap from the Replay Theater goes past its hold unseen)
+        begin_start_camera(demo && !(setup_.demo_run && is_license(setup_.sequence)));
         heard_vel_.reset();
         if (net_) attach_online(net_); // (the world's session may be a new one)
     }
@@ -1098,8 +1152,8 @@ public:
                 start_replay(true);
                 return;
             }
-            if (!demo_label.empty() && begin_demo(*app_, demo_label)) {
-                page_demo_ = true, page_demo_label_ = demo_label;
+            if (!demo_label.empty() && begin_demo(*app_, demo_label, true)) {
+                page_demo_label_ = demo_label;
                 start_driving_line(false);
                 world_->quiet();
                 return;
@@ -1122,6 +1176,7 @@ public:
         } else if (ran_ || preview_) world_->restart();
         ran_ = true;
         menu_scene_ = true, replaying_ = page_replay_ = false, over_ = false;
+        forget_keyframes();
         prev_cars_.clear();
         world_->quiet();
         world_->clear_effects();
@@ -1250,6 +1305,8 @@ public:
     // simple driver, each on its own side of the line.
     // `player`: the controller's answer (input/player_controls.h).
     void step(const input::RaceInput& player, bool auto_drive) {
+        clutch_shown_ = player.has_clutch && !setup_.player.automatic && world_ && world_->clutch_pedal_works(0);
+        clutch_throw_ = !auto_drive && clutch_shown_ ? float(player.frame.clutch) / 255.0f : 0.0f;
         step_narration();
         if (menu_scene_ && preview_ && guide_ == 1) {
             const size_t shot = scenic_.shot();
@@ -1329,8 +1386,9 @@ public:
             step_gear(history_[replay_at_][car]);
             if (diving()) step_dive(history_[replay_at_]);
             else step_tv(history_[replay_at_][car], car);
+            if (!seeking_) keep_keyframe(); // (a seek's host keeps them as it steps)
             // The music ducked under the course's replay-script shots (the designer's cameras).
-            if (page_replay_) return;
+            if (page_replay_ || seeking_) return;
             if (audio::RaceSound* sound = world_->sound()) {
                 sound->set_replay_shot(tv_valid_ && !start_camera_.active());
                 // The start's count heard again from the replay's own (RaceSound::replay: a run started from a hold).
@@ -1345,12 +1403,12 @@ public:
         // The demonstration behind a license test's page: again from its start when its recording runs out.
         if (page_demo_ && demo_over()) {
             enter_demo(false);
-            world_->quiet();
             return;
         }
         const std::span<const race::CarState> cars = world_->cars();
         ++shown_steps_;
         const bool hold = flow_.holding();
+        input::RaceInput active_player = cars.empty() ? player : shifter_.apply(player, cars[0].gear, world_->forward_gears(0), setup_.player.automatic);
         // A rolling start: the player's car is driven for him until it takes the line.
         auto_drive = auto_drive || flow_.player_finished() || handing_over();
         // The computer drivers (race_world.h) drive their cars; without them the simple driver follows
@@ -1361,7 +1419,7 @@ public:
                                                                                        : race::follow_line(world_->line(), cars[c], c & 1 ? 2.0f : -2.0f, 1.0f - 0.05f * float(c));
         // (What the pad asks during the hand-over: "GET READY TO DRIVE" once the throttle is held.)
         // (The request's part of the input phase: B-spec's commands and the pit menu's choice in the frame, taken as a recording's are.)
-        sim::rules::PadFrame pad = watched_ || live_demo_ ? sim::rules::PadFrame{} : player.frame;
+        sim::rules::PadFrame pad = watched_ || live_demo_ ? sim::rules::PadFrame{} : active_player.frame;
         if (setup_.line_pad > 0 && !watched_ && !auto_drive && !hold) {
             // `drive=line`: the simple driver's input as an analog pad's frame (steer, throttle, brake at 1 / 4096).
             const race::CarInput l = race::follow_line(world_->line(), cars[0], 0.0f, setup_.line_pad);
@@ -1472,18 +1530,38 @@ public:
             if (float program = 0; world_->meter_g(0, program)) lateral_g_ = program;
             last_v_ = c.velocity;
         }
-        if (audio::RaceSound* sound = world_->sound()) {
-            if (hold && !demo_lead_) sound->count(flow_.hold_left());
+        // The player's release: the race's count and the car's own start count both run out (0x34C1C8; a mission's car can
+        // wait on after the race's count). The beeps, START and the racing music follow it (0x39E9B0).
+        const int car0_hold = int(world_->start_counter(0));
+        const int player_left = flow_.hold_left() + car0_hold;
+        const bool player_released = (ev.start && car0_hold == 0) || (player_was_held_ && player_left == 0);
+        if (player_released) player_start_steps_ = 0;
+        else if (player_start_steps_ >= 0) ++player_start_steps_;
+        player_was_held_ = player_left > 0;
+        if (audio::RaceSound* sound = page_demo_ ? nullptr : world_->sound()) {
+            if (player_left > 0 && flow_.hold_total() > 0 && !demo_lead_) sound->count(player_left);
             // A rolling start: the racing music with the run's beginning (begin_run), the start's sound when the player's
             // car takes the line; a moving one its music and the sound then.
             const bool runs_up = flow_.setup().start == race::StartType::Rolling || flow_.setup().start == race::StartType::Moving;
             if (ev.start && runs_up && flow_.setup().start == race::StartType::Rolling) sound->start_signal();
-            else if (ev.start) sound->start(); // (a standing start: the last held step is let go, so not counted above)
+            else if (player_released) sound->start(); // (a standing start: the last held step is let go, so not counted above)
             if (ev.player_finished && !is_license(setup_.sequence)) sound->finish();
         }
         if (ev.start && demonstrating()) free_run_start();
+        // The run's start (the player's car let go, a rolling start's line) and the player's finish: recent events, once a run.
+        if (!demonstrating() && !menu_scene_) {
+            if ((player_released || ev.start) && !start_recorded_) {
+                start_recorded_ = true;
+                gt3r::flight_recorder::record("race", "start %s / %s (%zu cars)", setup_.course.c_str(), world_->car_label(0).c_str(), flow_.car_count());
+            }
+            if (ev.player_finished) gt3r::flight_recorder::record("race", "end, place %d%s", int(flow_.place(0)), license_failed_ ? " (failed)" : "");
+        }
         if (ev.clock_started) LOG_INFO("Drive: the rolling start's clock starts (the first car takes the line); the player %.1f m from it", double(to_line_raw()));
-        if (opening_was_ && !opening_tv()) LOG_INFO("Drive: the opening shots end %.1f m from the line, %.2f s on the clock", double(to_line_raw()), double(flow_.time_ms()) / 1000);
+        if (opening_was_ && !opening_tv()) {
+            LOG_INFO("Drive: the opening shots end %.1f m from the line, %.2f s on the clock", double(to_line_raw()), double(flow_.time_ms()) / 1000);
+            // The player's view takes over from the opening shots with the race's own dissolve (✔ the original's rolling starts).
+            if (!replaying_ && !menu_scene_ && !demonstrating() && mount_ != kTvView) begin_dissolve(int(std::lround(kRaceDissolveSeconds * 60)));
+        }
         opening_was_ = opening_tv();
         if (ev.start && flow_.setup().start == race::StartType::Rolling)
             LOG_INFO("Drive: the player's car takes the line at %.1f km/h, %.2f s on the clock", double(world_->cars()[0].speed * 3.6f), double(flow_.time_ms()) / 1000);
@@ -1720,14 +1798,15 @@ public:
         l.position = {pose.eye.x, pose.eye.y, pose.eye.z};
         l.right = {m[0], m[4], m[8]}, l.up = {m[1], m[5], m[9]}, l.forward = {-m[2], -m[6], -m[10]};
         const size_t heard = focus(); // the car the camera follows: a replay's, B-spec's chosen car, else the player's
-        const bool own = !start_camera_.active() && !replaying_ && mount_ != kTvView;
-        const bool chase = race::DriveCamera::chase(mount_) || (custom() && custom()->mount == gt3r::race::CustomCamera::Mount::Follow);
         // The camera's own velocity; at a cut the car's it rides on, none beside the course. (A view changed by a button is told
         // by the view itself: the step clears view_cut_ before it is heard.)
         const bool ride = viewing() && view_.ride_on(), course = !ride && (viewing() || opening_tv() || mount_ == kTvView);
         const bool opening = start_camera_.active() && !ride;
         race::ViewPose pit;
-        const audio::CameraVelocity::View view{int(heard), opening, course, ride ? view_.mount() : mount_, ride && view_.look_back(), !replaying_ && world_->pit_camera(heard, pit), license_fail_view(), finish_view()};
+        const bool pit_cam = !replaying_ && world_->pit_camera(heard, pit);
+        const bool own = !opening && !course && !replaying_ && !menu_scene_ && !pit_cam && !finish_view() && !license_fail_view() && mount_ != kTvView;
+        const bool chase = race::DriveCamera::chase(mount_) || (custom() && custom()->mount == gt3r::race::CustomCamera::Mount::Follow);
+        const audio::CameraVelocity::View view{int(heard), opening, course, ride ? view_.mount() : (opening || course ? kTvView : mount_), ride && view_.look_back(), pit_cam, license_fail_view(), finish_view()};
         const std::optional<race::Vec3> velocity = heard_vel_.step(l.position, view, view_cut_);
         l.velocity = velocity ? *velocity : opening || (course && tv_valid_) ? race::Vec3{} : cars[heard].velocity;
         l.kind = pose.heard_in_car ? audio::SoundListener::Kind::InCar : own && chase ? audio::SoundListener::Kind::Chase : audio::SoundListener::Kind::Other;
@@ -2161,6 +2240,21 @@ public:
         // The run's race built again from its record and run a step ahead of the step shown (extend_replay).
         record_ = run_record();
         if (record_ && setup_.check_replay) check_replay(*record_);
+        if (!rerun_from_start()) return;
+        replaying_ = true, replay_done_ = false, page_replay_ = page, replay_sounded_ = false;
+        gt3r::flight_recorder::record("replay", "start %s / %s (%zu steps)", setup_.course.c_str(), world_->car_label(0).c_str(), history_.size());
+        begin_view();
+        if (audio::RaceSound* sound = world_->sound()) {
+            if (page) world_->quiet();
+            else sound->replay();
+        }
+        begin_replay_count();
+        keep_keyframe(); // (its first step)
+    }
+    // The replay from its first step: its race built again from the record (or a race not recorded: its states), the ghost and
+    // driving line off. False when there is nothing to play.
+    bool rerun_from_start() {
+        forget_keyframes(); // (the race built again: the keyframes were another's)
         if (record_) {
             world_->play_record(*record_);
             world_->begin_animations(float(flow_.hold_total()) / 60);
@@ -2169,27 +2263,26 @@ public:
             extend_replay();
             if (history_.empty()) {
                 rerun_ = false;
-                return;
+                return false;
             }
         } else {
             // (a race not recorded: its states)
-            if (history_.empty()) return;
+            if (history_.empty()) return false;
             rerun_ = false;
             world_->begin_animations(float(flow_.hold_total()) / 60), world_->animate_on(1, history_[0]);
         }
         show_ghost(std::nullopt);
         start_driving_line(false);
-        replaying_ = true, replay_done_ = false, page_replay_ = page, replay_sounded_ = false;
-        begin_view();
+        world_->set_license_scene_shown(false);
+        return true;
+    }
+    // What a replay counts and shows from its first step: the race's count again over the recorded states (the display's
+    // place, laps and times), its lap and section lines from that count (the gaps to the first car through each line counted
+    // anew), the recording run beside it, the cameras and effects.
+    void begin_replay_count() {
         menu_scene_ = false; // (asked for from the race's menus: the scene behind them ends)
         prev_cars_.clear();
-        if (audio::RaceSound* sound = world_->sound()) {
-            if (page) world_->quiet();
-            else sound->replay();
-        }
         replay_at_ = 0, shown_past_.clear(); // (the replay's first picture: the run's first step)
-        // The race's count again over the recorded states (the display's place, laps and times), from its start.
-        // Its lap and section lines from that count (the gaps to the first car through each line counted anew).
         split_prev_.clear(), split_first_.clear(), split_through_.clear(), lap_first_.clear(), laps_seen_.clear(), lap_through_.clear();
         session_best_.reset();
         event_steps_ = split_steps_ = lead_gap_steps_ = gap_line_steps_ = -1, license_line_ms_ = -1, machine_line_.clear();
@@ -2202,6 +2295,87 @@ public:
         world_->clear_effects();
         begin_start_camera(true);
         heard_vel_.reset();
+    }
+
+    // ---- Replay scrubbing (the engine's race/replay_scrub.h): a seek runs the replay's own steps, unheard, on from the step
+    // shown, or from its first step when it goes back (the race run again from its record: every step as the replay plays it).
+    bool scrub_possible() const { return replaying_ && !page_replay_ && !replay_done_ && (rerun_ ? record_ != nullptr : history_.size() > 1); }
+    u32 replay_step() const { return u32(replay_at_); }
+    // The replay's last step (the index of its last picture).
+    u32 replay_last_step() const {
+        if (rerun_) return record_ && record_->steps > 0 ? record_->steps - 1 : 0;
+        return history_.empty() ? 0 : u32(history_.size() - 1);
+    }
+    // The replay again from its first step, as it began (the views chosen kept, nothing heard).
+    void seek_restart() {
+        if (!rerun_from_start()) return;
+        begin_replay_count();
+        keep_keyframe();
+    }
+    // One step of the replay, unheard. False at its end.
+    bool seek_step() {
+        const size_t before = replay_at_;
+        seeking_ = true;
+        step({}, false);
+        seeking_ = false;
+        replay_done_ = false; // (the end is the scrubbing's to show)
+        return replay_at_ > before;
+    }
+    // ---- Replay keyframes (the engine's race/replay_scrub.h KeyframeStore): a replay run again from its record keeps its whole state
+    // every so often as it plays or seeks, the race's (RaceWorld::save_state) and the replay's own as one of its steps changes it (the
+    // replay's place and states, its count of laps, places and times, the display's lines, the gear shown, the cameras, the music's
+    // clock). A seek back puts back the latest kept at or before its step and steps on from there, every step as the replay plays it.
+    // Not kept: the viewer's choices (the view, the car followed, the music on or off) and the photo mode's past.
+    struct ReplayState;
+    struct ReplayKeyframe {
+        const sim::Session* session = nullptr; // (the race the world's state belongs to: a restart builds another)
+        std::shared_ptr<const RaceWorld::Saved> world;
+        std::shared_ptr<const ReplayState> screen;
+    };
+    // Keyframes are kept for a replay run again from its record (not behind a license test's page, nor a saved replay's recording run
+    // beside its states).
+    bool keeps_keyframes() const { return replaying_ && rerun_ && !page_replay_ && !behind_; }
+    void capture_keyframe();
+    bool restore_keyframe(const ReplayKeyframe& k);
+    void forget_keyframes() { keyframes_.reset(kKeyframeStride, kKeyframeEntries, kKeyframeBytes); }
+    // The keyframes a seek puts back (the engine's KeyframeSeekHost over them; capture_keyframe and restore_keyframe its save and
+    // restore).
+    gt3r::race::KeyframeStore<ReplayKeyframe>& keyframes() { return keyframes_; }
+    // A seek in flight: the picture shown before it held (frozen at `freeze`, the first frame it runs over) until it lands.
+    void hold_picture(bool held, bool freeze) { picture_held_ = held, picture_freeze_ = held && (picture_freeze_ || freeze); }
+    // A replay's step: a keyframe kept when one is due.
+    void keep_keyframe() {
+        if (keeps_keyframes() && keyframes_.should_capture(replay_step())) capture_keyframe();
+    }
+    // What the replay counts and shows of its laps now: each car's laps done and its lap times, the place, the display's lines.
+    u64 replay_count_hash() const {
+        u64 h = 1469598103934665603ull;
+        auto mix = [&](const void* p, size_t n) {
+            const unsigned char* b = static_cast<const unsigned char*>(p);
+            for (size_t i = 0; i < n; ++i) h = (h ^ b[i]) * 1099511628211ull;
+        };
+        for (size_t i = 0; i < replay_flow_.car_count(); ++i) {
+            const auto& c = replay_flow_.car(i);
+            mix(&c.laps_done, sizeof c.laps_done);
+            mix(&c.last_lap_ms, sizeof c.last_lap_ms);
+            mix(&c.best_lap_ms, sizeof c.best_lap_ms);
+            const int place = replay_flow_.place(i);
+            mix(&place, sizeof place);
+        }
+        mix(&event_steps_, sizeof event_steps_), mix(&split_steps_, sizeof split_steps_);
+        if (event_steps_ >= 0) mix(&event_lap_, sizeof event_lap_); // (shown only with its event)
+        mix(&event_gap_ms_, sizeof event_gap_ms_), mix(&event_gap_car_, sizeof event_gap_car_);
+        return h;
+    }
+    int replay_laps_done(size_t car) const { return car < replay_flow_.car_count() ? replay_flow_.car(car).laps_done : 0; }
+    // The cars shown now, every bit of their states.
+    u64 shown_hash() const {
+        u64 h = 1469598103934665603ull;
+        for (const race::CarState& c : shown()) {
+            const unsigned char* b = reinterpret_cast<const unsigned char*>(&c);
+            for (size_t i = 0; i < sizeof c; ++i) h = (h ^ b[i]) * 1099511628211ull;
+        }
+        return h;
     }
     // A replay's lap and section lines (✔ the original's replay in Display: "T2 0'53.364" with "+ 0'05.058" under it), as the race's.
     void step_replay_lines(const race::RaceFlow::Events& ev) {
@@ -2448,17 +2622,20 @@ public:
     bool replaying() const { return replaying_ && !page_replay_; } // (not the replay behind a license test's page)
     sim::Release release() const { return release_; } // the disc's release
     bool replay_done() const { return replay_done_; }
-    void stop_replay() { replaying_ = page_replay_ = false, replay_done_ = true; }
+    void stop_replay() { replaying_ = page_replay_ = false, replay_done_ = true, forget_keyframes(); }
 
     // A demonstration ("View a demo run", sim/ai/demo_driver.h): the race set up with the file's cars
     // (their equipment, places, gearboxes and aids) and car 0 given the recorded pad record at every
     // step from the race's first (the start's hold included) until the recording runs out, then the
     // demonstration ends; shown as a replay is (the course's cameras, the opening card and the logo,
     // no race display). False without a recording for `label`.
-    bool begin_demo(App& app, const std::string& label) {
-        demo_run_.reset(), page_demo_ = false;
+    bool begin_demo(App& app, const std::string& label, bool page = false) {
+        demo_run_.reset(), page_demo_ = page;
         Disc* disc = app.disc();
-        if (!disc) return false;
+        if (!disc) {
+            page_demo_ = false;
+            return false;
+        }
         try {
             const sim::Program program = sim::Program::load(*disc);
             std::string error;
@@ -2468,10 +2645,12 @@ public:
             }
             if (!demo_run_) {
                 LOG_WARN("Demonstration %s: %s", label.c_str(), error.c_str());
+                page_demo_ = false;
                 return false;
             }
         } catch (const std::exception& e) {
             LOG_WARN("Demonstration %s: %s", label.c_str(), e.what());
+            page_demo_ = false;
             return false;
         }
         enter_demo(false);
@@ -2572,6 +2751,8 @@ public:
         h.stepless = world_->stepless(shown_car);
         h.signs = replaying_ ? std::array<int, 3>{} : world_->signs(shown_car);
         h.throttle = me.throttle, h.brake = me.brake;
+        h.clutch_shown = clutch_shown_ && shown_car == 0 && !watched_ && !h.replay;
+        h.clutch = h.clutch_shown ? clutch_throw_ : 0.0f;
         h.fuel_on = world_->counts_fuel() && !world_->course().road().gtrw && shown_car == 0;
         h.fuel = replaying_ ? 1.0f : world_->fuel_share(shown_car);
         // The tire diagram: only in a race that wears its tires (the display's flag), each wheel in the color of its
@@ -2592,7 +2773,8 @@ public:
         h.trip_m = replaying_ ? 0 : distance_;
         h.odometer_m = world_->odometer(shown_car);
         h.lateral_g = replaying_ ? 0 : lateral_g_;
-        h.red_line = spec.red_line, h.rev_limit = spec.rev_limit;
+        h.red_line = spec.red_line, h.rev_dial = race::rev_dial_maximum(spec.rev_limit);
+        world_->car_rev_dial(shown_car, h.red_line, h.rev_dial); // (the car's own, as its set-up made them)
         // The speedometer's face by the car's top speed as the program estimates it (P +0xFD8).
         if (const float top = world_->car_top_speed(shown_car); top > 0) h.top_speed = top;
         // The driver's panel in the car's own views (in-car, roof, bumper); the chase views and the TV view show the small panel.
@@ -2669,7 +2851,7 @@ public:
         // A window of a line or message: full for `hold` seconds, then fading out.
         auto window = [](int steps, float hold, float fade) {
             const float t = float(steps) / 60;
-            return t < 0 ? 0.0f : t < hold ? 1.0f : std::max(0.0f, 1 - (t - hold) / fade);
+            return t < 0 ? 0.0f : t < hold ? 1.0f : fade > 0 ? std::max(0.0f, 1 - (t - hold) / fade) : 0.0f;
         };
         h.message.clear(), h.message_opacity = 0;
         // A replay's opening card (RaceDisplay::vf30 0x39BEC8): 0.1 s in, over 1 s each way, gone at 6.1 s; its display after it
@@ -2718,19 +2900,17 @@ public:
             // FINISH: 3.7 s and a fade of 0.3 s.
             h.message = hud.word("RaceFinish");
             h.message_opacity = window(flow_.steps_since_player_finish(), 3.7f, 0.3f);
-        } else if (const int left = flow_.hold_left(); flow_.holding() && left > 1) {
-            // The count (0x39D390): each whole second n left of the hold is written when n x 60 + 1
-            // steps are left, "%d" in the middle, shown 0.8 s with a fade of 0.15 s; 4 and more only
-            // while the display's fader is full (not in a standing start's opening).
-            const int n = (left + 58) / 60, at = n * 60 + 1;
-            if (n > 0 && at <= flow_.hold_total() && (n < 4 || (opening_display() >= 1 && !start_camera_.active()))) {
-                h.message = std::to_string(n);
-                h.message_opacity = window(at - left, 0.8f, n < 4 ? 0.15f : 0.0f);
-            }
-        } else if (const int s = flow_.steps_since_start(); s >= 0 && flow_.setup().start != race::StartType::None) {
-            // START at the start signal: 1.0 s and a fade of 0.15 s.
-            h.message = hud.word("RaceStart");
-            h.message_opacity = window(s, 1.0f, 0.15f);
+        } else {
+            // The count and START (0x39D390, 0x39E9B0) by the shown car's own release: the race's count and the car's own
+            // start count together (a mission's car can wait on after the race's count).
+            const int car_init = shown_car < car_start_initial_.size() ? car_start_initial_[shown_car] : 0;
+            const int since_start = shown_car == 0 && car_init > 0 ? player_start_steps_ : flow_.steps_since_start();
+            const race::CountdownMessage msg = race::countdown_message(flow_.hold_left() + int(world_->start_counter(shown_car)), flow_.hold_total() + car_init,
+                                                                       opening_display() >= 1 && !start_camera_.active(), since_start,
+                                                                       flow_.setup().start != race::StartType::None);
+            if (msg.start) h.message = hud.word("RaceStart");
+            else if (msg.seconds > 0) h.message = std::to_string(msg.seconds);
+            if (!h.message.empty()) h.message_opacity = window(msg.steps, msg.hold, msg.fade);
         }
         // The A-spec points: offered as the race begins (RaceDisplay::vf43: a moving start's 0.2 s in for 2 s; a standing one's
         // 0.5 s in for the hold less 3.5 s, 2 .. 5 s), taken at the finish (vf44: 1 s in for 2.7 s); each length ends with its
@@ -2768,8 +2948,9 @@ public:
                 h.status = hud.word(kPit[code - 4]);
                 h.status_opacity = 1;
             }
+        h.wrong_way = !replaying_ && !demo && !watched_ && wrong_way_;
         // The hybrid's panel layout (4) gives the status line no place (0x3A1970: its entry names the text line alone): none shown.
-        if (h.hybrid) h.status.clear(), h.status_opacity = 0, h.status_red = false;
+        if (h.hybrid) h.status.clear(), h.status_opacity = 0, h.status_red = false, h.wrong_way = false;
         h.event.clear(), h.event_opacity = 0, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1, h.event_gap_lead = false, h.event_notice = false;
         if (split_steps_ >= 0 && split_steps_ < 200 && (event_steps_ < 0 || event_steps_ >= 200)) {
             // "T1   0'27.247" for three seconds; the gap to the first car through that split this lap under it.
@@ -2868,6 +3049,8 @@ public:
 
     // The next view: the car's three, or with ours.
     void next_view() {
+        // Nothing while the opening shots run (a standing start's shots round the car, a rolling start's course cameras).
+        if (opening() || opening_tv()) return;
         // B-spec's Cross: the course's cameras or the car's own, its nose (0x374618).
         if (watched_) {
             mount_ = mount_ == kTvView ? race::DriveCamera::kInCar : kTvView;
@@ -2932,7 +3115,7 @@ public:
                 grade = race::correction_grade(env.grade_g.data(), env.grade_black, env.grade_white, env.saturation, 235), grade.on = true;
         }
         world_->set_grade(dive ? dive_.grade(grade) : grade);
-        world_->set_trail(dive && effect_settings_.trail ? std::min(dive_.trail(), 0.8f) : 0.0f);
+        world_->set_trail(dive && effect_settings_.use_ps2_trail() ? std::min(dive_.trail(), 0.8f) : 0.0f);
         std::span<const race::CarState> posed = shown();
         if (rock_ != 0 && !cars.empty()) { // (the camera editor's Body roll: the car rolled about its length)
             rocked_.assign(cars.begin(), cars.end());
@@ -2946,10 +3129,14 @@ public:
         race::ViewPose pose = current_pose(posed, look_back);
         // (A cut is shown at once: two shots of one trackside camera stand too close together for blend_poses to tell.)
         if (blend && !view_cut_ && start_prev_.active() == start_camera_.active()) pose = race::blend_poses(previous_pose(look_back), pose, blend_);
-        // A cut's dissolve: the last picture frozen at the cut, over the new one as it fades.
-        world_->set_dissolve(snapshot_, dissolve_total_ > 0 ? float(dissolve_left_) / float(dissolve_total_) : 0.0f, replaying_ || menu_scene_ || mount_ == kTvView || start_camera_.active() || dissolve_total_ > 0);
-        snapshot_ = false;
-        world_->set_cars_hidden(menu_scene_ && guide_ == 1);
+        // A cut's dissolve: the last picture frozen at the cut, over the new one as it fades. Its weight falls from 1 to 0 by the
+        // frame's time over the dissolve's seconds and the frozen picture is drawn at its square (RacePS2Base::vf108 0x342B28;
+        // Prologue's alike, 0x3810F8).
+        const float dissolve_weight = dissolve_total_ > 0 ? float(dissolve_left_) / float(dissolve_total_) : 0.0f;
+        // (A seek in flight: the picture before it, frozen, over the whole of the steps it passes through.)
+        if (picture_held_) world_->set_dissolve(picture_freeze_, 1.0f, true), picture_freeze_ = false;
+        else world_->set_dissolve(snapshot_, dissolve_weight * dissolve_weight, replaying_ || menu_scene_ || mount_ == kTvView || start_camera_.active() || opening_tv() || dissolve_total_ > 0), snapshot_ = false;
+        world_->set_cars_hidden(pose.cars_hidden);
         // The passes of the views the player does not drive in (the race's play mode 1 .. 4).
         race::EffectView fx;
         fx.replay = replaying_ || watched_ || demonstrating() || menu_scene_;
@@ -2963,7 +3150,7 @@ public:
         }
         // A license test's end: the picture fades out and in round its staff coming out (race +0xCF54); its replay's fades out
         // with it and ends there.
-        if (const float b = (replaying_ && !rerun_) || menu_scene_ ? 1.0f : world_->license_brightness(); b < 1)
+        if (const float b = demonstrating() || (replaying_ && !rerun_) || menu_scene_ ? 1.0f : world_->license_brightness(); b < 1)
             ui.fill(rect.x, rect.y, rect.w, rect.h, Color{0, 0, 0, u8(std::lround((1 - b) * 255))});
         if (net_) label_cars(cars, pose, rect);
         // The in-car view's rear-view mirror at the top (❓ its place, (190, 18) 259 x 63 of the
@@ -3086,7 +3273,7 @@ public:
         cones_met_ = world_->gadget_contacts(0); // (the cones move after the race's step: what they met is judged in the next)
         // A cone's contact is heard (kind 2, clash4) only while the test counts cones knocked down (the
         // rule block's +0x46 not 0: 0x350328 asks 0x35DF00).
-        if (r.pylons > 0 && s.cones > 0)
+        if (!page_demo_ && r.pylons > 0 && s.cones > 0)
             if (audio::RaceSound* sound = world_->sound()) sound->contact(0, 2, world_->gadget_impulse(0));
         if (judge_.step(s) != race::LicenseFail::None) {
             LOG_INFO("Drive: the test failed (kind %d: wall %.2f, car %.2f, cones %d, wheels off %d, pit %d) at %.3f s", int(judge_.fail()), double(s.wall_hit),
@@ -3119,6 +3306,9 @@ public:
     void end_test() {
         if (gt3_road_ || !is_license(setup_.sequence) || !flow_.player_finished() || run_ended_) return;
         run_ended_ = true;
+        // A demonstration's finish: its jingle (the license tests' display, 0x3BD330, posts 0x14 in mode 2: license_gold, coffee_goal).
+        if (demonstrating() && !page_demo_ && !license_failed_)
+            if (audio::RaceSound* sound = world_->sound()) sound->finish();
         const int mode = license_end_mode();
         LOG_INFO("Drive: the test's end: the car %s (mode %d)", mode == 1 ? "coasts down" : mode == 2 ? "brakes to a stop" : "drives on", mode);
         world_->finish_car(0, true, mode);
@@ -3197,13 +3387,9 @@ public:
     // down when it goes on, or under 3 km/h.
     void step_wrong_way(bool driven) {
         const race::CarState& c = world_->cars()[0];
-        const float half = world_->lap_length() * 0.5f, was = wrong_prev_, now = c.course_v;
-        wrong_prev_ = now;
-        if (was < 0 || flow_.holding()) return;
-        const bool back = was <= now ? now - was > half : was - now < half;
         const float v = std::sqrt(c.velocity.x * c.velocity.x + c.velocity.y * c.velocity.y + c.velocity.z * c.velocity.z);
-        if (!back || v < 0.8333333f) wrong_way_ = false;
-        else if (v > 1.3888888f && c.contact_kind == 0 && !driven && !flow_.player_finished() && !handing_over()) wrong_way_ = true;
+        race::step_wrong_way(wrong_way_, wrong_prev_, c.course_v, world_->lap_length(), v, c.contact_kind, flow_.holding(),
+                             driven || flow_.player_finished() || handing_over());
     }
     bool wrong_way() const { return wrong_way_; }
 
@@ -3287,6 +3473,9 @@ public:
                      double(tv_pose_.eye.y), double(tv_pose_.eye.z), double(car.position.x), double(car.position.z), double(tv_pose_.focus), double(tv_pose_.f_number),
                      tv_pose_.depth_of_field ? " dof" : "", tv_pose_.haze ? " haze" : "", replay_camera_.record() ? double(replay_camera_.record()->start) : -1.0);
     }
+    // The race's own dissolve, when a change of view brings no length of its own (+0xCF44, set by the race's constructors: 0.5 s;
+    // 1 s in the two players' race).
+    static constexpr float kRaceDissolveSeconds = 0.5f;
     void begin_dissolve(int steps) {
         if (steps <= 0) return;
         snapshot_ = true;
@@ -3332,7 +3521,7 @@ public:
         posed = posed || (start_camera_.active() && !(viewing() && view_.ride_on()) && start_camera_.pose(pose, &body, grid_place(f)));
         // A license test's staff at the stopping place: their own cameras (RaceLicense virtual 139, 0x4096F8); a test failed by
         // its rules: the camera circling the car.
-        if (!posed && !replaying_ && !menu_scene_) posed = world_->license_camera(pose, before_);
+        if (!posed && !replaying_ && !demonstrating() && !menu_scene_) posed = world_->license_camera(pose, before_);
         if (!posed && license_fail_view()) pose = fail_orbit_pose(me), posed = true;
         // The replay cameras' shot for the car; the chase view where the script has none.
         if (!posed && finish_view()) posed = finish_camera_.pose(RVec{me.position.x, me.position.y, me.position.z}, pose);
@@ -3821,6 +4010,9 @@ private:
     App* app_ = nullptr;
     Setup setup_;
     std::unique_ptr<RaceWorld> world_;
+    input::HShifter shifter_;
+    float clutch_throw_ = 0;
+    bool clutch_shown_ = false; // the player's clutch is bound, his gearbox manual and his car's clutch the pedal's
     std::vector<race::CarInput> inputs_;
     Disc* disc_ = nullptr;
     db::SpecDb* db_ = nullptr;
@@ -3895,6 +4087,9 @@ private:
     race::ResultBoard board_;
     float distance_ = 0, bspec_distance_ = 0;
     int shown_steps_ = 0; // since the run began, its hold included
+    std::vector<int> car_start_initial_; // each car's own start count at the run's start
+    int player_start_steps_ = -1;        // steps since the player's car was let go (-1 before)
+    bool player_was_held_ = false;       // the player's car still held: the race's count or its own
     int hand_over_step_ = -1; // the run's step of a free run's hand-over (its START), for its replay; -1 none
     bool built_ = false, last_race_ = false, license_sounded_ = false; // (the race's music: a series' last race, a test's result heard)
     bool replay_sounded_ = false; // a license test's result heard in its replay
@@ -3945,6 +4140,7 @@ private:
     std::string notice_;      // a line of the race's text on the event line (the photo pause's refusal)
     double notice_time_ = -1; // seconds it has been up
     bool replaying_ = false, replay_done_ = false, over_ = false, ran_ = false, menu_scene_ = false, watched_ = false;
+    bool start_recorded_ = false; // (the run's start a recent event)
     bool page_replay_ = false; // the replay runs behind a license test's page (stand)
     bool page_demo_ = false;   // the test's demonstration runs behind a license test's page (stand)
     std::string page_demo_label_;
@@ -3992,6 +4188,14 @@ private:
     bool guide_done_ = false;
     int preview_hold_ = 0;
     size_t replay_at_ = 0;
+    bool seeking_ = false; // a seek runs the replay's steps (nothing heard)
+    bool picture_held_ = false, picture_freeze_ = false; // hold_picture
+    // A replay's keyframes (keyframes()): every kKeyframeStride steps, at most kKeyframeEntries of them and kKeyframeBytes in all (past
+    // either the store keeps every other one, its stride doubled).
+    static constexpr u32 kKeyframeStride = gt3r::race::KeyframeStore<int>::kDefaultStride;
+    static constexpr size_t kKeyframeEntries = gt3r::race::KeyframeStore<int>::kDefaultMaxEntries;
+    static constexpr size_t kKeyframeBytes = gt3r::race::KeyframeStore<int>::kDefaultMaxBytes;
+    gt3r::race::KeyframeStore<ReplayKeyframe> keyframes_;
     int event_steps_ = -1, event_lap_ = 0, beeps_ = 0;
     int name_steps_ = -1; // B-spec's Select Car: steps since the display was set up for another car (its name on the strip)
     std::map<int, std::pair<s64, size_t>> lap_first_; // laps done -> the clock (ms) when the first car completed them, and that car
@@ -4074,6 +4278,55 @@ private:
     std::optional<int> own_view_; // the player's view before a B-spec run
     std::optional<int> before_tv_; // the view before tv_view
 };
+
+// A replay keyframe's part of the race's screen (Race::capture_keyframe).
+#define GT4R_REPLAY_STATE(X)                                                                                                          \
+    X(replay_at_) X(history_) X(pit_history_) X(rerun_more_) X(prev_cars_) X(replay_flow_) X(laps_seen_) X(lap_first_) X(lap_through_)  \
+    X(split_prev_) X(split_first_) X(split_through_) X(session_best_) X(event_steps_) X(event_lap_) X(split_steps_) X(lead_gap_steps_)  \
+    X(gap_line_steps_) X(license_line_ms_) X(machine_line_) X(machine_speed_) X(event_gap_ms_) X(event_gap_car_) X(event_to_best_)     \
+    X(split_index_) X(split_ms_) X(split_timed_) X(split_gap_ms_) X(split_gap_car_) X(split_to_best_) X(lead_gap_ms_) X(lead_gap_car_) \
+    X(gear_shown_) X(gear_flash_) X(camera_) X(camera_prev_) X(start_camera_) X(start_prev_) X(replay_camera_) X(tv_pose_) X(tv_prev_)  \
+    X(tv_valid_) X(tv_prev_valid_) X(view_cut_) X(dive_) X(dive_clock_) X(dive_asked_) X(music_time_) X(music_before_) X(view_time_)   \
+    X(mode_time_) X(name_time_) X(mode_word_) X(snapshot_) X(dissolve_total_) X(dissolve_left_) X(replay_sounded_) X(ghost_prev_)       \
+    X(ghost_now_) X(fail_orbit_deg_) X(fail_orbit_prev_)
+struct Race::ReplayState {
+#define GT4R_REPLAY_MEMBER(m) std::remove_cvref_t<decltype(Race::m)> m;
+    GT4R_REPLAY_STATE(GT4R_REPLAY_MEMBER)
+#undef GT4R_REPLAY_MEMBER
+};
+
+void Race::capture_keyframe() {
+    if (!keeps_keyframes()) return;
+    ReplayKeyframe k;
+    k.session = world_->session();
+    k.world = world_->save_state();
+    if (!k.world) return;
+    auto st = std::make_shared<ReplayState>();
+#define GT4R_REPLAY_SAVE(m) st->m = m;
+    GT4R_REPLAY_STATE(GT4R_REPLAY_SAVE)
+#undef GT4R_REPLAY_SAVE
+    const size_t bytes = RaceWorld::saved_bytes(*k.world) + sizeof(ReplayState) + (replay_flow_.car_count() * sizeof(race::CarState) + sizeof(u8)) * (history_.kept.size() + 1);
+    k.screen = std::move(st);
+    const u32 stride_before = keyframes_.stride();
+    const u32 frame = replay_step();
+    keyframes_.put(frame, std::move(k), bytes);
+    if (keyframes_.size() == 1 || keyframes_.size() % 20 == 0 || keyframes_.stride() != stride_before)
+        LOG_INFO("Drive: replay keyframe at step %u, %.2f MiB; %zu keyframes, %.1f MiB in all (every %u steps, at most %.0f MiB)", frame,
+                 double(bytes) / 1048576.0, keyframes_.size(), double(keyframes_.bytes()) / 1048576.0, keyframes_.stride(),
+                 double(keyframes_.max_bytes()) / 1048576.0);
+}
+
+bool Race::restore_keyframe(const ReplayKeyframe& k) {
+    if (!keeps_keyframes() || !k.world || !k.screen || k.session != world_->session() || !world_->load_state(*k.world)) return false;
+    const ReplayState& st = *k.screen;
+#define GT4R_REPLAY_LOAD(m) m = st.m;
+    GT4R_REPLAY_STATE(GT4R_REPLAY_LOAD)
+#undef GT4R_REPLAY_LOAD
+    replay_done_ = false;
+    shown_past_.clear(); // (the photo mode's past starts again from here)
+    return true;
+}
+#undef GT4R_REPLAY_STATE
 
 class RaceScreen : public Screen {
 public:
@@ -4193,12 +4446,8 @@ public:
         // at the program's speed, else a standing start whose hold the event's row gives (start).
         if (!setup_.start_given && !setup_.sequence.empty()) setup_.course_start = true;
         apply_course_start(app, setup_, setup_.course_start);
-        // A mod event's race that asks for its own start (db::ModRaceRules): a standing start from the grid, or a rolling one at
-        // the course's speed (the program's 80 km/h, 400 m, 20 m where the course has none).
         if (setup_.course_start && menus_)
-            if (db::SpecDb* sdb = app.db())
-                if (const db::ModRaceRules* m = sdb->mod_events().rules(sequence_ == "championship" ? championship_race() : setup_.race); m && m->start >= 0)
-                    setup_.start = m->start ? race::StartType::Rolling : race::StartType::Ten;
+            apply_mod_start(app, setup_, sequence_ == "championship" ? championship_race() : setup_.race);
         // The photo drive's race has no number of laps: its display shows the lap alone (✔ the original's GT mode photo drive at
         // Tsukuba: "Lap 1", the position, the lap clock, the best and last lap), and no count ends it.
         if (setup_.sequence == "photo_drive") setup_.laps = 0;
@@ -4456,6 +4705,9 @@ public:
         if (render_end_ns_) outside_ns_ = SDL_GetTicksNS() - render_end_ns_;
         const MenuInput& m = app.menu();
         if (editor_) return update_camera_editor(app, dt);
+        // (a race that can come to the results page: not the menus' scene, a demonstration or a replay; results_shown's)
+        if (race_ && !results_asked_ && app.vfs() && !race_->menu_scene() && !race_->replaying() && !race_->demonstrating() && !demo_ && !saved_replay_)
+            results_asked_ = true, read_results_ahead(app);
         if (race_) {
             const auto word = [&](const char* key, const char* otherwise) { return gt3r::to_lower(app.config().get("cameras", key).value_or(otherwise)); };
             race_->set_view_options(word("race_views", "original") == "all", word("in_car_shake", "on") != "off");
@@ -4511,18 +4763,19 @@ public:
         if (race_->viewing() && !paused_ && !results_shown()) {
             if (m.pressed(PadButton::Select) && !race_->replay_done() && photo_pause_here() && !replay_paused_) return open_photo(app);
             // (SimplePause::vf4 0x3C3A90: Select or cancel ends it)
-            if ((m.pressed(PadButton::Select) || (replay_paused_ && m.pressed(PadButton::Triangle))) && !race_->replay_done()) {
-                replay_paused_ = !replay_paused_;
-                race_->pause_sound(replay_paused_);
-            }
+            if ((m.pressed(PadButton::Select) || (replay_paused_ && m.pressed(PadButton::Triangle))) && !race_->replay_done())
+                set_replay_held(!replay_paused_);
             if (replay_paused_ && (m.pressed(PadButton::R3) || free_photo_hint_tapped(app)) && free_photo_allowed()) return open_free_photo(app);
-            if (replay_paused_) return;
+            if (scrub_check_due()) return scrub_check();
+            if (replay_paused_ || scrubber_.seek().active()) return update_scrub(app, m, dt);
+            scrubber_.transport().tick_ui(dt);
+            scrub_preset();
             race::ReplayPad pad;
             const int v = m.pressed(PadButton::Up) ? -1 : m.pressed(PadButton::Down) ? 1 : 0;
             pad.up = v < 0, pad.down = v > 0;
             pad.cross = m.pressed(PadButton::Cross), pad.square = m.pressed(PadButton::Square), pad.circle = m.pressed(PadButton::Circle);
             pad.l1 = m.pressed(PadButton::L1), pad.r1 = m.pressed(PadButton::R1), pad.l2 = m.pressed(PadButton::L2), pad.r2 = m.pressed(PadButton::R2);
-            pad.l3 = m.pressed(PadButton::L3);
+            pad.l3 = m.pressed(PadButton::L3) && scrubber_.transport().normal_speed(); // (at another speed of ours L3 does nothing)
             pad.left_held = m.held(PadButton::Left), pad.right_held = m.held(PadButton::Right), pad.triangle_held = m.held(PadButton::Triangle);
             race_->view_input(pad);
         } else {
@@ -4538,8 +4791,8 @@ public:
             return finish_run(app);
         }
         // A license test's run ended with a time: its staff come out, passed or not (0x3BC6E0 → 0x409138; a run failed by the rules
-        // has no result and brings no one out).
-        if (is_license(sequence_) && !prologue_hud_ && !race_->replaying() && race_->flow().player_finished() && !race_->license_failed())
+        // has no result and brings no one out; nor does a demonstration, which has no result either).
+        if (is_license(sequence_) && !prologue_hud_ && !race_->replaying() && !race_->demonstrating() && race_->flow().player_finished() && !race_->license_failed())
             race_->world().license_result(prize_level() < 3);
         // A replay: Start ends it; the title's time-out's any button, and the time-out with it (0x10BBB0's end code 2).
         if (race_->replaying()) {
@@ -4648,9 +4901,8 @@ public:
         const auto [views, menu_buttons] = read_controls(app, pit_menu);
         const bool mine = !race_->watched() && !race_->replaying();
         if (mine ? (views & input::RaceInput::kPlayView) != 0 && !race_->viewing() : !race_->watched() && !race_->viewing() && (m.pressed(PadButton::R1) || m.pressed(PadButton::Select))) {
-            race_->next_view();
-            // (shown once the opening shots end, when the view changes during them)
-            LOG_INFO("Drive: the view now %d%s%s", race_->mount(), app.touch_camera() ? " (the on-screen CAM)" : "", race_->opening_tv() ? ", the opening shots on" : "");
+            race_->next_view(); // (nothing during the opening shots)
+            LOG_INFO("Drive: the view now %d%s%s", race_->mount(), app.touch_camera() ? " (the on-screen CAM)" : "", race_->opening() || race_->opening_tv() ? ", unchanged under the opening shots" : "");
         }
         if (playing()) {
             // (the player's pad or wheel unplugged: the race waits)
@@ -4707,13 +4959,21 @@ public:
         if (filmed) due = 1;
         for (int n = 0; n < due; ++n) {
             // (the Race Monitor up: its speed's steps a frame, RaceBase::vf74 0x389A48 with vf30's scale from 0x3D8B00)
-            const int steps = race_->viewing() ? race_->view().speed() : monitor_ && race_->watched() && !race_->replaying() ? monitor_speed_ : 1;
+            int steps = race_->viewing() ? race_->view().speed() : monitor_ && race_->watched() && !race_->replaying() ? monitor_speed_ : 1;
+            if (scrub_speed_applies()) { // (ours: the replay at 1/4x .. 4x, the original's x4 set aside meanwhile)
+                scrub_steps_ += scrubber_.transport().speed();
+                steps = int(scrub_steps_);
+                scrub_steps_ -= steps;
+            }
             for (int k = steps; k-- > 0;) race_->step(player_input_, setup_.auto_drive || spectator_ || (setup_.auto_after > 0 && race_->run_steps() >= size_t(setup_.auto_after)));
             if (const sim::Session* session = race_->world().session(); session && playing()) feedback_.step(input::car_feel(*session, 0), float(kStep));
         }
         if (playing()) feedback_.frame(app.input(), 0, input::FeedbackOptions::from(controllers_.port[0], wheel_.wheel), dt);
         else feedback_.stop(app.input(), 0);
-        race_->set_blend(filmed ? 1.0f : online_ ? online_->alpha() : float(clock_ / kStep));
+        float blend = filmed ? 1.0f : online_ ? online_->alpha() : float(clock_ / kStep);
+        if (scrub_speed_applies() && scrubber_.transport().speed() < 1)
+            blend = std::min(1.0f, float(scrub_steps_ + clock_ / kStep * scrubber_.transport().speed()));
+        race_->set_blend(blend);
         step_ns_ += SDL_GetTicksNS() - t0;
     }
 
@@ -4771,6 +5031,7 @@ public:
             draw_lists(ui);
             return;
         }
+        race_->hold_picture(scrubber_.picture_held(), scrubber_.take_freeze()); // (a seek in flight: the picture before it)
         const Uint64 t0 = SDL_GetTicksNS();
         if (free_photo_) {
             free_photo_->render(app, ui, {0, 0, ui.width(), float(Ui::kHeight)});
@@ -4900,25 +5161,27 @@ public:
         result_rows_up_ = false;
         if (results_shown()) {
             if (result_ && hud_) {
-                // The rows' car icons (_EXT_CARICON<row + 1>) over the page.
-                std::vector<RaceHud::MovieExternal> ext;
-                hud_->draw_movie(license_page() && license_movie_ ? *license_movie_ : *result_movie_, *result_, &ext);
-                std::vector<RaceWorld::Icon> icons;
+                // The rows' car icons (_EXT_CARICON<row + 1>) and the license trophies at their place among the movie's
+                // layers: the movie's fade-out covers them.
                 const auto& rows = race_->board().rows();
                 if (license_page()) inset_shown_ = false;
-                for (const RaceHud::MovieExternal& e : ext) {
-                    if (e.name == "screen" || e.name == "_EXT") inset_ = e, inset_shown_ = true; // the license page's live inset
-                    if (e.name == "TropyPanel" && license_page()) draw_trophy(app, ui, e);
-                    if (e.name == "BRONZ" && license_page() && prologue_license_) draw_trophy(app, ui, e);
-                    if (e.name.rfind("_EXT_CARICON", 0) == 0) {
-                        if (e.opacity > 0) result_rows_up_ = true;
-                        int row = std::atoi(e.name.c_str() + 12) - 1;
-                        // (a points page's row: the car whose name it shows)
-                        if (points_phase_ >= 2 && row >= 0 && size_t(row) < ranking_shown_.size()) row = int(ranking_shown_[size_t(row)]);
-                        if (row >= 0 && size_t(row) < rows.size() && rows[size_t(row)].car >= 0) icons.push_back({size_t(rows[size_t(row)].car), e.x, e.y, e.opacity});
-                    }
-                }
-                race_->draw_icons(ui, RaceHud::canvas(), icons);
+                hud_->draw_movie(license_page() && license_movie_ ? *license_movie_ : *result_movie_, *result_, nullptr,
+                                 [&](std::span<const RaceHud::MovieExternal> ext) {
+                                     std::vector<RaceWorld::Icon> icons;
+                                     for (const RaceHud::MovieExternal& e : ext) {
+                                         if (e.name == "screen" || e.name == "_EXT") inset_ = e, inset_shown_ = true; // the license page's live inset
+                                         if (e.name == "TropyPanel" && license_page()) draw_trophy(app, ui, e);
+                                         if (e.name == "BRONZ" && license_page() && prologue_license_) draw_trophy(app, ui, e);
+                                         if (e.name.rfind("_EXT_CARICON", 0) == 0) {
+                                             if (e.opacity > 0) result_rows_up_ = true;
+                                             int row = std::atoi(e.name.c_str() + 12) - 1;
+                                             // (a points page's row: the car whose name it shows)
+                                             if (points_phase_ >= 2 && row >= 0 && size_t(row) < ranking_shown_.size()) row = int(ranking_shown_[size_t(row)]);
+                                             if (row >= 0 && size_t(row) < rows.size() && rows[size_t(row)].car >= 0) icons.push_back({size_t(rows[size_t(row)].car), e.x, e.y, e.opacity});
+                                         }
+                                     }
+                                     race_->draw_icons(ui, RaceHud::canvas(), icons);
+                                 });
             }
             // The plain page only where the disc has no results movie: the frame the car finishes in, its movie is not open
             // yet (the next update opens it), and nothing is drawn in its place.
@@ -5016,6 +5279,7 @@ public:
             draw_song(app, ui, false);
         }
         if (!paused_ && replay_paused_ && free_photo_allowed()) draw_free_photo_hint(app, ui); // (a replay held still)
+        if (!paused_) draw_scrub(ui);
         // Frame times: the work of this frame, and the time from the last frame to this one.
         const Uint64 now = SDL_GetTicksNS();
         const double work = double(now - t0 + step_ns_) / 1e6;
@@ -5213,8 +5477,11 @@ private:
             show(bar + ".GRID", true);
             const size_t car = order[size_t(r - 1)];
             text(bar + ".NAME", race_->car_short_name(car));
+            const s64 last = f.car(car).last_lap_ms;
             const s64 best = f.car(car).best_lap_ms;
-            text(bar + ".TIME", best > 0 ? race::format_lap_time(best) : "--'--.---");
+            // BARn.TIME shows the car's latest completed lap time (0x3DAA9C: entry +0x11DC),
+            // while BARn.BEST shows the car's best lap time (0x3DAD04: 0x35E3F0).
+            text(bar + ".TIME", last > 0 ? race::format_lap_time(last) : "--'--.---");
             const s64 gap = race_->gap_ms(car);
             text(bar + ".DIFF", r == 1 || gap < 0 ? "" : race::format_lap_time(gap));
             m.call(bar + ".GRID", "gotoAndStop", {V::number(letter(car))});
@@ -5451,6 +5718,128 @@ private:
     // Where it opens from: "R3 photo mode" at the top's middle (clear of the race display's corners and its time). It is a button
     // too: a tap or a click on it opens the photo mode (a touch screen has no R3). On a touch screen it reads "Photo mode", a
     // finger's height, just below the on-screen controls at the top's middle (L1, SEL, START, R1).
+    // ---- Replay scrubbing: the engine's (app/replay_scrubber.h); the race gives its keyframes and their save and restore ----
+    bool scrub_possible() const { return race_ && race_->viewing() && race_->replaying() && race_->scrub_possible() && !online_; }
+    bool scrub_speed_applies() const { return scrub_possible() && !replay_paused_ && !scrubber_.transport().normal_speed(); }
+    // The replay's side of a seek (the engine's KeyframeSeekHost: the latest keyframe at or before the target put back, then steps).
+    struct ScrubGame {
+        Race& r;
+        u32 frame() const { return r.replay_step(); }
+        bool step() { return r.seek_step(); }
+        void capture() { r.capture_keyframe(); }
+        bool restore(const Race::ReplayKeyframe& k) { return r.restore_keyframe(k); }
+        void restart() { r.seek_restart(); }
+    };
+    using ScrubHost = gt3r::race::KeyframeSeekHost<Race::ReplayKeyframe, ScrubGame>;
+    // The pad's buttons in the line's prompts: Circle the speed; Select (the game's own line under the bar) plays on.
+    static gt3r::ReplayScrubPrompts scrub_prompts() {
+        gt3r::ReplayScrubPrompts p;
+        p.speed = "{Circle}";
+        return p;
+    }
+    // While the replay is held still (or a seek runs): the scrub buttons, the timeline's pointer, the seek's share of this frame.
+    void update_scrub(App& app, const MenuInput& m, double dt) {
+        if (!scrub_possible()) return;
+        gt3r::race::ReplayTransport& transport = scrubber_.transport();
+        transport.tick_ui(dt);
+        scrubber_.timeline().tick(float(dt));
+        scrub_preset();
+        transport.set_paused(replay_paused_);
+        gt3r::race::ReplayScrubPad p;
+        p.speed = m.pressed(PadButton::Circle);
+        p.back = m.held(PadButton::L2), p.fwd = m.held(PadButton::R2);
+        p.back_pressed = m.pressed(PadButton::L2), p.fwd_pressed = m.pressed(PadButton::R2);
+        p.jump_back = m.pressed(PadButton::L1), p.jump_fwd = m.pressed(PadButton::R1);
+        if (scrubber_.update(p, app.pointer(), race_->replay_step(), race_->replay_last_step(), dt)) set_replay_held(!replay_paused_);
+        if (scrubber_.seek().active()) {
+            ScrubGame game{*race_};
+            ScrubHost host{game, race_->keyframes()};
+            scrubber_.run(host);
+            race_->set_blend(1.0f);
+        }
+    }
+    void set_replay_held(bool held) {
+        if (held && !replay_paused_) scrubber_.timeline().close(); // (held still: the line alone)
+        replay_paused_ = held;
+        race_->pause_sound(replay_paused_ || !scrubber_.transport().normal_speed());
+    }
+    // The timeline while the replay is held still or a seek runs; the speed's tag while it plays at another speed than 1x.
+    void draw_scrub(Ui& ui) {
+        const gt3r::race::ReplayTransport& transport = scrubber_.transport();
+        gt3r::ReplayTimeline& timeline = scrubber_.timeline();
+        const bool held = replay_paused_ || scrubber_.seek().active();
+        if (!scrub_possible() || (!held && transport.normal_speed())) return timeline.forget();
+        // (the sound held while the replay plays at another speed; heard again at 1x)
+        if (!held && scrub_quiet_ != !transport.normal_speed()) scrub_quiet_ = !transport.normal_speed(), race_->pause_sound(scrub_quiet_);
+        if (!held) {
+            timeline.forget();
+            return timeline.draw_speed(ui, transport.speed_label());
+        }
+        gt3r::ReplayTimelineView v = scrubber_.view(race_->replay_step(), race_->replay_last_step(), 60.0, scrub_prompts());
+        v.paused = true; // (Select's own "resume" line, the game's, is under the bar: the bar stands above it)
+        v.width = 270.0f; // (the replay's logo at the foot on the right stays clear)
+        const gt3r::UiRect safe = ui.safe();
+        gt3r::UiRect above = safe;
+        above.h = std::max(0.0f, std::min(safe.bottom(), ui.height() * 0.925f) - safe.y);
+        const bool touch = ui.touch();
+        ui.set_layout(ui.width(), ui.height(), above, touch || scrubber_.preset_touch());
+        timeline.draw(ui, v);
+        ui.set_layout(ui.width(), ui.height(), safe, touch);
+    }
+    // Screenshots: the scrub= preset's actions at their frames of the replay.
+    void scrub_preset() {
+        if (!scrub_possible()) return;
+        if (const std::optional<bool> held = scrubber_.preset(setup_.scrub, race_->replay_last_step())) set_replay_held(*held);
+    }
+    // `scrub_check=1`: the replay played through unseen (each step's cars and count kept), then seeks back and on, each checked
+    // against it; a log line gives the first seek apart or that every one is equal.
+    bool scrub_check_due() const { return setup_.scrub_check && !scrub_checked_ && scrub_possible(); }
+    void scrub_check() {
+        scrub_checked_ = true;
+        const auto t0 = std::chrono::steady_clock::now();
+        const u32 last = race_->replay_last_step();
+        std::vector<std::pair<u64, u64>> want;
+        want.reserve(last + 1);
+        ScrubGame game{*race_};
+        ScrubHost host{game, race_->keyframes()};
+        host.restore_for(0);
+        want.emplace_back(race_->shown_hash(), race_->replay_count_hash());
+        while (race_->replay_step() < last && host.step()) want.emplace_back(race_->shown_hash(), race_->replay_count_hash());
+        const double through_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const int end_laps = race_->replay_laps_done(0);
+        if (want.size() != size_t(last) + 1) {
+            LOG_WARN("Drive: replay seek check: the replay ran %zu of its %u steps", want.size(), last + 1);
+            return;
+        }
+        const u32 targets[] = {last - std::min<u32>(last, 10), last / 3, 5, last / 2, last * 2 / 3, last * 2 / 3 - 1, 0, last, last / 4};
+        size_t n = 0;
+        std::string times;
+        for (const u32 t : targets) {
+            const auto s0 = std::chrono::steady_clock::now();
+            gt3r::race::ReplaySeek seek;
+            seek.request(t);
+            gt3r::race::ReplaySeek::Result r;
+            do r = seek.run(host, 1.0);
+            while (r == gt3r::race::ReplaySeek::Result::Working);
+            char ms[48];
+            std::snprintf(ms, sizeof ms, "%s%u %.0f ms", times.empty() ? "" : ", ", t,
+                          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s0).count());
+            times += ms;
+            const u32 at = race_->replay_step();
+            const std::pair<u64, u64> got{race_->shown_hash(), race_->replay_count_hash()};
+            ++n;
+            if (at != t || got != want[t]) {
+                LOG_WARN("Drive: replay seek check: the seek to step %u of %u is apart (at %u, cars %s, laps %s)", t, last, at,
+                         got.first == want[t].first ? "equal" : "apart", got.second == want[t].second ? "equal" : "apart");
+                return;
+            }
+        }
+        LOG_INFO("Drive: replay seek check: %zu seeks back and on in %u steps (%.1f s through; the first car's laps at the end %d), every "
+                 "car's state and the laps, places and lap times equal to the replay played through",
+                 n, last + 1, through_s, end_laps);
+        LOG_INFO("Drive: replay seek check: each seek's steps (to step, time): %s", times.c_str());
+    }
+
     void draw_free_photo_hint(const App& app, Ui& ui) const {
         const bool touch = app.touch_ui();
         const std::string hint = touch ? std::string("Photo mode") : Ui::expand_prompts("{R3} photo mode");
@@ -6268,6 +6657,7 @@ private:
             // The test's recorded run (the event's label names its file), else the computer drives.
             const std::string code = license_code();
             quick_ = false, spectator_ = false, demo_ = true, reported_ = false, clock_ = 0;
+            if (menus_) race_->set_sound_options(menus_->game().options);
             if (!race_->begin_demo(app, code)) start_run(true, true);
         } else if (command == "COMMAND_REPLAY" && race_->has_run()) {
             quick_ = false;
@@ -6442,6 +6832,7 @@ private:
         // The next race's laps: its own row's. They stay out of the menus' request, whose laps are the scripts' (none in
         // Gran Turismo mode): a later event's race takes its own row's laps, not this race's.
         int laps = 0;
+        std::optional<db::RaceEvent> next_event;
         if (sequence_ == "championship") {
             if (g.series.race_count <= 0 || g.series.races_run >= g.series.race_count) return false;
             // The series' next race (the series' label with the race's number): its course and laps.
@@ -6449,10 +6840,10 @@ private:
             if (!sdb) return false;
             gt3r::Vfs* vfs = app.vfs();
             const db::RaceEvents events(*sdb, [vfs](const std::string& path) { return vfs->read(path); });
-            const std::optional<db::RaceEvent> e = events.event(championship_race());
-            if (!e || e->course.empty()) return false;
-            q.course = e->course;
-            laps = e->laps;
+            next_event = events.event(championship_race());
+            if (!next_event || next_event->course.empty()) return false;
+            q.course = next_event->course;
+            laps = next_event->laps;
         } else if (sequence_ == "license") {
             if (!menu::next_license_request(*menus_, q)) {
                 LOG_WARN("Drive: no test after %s: the sequence ends", q.race.c_str());
@@ -6490,9 +6881,14 @@ private:
         }
         if (sequence_ == "championship") { // the start places from the second race on (0x3EE9F8); the entries keep their numbers
             setup_.grid_slots = g.series.races_run >= 1 ? menu::championship_grid_places(*menus_, grid_entries()) : std::vector<int>{};
+            if (next_event) {
+                setup_.event_row = next_event->bytes;
+                setup_.pace = sim::ai::pace_for(*next_event);
+            }
         }
         if (!app.vfs()->exists("crs/" + setup_.course) && setup_.course.rfind("r_", 0) == 0) setup_.course = setup_.course.substr(2);
         apply_course_start(app, setup_, true);
+        if (sequence_ == "championship") apply_mod_start(app, setup_, championship_race());
         result_.reset(), result_tried_ = false, reported_ = false;
         hud_.reset(), race_.reset();
         start(app);
@@ -6703,11 +7099,7 @@ private:
 
     std::string championship_race() const {
         const menu::GameState& g = menus_->game();
-        const std::string& label = g.race.race;
-        if (label.size() < 2) return label;
-        char n[8];
-        std::snprintf(n, sizeof n, "%02d", std::clamp(g.series.races_run + 1, 1, 99));
-        return label.substr(0, label.size() - 2) + n;
+        return race::championship_race_code(g.race.race, g.series.races_run + 1);
     }
 
     // The test's title: "License B-1" from its race code (usl0b0001 or l0b0001: a region's two letters, 'l', '0' or
@@ -6809,11 +7201,31 @@ private:
 
     // The results movie (menu/common/result.strb) with the race's rows: its callbacks answer from the
     // race's results (docs/formats/strobe.md "The results movie").
+    // The paths here, the reading on a thread (ResultMovies).
+    std::vector<std::string> license_result_paths(App& app) const {
+        if (!is_license(sequence_)) return {};
+        std::string chosen;
+        if (const auto l = setup_.options.find("language"); l != setup_.options.end())
+            if (const std::string* code = std::get_if<std::string>(&l->second)) chosen = *code;
+        return race::license_results_paths(chosen, app.disc() ? app.disc()->info().language : std::string(), app.db() && app.db()->prologue());
+    }
+    void read_results_ahead(App& app) {
+        results_read_ = std::async(std::launch::async, [vfs = app.vfs(), result = race_movie(app, "result.strb"), license = license_result_paths(app)] {
+            return read_result_movies(*vfs, result, license);
+        });
+    }
+
     void open_results(App& app) {
         result_tried_ = true, result_exit_ = false, points_phase_ = 0, ranking_shown_.clear();
         trophy_kind_ = -1, inset_shown_ = true;
         entered_name_.clear();
-        if (!result_movie_) {
+        const bool ahead = results_read_.valid();
+        if (ahead) { // (read while the race ran: waited for here only if it is still reading)
+            const ResultMovies read = results_read_.get();
+            if (!result_movie_) result_movie_ = read.result;
+            if (!license_movie_ && read.license) license_movie_ = read.license, prologue_license_ = app.db() && app.db()->prologue();
+        }
+        if (!result_movie_ && !ahead) {
             try {
                 for (const std::string& path : race_movie(app, "result.strb"))
                     if (const std::optional<Bytes> file = app.vfs()->read(path); file && race::StrobeMovie::is_movie(*file)) {
@@ -6824,7 +7236,7 @@ private:
                 LOG_WARN("Results: %s", e.what());
             }
         }
-        if (is_license(sequence_) && !license_movie_) {
+        if (is_license(sequence_) && !license_movie_ && !ahead) {
             std::string chosen;
             if (const auto l = setup_.options.find("language"); l != setup_.options.end())
                 if (const std::string* code = std::get_if<std::string>(&l->second)) chosen = *code;
@@ -7061,6 +7473,12 @@ private:
                 std::erase_if(setup_.custom_cameras, [](const gt3r::race::CustomCamera& c) { return !c.enabled; });
             }
             race_ = std::make_unique<Race>(app, setup_, cars_);
+            { // a recent event: the kind of run (the Discord status's words), its course and the player's car
+                net::RacePresence r;
+                r.sequence = sequence_.empty() ? setup_.sequence : sequence_;
+                r.online = setup_.online != nullptr, r.replay = saved_replay_, r.demonstration = demo_ || race_->demonstrating();
+                gt3r::flight_recorder::record("race", "load %s: %s / %s", net::race_kind(r).c_str(), setup_.course.c_str(), race_->world().car_label(0).c_str());
+            }
             remember_editor_scene(app);
             if (setup_.online) {
                 online_ = std::make_unique<net::NetRace>(gt3r::net::online(), *setup_.online);
@@ -7197,6 +7615,7 @@ private:
         e.onboard = race_->car_view() && !race_->opening() && !h.replay; // (Prologue: the car's own views)
         const race::CarState& me = race_->player();
         e.accelerator = me.throttle, e.brake = me.brake, e.pedals = race_->viewing() && race_->view().pedals();
+        e.clutch_shown = !h.replay && h.clutch_shown, e.clutch = h.clutch;
         if (!h.replay) {
             e.wrong_way = race_->wrong_way();
             e.auto_drive = race_->handing_over();
@@ -7239,6 +7658,17 @@ private:
     bool touch_look_ = false; // a finger on the on-screen controls' open screen looks around (read_controls)
     bool attract_ = false; // a recorded race the title's time-out plays (RaceStart::attract)
     bool replay_paused_ = false; // a replay held still (Select)
+    // Replay scrubbing (the engine's app/replay_scrubber.h): while a replay is held still, L2 / R2 a step back / on, L1 10 s back,
+    // R1 5 s on, Circle the speed, the timeline's pointer and buttons. A seek runs a share each frame; its progress shows once it has
+    // run a moment, and the picture before it stays meanwhile.
+    gt3r::ReplayScrubber scrubber_ = [] {
+        gt3r::ReplayScrubber s;
+        s.set_options({.short_labels = true}); // (the line 270 wide)
+        return s;
+    }();
+    double scrub_steps_ = 0;   // the speed's part of a step carried to the next frame
+    bool scrub_quiet_ = false; // the replay's sound held for the speed
+    bool scrub_checked_ = false;
     std::unique_ptr<RacePhotoPause> photo_; // the photo pause (Select in the Replay Theater and the photo drive)
     mutable gt3r::UiRect free_photo_hint_; // where its hint was drawn this frame (none: not shown)
     std::unique_ptr<RaceFreePhoto> free_photo_; // ours: the free photo mode (R3 from a held replay, the photo pause, the race's pause)
@@ -7288,6 +7718,8 @@ private:
     int last_can_replay_ = 0;
     bool quick_tune_filled_ = false; // the Quick Tune's values filled for this sequence (fill_quick_tune)
     std::shared_ptr<const race::StrobeMovie> result_movie_;
+    std::future<ResultMovies> results_read_; // the results movies being read ahead (read_results_ahead)
+    bool results_asked_ = false;
     std::unique_ptr<race::StrobePlayer> result_;
     bool result_tried_ = false, result_exit_ = false;
     int points_phase_ = 0; // a championship's results movie: 0 the times, 1 Drivers Point, 2 the points added, 3 Point Ranking

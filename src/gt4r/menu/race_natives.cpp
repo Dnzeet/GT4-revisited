@@ -193,7 +193,13 @@ void install_race_natives(Runtime& rt, script::Module& menu) {
                 });
                 continue;
             }
-            o->property(n, [work, n] { return number(work().get(n)); }, [work, n](const Value& v) {
+            o->property(n, [work, n] {
+                const s32 val = work().get(n);
+                // The disc's quick-* .mproject pages (e.g. quick-share/icon.ad) only have 6 grid icon widgets (0..5).
+                if (n == "numberOfEntries") return number(std::min<s32>(val, 6));
+                if (n == "playerGridNumber") return number(std::clamp<s32>(val, 0, 5));
+                return number(val);
+            }, [work, n](const Value& v) {
                 work().set(n, v.kind == Kind::Int ? v.i : v.kind == Kind::Float ? s32(v.f) : s32(v.truthy()));
             });
         }

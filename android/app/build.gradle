@@ -100,6 +100,16 @@ android {
     // unsigned; debug builds use the local debug key.
     def keystore = System.getenv('GT4R_KEYSTORE')
     signingConfigs {
+        // Ours: debug builds are signed with one fixed key (gt4r-debug.p12; it is in the repository on purpose and only keeps a
+        // debug APK installable over the last one). Without it every CI run makes a new debug key, and Android will not update
+        // an app whose signing key changed ("App not installed").
+        debug {
+            storeFile file('gt4r-debug.p12')
+            storeType 'pkcs12'
+            storePassword 'android'
+            keyAlias 'gt4rdebug'
+            keyPassword 'android'
+        }
         if (keystore) {
             release {
                 storeFile file(keystore)

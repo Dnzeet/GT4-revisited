@@ -24,7 +24,7 @@
 
 namespace gt4r::net {
 
-constexpr int kMaxLobbyPlayers = 6; // (the pregrid page's slots; the grid's places)
+constexpr int kMaxLobbyPlayers = 13; // (expanded from 6; the grid's places)
 constexpr int kTireKinds = 13;         // the tire kinds 0 .. 12 (sim::tire_kind; the words Tire_00 .. Tire_12)
 constexpr u16 kAllTires = (1u << kTireKinds) - 1;
 

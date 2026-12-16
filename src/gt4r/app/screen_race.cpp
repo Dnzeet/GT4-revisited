@@ -153,7 +153,7 @@ constexpr int kSlotScenic = 48;            // the course's scenic shots (REP4): 
 struct Setup {
     std::string course = "tsukuba";
     std::string car;
-    int cars = 6;
+    int cars = 13;
     int view = race::DriveCamera::kChase;
     bool look_back = false;
     // The player's own cameras that are enabled ([custom_camera<n>], engine race/custom_cameras.h), in the change-view

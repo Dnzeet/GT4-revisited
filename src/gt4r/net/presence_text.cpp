@@ -1,5 +1,6 @@
 #include "gt4r/net/presence_text.h"
 
+#include "gt4r/net/lobby.h"
 #include "net/rendezvous.h"
 
 #include <algorithm>
@@ -59,7 +60,7 @@ PresenceText race_presence(const RacePresence& r) {
         }
     }
     t.state = state;
-    if (r.online) t.party_size = r.players, t.party_max = 6; // (six players at most: the pregrid's slots)
+    if (r.online) t.party_size = r.players, t.party_max = kMaxLobbyPlayers;
     return t;
 }
 

@@ -860,7 +860,7 @@ private:
             switch (e.kind) {
             case Kind::Event:
                 // The event page's entry: the race's label, no course, no opponents of the scripts'.
-                sequence = "solo_event", q.race = e.race, q.course = e.course, q.max_entry = e.grid > 0 ? e.grid : 6;
+                sequence = "solo_event", q.race = e.race, q.course = e.course, q.max_entry = e.grid > 0 ? (e.grid == 6 ? 13 : e.grid) : 13;
                 break;
             case Kind::License:
                 if (free_run_) sequence = "freerun", q.course = e.course, q.max_entry = 1;

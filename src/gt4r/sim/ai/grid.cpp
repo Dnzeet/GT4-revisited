@@ -70,7 +70,8 @@ std::vector<GridEntry> grid_for(const db::RaceEvents& events, const menu::RaceRe
         }
     } else if (!request.race.empty()) {
         if (const std::optional<db::RaceEvent> e = events.event(request.race)) {
-            const int grid = e->grid > 0 ? e->grid : request.max_entry;
+            const int raw_grid = e->grid > 0 ? e->grid : request.max_entry;
+            const int grid = raw_grid == 6 ? 13 : raw_grid;
             const std::vector<db::Opponent> pool = events.pool(*e);
             const size_t n = pool.size();
             std::vector<bool> used(n, false);

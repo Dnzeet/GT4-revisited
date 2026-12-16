@@ -41,7 +41,7 @@ struct RaceRequest {
     int laps = 0;
     std::string difficulty = "NORMAL"; // "EASY", "NORMAL", "HARD" (the scripts' names)
     int enemy_level = 0;               // -10 to 10: the opponents' pace when the car has no race of its own
-    int max_entry = 6;           // cars on the grid
+    int max_entry = 13;          // cars on the grid
     int overwrite_enemy_num = 0; // opponents chosen by the scripts (entries)
     int assist_type = 0, assist_asm = 0, assist_tcs = 0;
     int manual = 0;    // 1: manual gears

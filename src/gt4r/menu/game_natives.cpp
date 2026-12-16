@@ -2118,7 +2118,8 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         };
         static_fn(*cls, "GetMaxCarNum", [row](Vm&, const Value&, Args a) {
             const ByteSpan r = row(arg_text(a, 0));
-            return number(r.size() > 0x11 ? r[0x11] : 0);
+            const int n = r.size() > 0x11 ? r[0x11] : 0;
+            return number(n == 6 ? 13 : n);
         });
         static_fn(*cls, "GetType", [row](Vm&, const Value&, Args a) {
             const ByteSpan r = row(arg_text(a, 0));

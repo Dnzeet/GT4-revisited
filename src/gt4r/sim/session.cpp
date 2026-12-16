@@ -22,6 +22,7 @@
 #include "sim/exact/start.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
@@ -270,11 +271,33 @@ Session::Session(db::SpecDb& db, const Program& program, std::shared_ptr<const c
         } else if (gt4_rules_ && size_t(want) < road_->grid.size()) {
             at = road_->grid[size_t(want)]; // (the place as the road has it: the set-up's query finds the road from 5 m above)
         } else if (size_t(want) >= places.size()) {
-            at = places[0];
-            const float back = 8.0f * float(want);
+            const size_t n = places.size();
+            at = places[size_t(want) % n];
+            const size_t cycle = size_t(want) / n;
+            float cycle_back = 8.0f * float(n);
+            if (n >= 2) {
+                const float hx = std::sin(places[0].heading), hz = std::cos(places[0].heading);
+                const float d01 = (places[0].pos.x - places[1].pos.x) * hx + (places[0].pos.z - places[1].pos.z) * hz;
+                if (d01 < 6.0f && n >= 3) {
+                    const float row_step = std::max(6.0f, (places[0].pos.x - places[2].pos.x) * hx + (places[0].pos.z - places[2].pos.z) * hz);
+                    cycle_back = row_step * float((n + 1) / 2);
+                } else {
+                    cycle_back = std::max(6.0f, d01) * float(n);
+                }
+            }
+            const float back = cycle_back * float(cycle);
             at.pos.x -= std::sin(at.heading) * back, at.pos.z -= std::cos(at.heading) * back;
             GroundHit h;
-            if (ground_->at_place(at.pos, h)) at.pos.y = h.point.y;
+            if (ground_->at_place(at.pos, h)) {
+                at.pos.y = h.point.y;
+            } else if (road_->length > 0) {
+                float v = std::fmod(-back, road_->length);
+                if (v < 0) v += road_->length;
+                Vec3 point, dir;
+                ground_->middle_at(v, point, dir);
+                at.pos = point, at.heading = std::atan2(dir.x, dir.z);
+                if (ground_->at_place(at.pos, h)) at.pos.y = h.point.y;
+            }
         }
         if (prologue_ && kind == 0 && !e.place && !road_->grid.empty()) at.heading = road_->grid[0].heading; // (0x3B6D5C: every car the first place's)
         if (e.line_start) at.pos = {e.line_start->x.host(), e.line_start->z.host(), -e.line_start->y.host()}, at.heading = (e.line_start->heading - kPi).host();
@@ -1025,9 +1048,10 @@ void Session::step_once(std::span<const race::CarInput> inputs, const Decider& d
     if (gt4_rules_) {
         // Phase 14 (0x3F4638): which cars are near which, the slipstream's targets; phase 15 (0x3F28B8): the part that
         // changes with speed.
-        std::vector<rules::NearCar> near(cars_.size());
-        for (size_t i = 0; i < cars_.size(); ++i) near[i] = {&cars_[i], &gx_[i].near};
-        rules::proximity(near, pairs_, F(road_->length), 0, japan_, simplified_chinese_);
+        std::array<rules::NearCar, rules::NearPairs::kCars> near_stack;
+        const size_t near_n = std::min(cars_.size(), near_stack.size());
+        for (size_t i = 0; i < near_n; ++i) near_stack[i] = {&cars_[i], &gx_[i].near};
+        rules::proximity({near_stack.data(), near_n}, pairs_, F(road_->length), 0, japan_, simplified_chinese_);
         for (size_t i = 0; i < cars_.size(); ++i)
             if (!posed(i)) rules::speed_part(cars_[i], gx_[i].near, gx_[i].body.speed_part_kind, gx_[i].chassis.speed_part_state);
     } else if (prologue_)

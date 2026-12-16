@@ -2,6 +2,8 @@
 
 #include "gt4r/sim/session.h"
 
+#include <algorithm>
+
 namespace gt4r::sim::ai {
 
 PitHooks session_pit_hooks(Session& session) {
@@ -48,7 +50,17 @@ PitStops::PitStops(const Field& field, const Program& program, size_t cars, PitH
     japan_ = program.known() && program.release() == Release::Japan;
     for (const LinePoint& p : field.lines().line(CourseLines::kPitStop)) line_.dist.push_back(F(p.dist)), line_.heading.push_back(F(p.heading));
     // A car's box (0x363B10 by 0x46BDA0): the stop line's point 8 less its place on the grid (none without the line).
-    for (size_t i = 0; i < cars; ++i) cars_[i].box = line_.dist.empty() ? 0 : gt3r::s8(8 - (i < race_.box_places.size() ? race_.box_places[i] : int(i)));
+    // For grids larger than the pit stop line, wrap into the available boxes so every car keeps a valid index >= 0.
+    for (size_t i = 0; i < cars; ++i) {
+        if (line_.dist.empty()) {
+            cars_[i].box = 0;
+            continue;
+        }
+        const int place = i < race_.box_places.size() ? race_.box_places[i] : int(i);
+        const int n = int(line_.dist.size());
+        const int box = n > 8 ? 8 - (std::max(0, place) % 6) : std::clamp(n - 1 - (std::max(0, place) % std::max(1, n)), 0, n - 1);
+        cars_[i].box = gt3r::s8(box);
+    }
     // (a pit start's hold, F +0x4BA = 120 from the set-up 0x363B10: counted down by the stop's routine 0x35C0B8 as any hold)
     if (hooks_.start_hold)
         for (size_t i = 0; i < cars; ++i) cars_[i].hold = hooks_.start_hold(i);

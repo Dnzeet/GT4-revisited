@@ -513,7 +513,7 @@ struct RaceStart {
     std::string course; // a course file's name ("tsukuba")
     std::string car;    // a car's label
     int paint = 0;      // the car's paint by index
-    int cars = 6;       // on the grid
+    int cars = 13;      // on the grid
     int laps = 3;
     // The running menus the race came from (null: none) and the race sequence they asked for
     // ("single_race"): the race runs that sequence's own menus on them and leaves them where it ends.

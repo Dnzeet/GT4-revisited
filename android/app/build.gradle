@@ -9,6 +9,8 @@ plugins {
 // -Pquest builds the Meta Quest app instead (android/README.md "Meta Quest", docs/VR.md): the same game with OpenXR, on SDL's
 // development branch (fetch-sdl.sh --xr), arm64 only, with the headset's manifest.
 def quest = project.hasProperty('quest')
+def tv = project.hasProperty('tv')
+if (quest && tv) throw new GradleException('Pass at most one of -Pquest and -Ptv')
 // -Pabis=arm64-v8a: only these ABIs (comma-separated) instead of arm64-v8a and x86_64 (CI's pull requests).
 def abis = (project.findProperty('abis') ?: '').tokenize(',')
 // -PcompilerLauncher=ccache: the native code compiled through a compiler cache (CI).
@@ -70,6 +72,7 @@ android {
                     arguments "-DCMAKE_C_COMPILER_LAUNCHER=${compilerLauncher}", "-DCMAKE_CXX_COMPILER_LAUNCHER=${compilerLauncher}"
                 targets 'gt4r'
                 if (quest) abiFilters 'arm64-v8a'
+                else if (tv) abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
                 else if (abis) abiFilters(*abis)
                 else abiFilters 'arm64-v8a', 'x86_64'
             }
@@ -87,11 +90,16 @@ android {
 
     sourceSets.main.java.srcDirs += ["${engineAndroid}/app/src/main/java", "${sdlDir}/android-project/app/src/main/java"]
     if (quest) sourceSets.main.manifest.srcFile 'src/quest/AndroidManifest.xml'
+    else if (tv) sourceSets.main.manifest.srcFile 'src/tv/AndroidManifest.xml'
 
-    // The Quest app under its own file name (app-quest-debug.apk, app-quest-release.apk).
+    // The Quest / Android TV apps under their own file names.
     if (quest) {
         applicationVariants.all { variant ->
             variant.outputs.all { outputFileName = "app-quest-${variant.buildType.name}.apk" }
+        }
+    } else if (tv) {
+        applicationVariants.all { variant ->
+            variant.outputs.all { outputFileName = "app-tv-${variant.buildType.name}.apk" }
         }
     }
 

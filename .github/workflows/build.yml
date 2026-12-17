@@ -19,10 +19,10 @@ on:
         default: false
         type: boolean
       platforms:
-        description: "Which platforms' jobs run (all, or one: macos (with iOS), linux, windows (with PC VR), android (with Meta Quest))"
+        description: "Which platforms' jobs run (all, or one: macos (with iOS), linux, windows (with PC VR), android (with Meta Quest), android-tv)"
         default: all
         type: choice
-        options: [all, macos, linux, windows, android]
+        options: [all, macos, linux, windows, android, android-tv]
       release_tag:
         description: "Make the draft release for this tag, as a v* tag push does (empty: no release; a test name like v0.1.0-citest)"
         default: ''
@@ -151,6 +151,43 @@ jobs:
         with:
           name: gt4r-android-debug
           path: android/app/build/outputs/apk/debug/*.apk
+
+  # Android TV: the debug APK (armeabi-v7a + arm64-v8a + x86 + x86_64) with Leanback launcher support.
+  android-tv:
+    if: github.event_name != 'schedule' && !inputs.nightly && github.event.action != 'closed' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (github.event_name != 'push' || !github.event.repository.private) && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'android-tv')
+    runs-on: ubuntu-24.04
+    env:
+      GRADLE_USER_HOME: ${{ github.workspace }}/.gradle-home
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Gradle cache (restore)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .gradle-home/caches/modules-2
+            .gradle-home/wrapper/dists
+          key: gradle-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - name: Install NDK and CMake
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+      - name: Fetch SDL
+        run: android/fetch-sdl.sh
+      - name: Build Android TV APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug -Ptv
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: gt4r-android-tv-debug
+          path: android/app/build/outputs/apk/debug/app-tv-debug.apk
 
   # iPhone and iPad (docs/BUILDING.md "iOS"): the app built unsigned with the Xcode generator, as a check that it builds. No
   # artifact: an unsigned app installs nowhere, and each player builds and signs their own.
@@ -682,15 +719,113 @@ jobs:
   # made before: it checks the repository's visibility when it runs. A job that was not asked for
   # (a manual run for one platform) is skipped; any that failed stops it, and so does a failed `checked`
   # (the commit's checks).
+  package-android-tv:
+    needs: [nightly, draft]
+    if: >-
+      !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') && needs.nightly.result != 'failure' &&
+      (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && !inputs.nightly && (inputs.platforms == 'all' || inputs.platforms == 'android-tv')) ||
+       needs.nightly.outputs.build == 'true')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GRADLE_USER_HOME: ${{ github.workspace }}/.gradle-home
+      RELEASE_TAG: ${{ needs.draft.outputs.tag }}
+      NIGHTLY: ${{ needs.nightly.outputs.build == 'true' && format('{0}{1}', needs.nightly.outputs.version, needs.nightly.outputs.suffix) || '' }}
+    steps:
+      - name: Package name
+        run: |
+          name="${RELEASE_TAG:-${NIGHTLY:-$GITHUB_REF_NAME}}"
+          echo "PKG=gt4r-${name//\//-}-android-tv" >> "$GITHUB_ENV"
+      - name: Release key present
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD are not both set"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          ref: ${{ needs.nightly.outputs.sha }}
+      - name: Nightly version
+        if: needs.nightly.outputs.build == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.nightly.outputs.version }}
+          SUFFIX: ${{ needs.nightly.outputs.suffix }}
+        run: tools/release/nightly-version.sh "$VERSION" "$SUFFIX"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Gradle cache (restore)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .gradle-home/caches/modules-2
+            .gradle-home/wrapper/dists
+          key: gradle-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - name: Install NDK and CMake
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+      - name: Fetch SDL
+        run: android/fetch-sdl.sh
+      - name: Build Android TV APK (release key)
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GT4R_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/gt4r-release.jks"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gt4r-release.jks"
+          GT4R_KEYSTORE="$RUNNER_TEMP/gt4r-release.jks" ./gradlew --no-daemon assembleRelease -Ptv
+      - name: Check APK
+        run: |
+          apk=android/app/build/outputs/apk/release/app-tv-release.apk
+          [ -f "$apk" ] || { echo "::error::no signed $apk"; ls -l android/app/build/outputs/apk/release || true; exit 1; }
+          bt=$(find "$ANDROID_SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | grep -v '^WARNING' | grep -v 'public key\|SHA-1\|MD5'
+          badging=$("$bt/aapt2" dump badging "$apk")
+          echo "$badging" | head -n 1
+          if echo "$badging" | grep -q '^application-debuggable'; then echo "::error::$apk is debuggable"; exit 1; fi
+          cp "$apk" "$PKG.apk"
+          ls -l "$PKG.apk"; sha256sum "$PKG.apk"
+      - uses: actions/attest-build-provenance@v2
+        if: env.RELEASE_TAG != '' && github.event.repository.private == false
+        with:
+          subject-path: ${{ env.PKG }}.apk
+      - name: Upload to the draft release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$PKG.apk" gt4r-android-tv.apk
+          gh release upload "$RELEASE_TAG" gt4r-android-tv.apk --clobber --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
+        if: env.RELEASE_TAG == ''
+        with:
+          retention-days: ${{ env.NIGHTLY != '' && 2 || 0 }}
+          name: ${{ env.PKG }}
+          path: ${{ env.PKG }}.apk
+          if-no-files-found: error
+
   release:
-    needs: [draft, checked, package, package-android, package-quest]
+    needs: [draft, checked, package, package-android, package-android-tv, package-quest]
     if: >-
       !cancelled() && needs.draft.result == 'success' &&
       (needs.checked.result == 'success' || needs.checked.result == 'skipped') &&
       (needs.package.result == 'success' || needs.package.result == 'skipped') &&
       (needs.package-android.result == 'success' || needs.package-android.result == 'skipped') &&
+      (needs.package-android-tv.result == 'success' || needs.package-android-tv.result == 'skipped') &&
       (needs.package-quest.result == 'success' || needs.package-quest.result == 'skipped') &&
-      (needs.package.result == 'success' || needs.package-android.result == 'success' || needs.package-quest.result == 'success')
+      (needs.package.result == 'success' || needs.package-android.result == 'success' || needs.package-android-tv.result == 'success' || needs.package-quest.result == 'success')
     runs-on: ubuntu-24.04
     permissions:
       contents: write     # upload to the release
@@ -723,10 +858,10 @@ jobs:
   # leaves the previous nightly whole). Its tag moves to the nightly's commit. Direct links:
   # .../releases/download/nightly/<name>.
   nightly-release:
-    needs: [nightly, package, package-android, package-quest]
+    needs: [nightly, package, package-android, package-android-tv, package-quest]
     if: >-
       !cancelled() && needs.nightly.outputs.build == 'true' &&
-      needs.package.result == 'success' && needs.package-android.result == 'success' && needs.package-quest.result == 'success'
+      needs.package.result == 'success' && needs.package-android.result == 'success' && needs.package-android-tv.result == 'success' && needs.package-quest.result == 'success'
     runs-on: ubuntu-24.04
     concurrency: nightly-release # (one at a time: two would move the tag and swap the files together)
     permissions:

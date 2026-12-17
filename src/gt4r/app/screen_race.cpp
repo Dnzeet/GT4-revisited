@@ -5095,6 +5095,7 @@ public:
             // The race's menus over the scene.
             const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
             if (painter_) painter_->draw(*menus_, x, scale);
+            draw_quick_grid_extra(ui);
             if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             last_frame_ns_ = 0; // (the race's frame times count the race's frames only)
             return;
@@ -5185,6 +5186,7 @@ public:
                                      }
                                      race_->draw_icons(ui, RaceHud::canvas(), icons);
                                  });
+                if (!license_page() && result_rows_up_) draw_results_extra(ui);
             }
             // The plain page only where the disc has no results movie: the frame the car finishes in, its movie is not open
             // yet (the next update opens it), and nothing is drawn in its place.
@@ -5252,6 +5254,7 @@ public:
                 }
             }
             if (!icons.empty()) race_->draw_icons(ui, RaceHud::canvas(), icons);
+            draw_monitor_extra(ui);
             hud_->draw_strip(hud_->word("RaceMonitorToolTip1"));
         }
         if (pit_open_ && pit_ && hud_ && !results_shown() && !race_->replaying()) hud_->draw_movie(*pit_movie_, *pit_);
@@ -7429,6 +7432,108 @@ private:
             ui.text_right(x + w - 12, ry, t, c);
         }
         ui.text_center(y + h + 4, Ui::expand_prompts("{Cross}: OK"), colors::kDim);
+    }
+
+    // Extension panels for grids larger than the disc UI's 6-slot layouts (places 7..N).
+    void draw_quick_grid_extra(Ui& ui) {
+        if (!menus_ || !race_ || guide_page_) return;
+        const menu::QuickWork& w = menu::quick_work(menus_->game());
+        if (w.rows.size() <= 6) return;
+        const auto& pages = menus_->open_pages();
+        if (!pages.empty() && pages.back()) {
+            const std::string& page = pages.back()->name;
+            if (page.find("Popup") != std::string::npos || page.find("Option") != std::string::npos ||
+                page.find("Setting") != std::string::npos || page.find("Save") != std::string::npos ||
+                page.find("Replay") != std::string::npos)
+                return;
+        }
+        const bool finished = w.get("IsSessionFinished") == 1;
+        const size_t extra = w.rows.size() - 6;
+        const float row_h = 15.0f, pw = finished ? 252.0f : 196.0f, ph = 22.0f + row_h * float(extra);
+        const float px = std::max(8.0f, ui.width() - pw - 10.0f);
+        const float py = Ui::kHeight - ph - 30.0f;
+        ui.fill(px, py, pw, ph, Color{10, 14, 22, 200});
+        ui.fill(px, py, pw, 16.0f, Color{24, 34, 54, 220});
+        ui.text(px + 8.0f, py + 4.0f, (finished ? "RESULTS 7-" : "GRID 7-") + std::to_string(w.rows.size()), colors::kDim);
+        const auto& board_rows = race_->board().rows();
+        const size_t ncars = race_->car_count();
+        for (size_t i = 6; i < w.rows.size(); ++i) {
+            const float ry = py + 20.0f + row_h * float(i - 6);
+            int car_idx = -1;
+            if (finished && i < board_rows.size()) car_idx = board_rows[i].car;
+            if (car_idx < 0) {
+                for (size_t c = 0; c < ncars; ++c) {
+                    if (race_->grid_place(c) == int(i)) {
+                        car_idx = int(c);
+                        break;
+                    }
+                }
+            }
+            const bool is_player = car_idx == 0;
+            if (is_player) ui.fill(px + 2.0f, ry - 2.0f, pw - 4.0f, row_h - 1.0f, Color{45, 85, 150, 120});
+            const Color col = is_player ? colors::kAccent : colors::kText;
+            const std::string name = car_idx >= 0 ? race_->car_short_name(size_t(car_idx)) : w.rows[i].car;
+            ui.text(px + 8.0f, ry, std::to_string(i + 1), col);
+            ui.text(px + 28.0f, ry, Ui::clip(name, finished ? 142.0f : 158.0f), col);
+            if (finished) {
+                const s64 ms = w.rows[i].time_ms;
+                const std::string t = ms > 0 && ms != menu::QuickWork::kNoTime ? race::format_lap_time(ms) : std::string("--'--.---");
+                ui.text_right(px + pw - 8.0f, ry, t, col);
+            }
+        }
+    }
+
+    void draw_results_extra(Ui& ui) {
+        if (!race_) return;
+        const race::ResultBoard& board = race_->board();
+        const auto& rows = board.rows();
+        if (rows.size() <= 6 || rows[0].car < 0) return;
+        const size_t extra = rows.size() - 6;
+        const float row_h = 15.0f, pw = 256.0f, ph = 22.0f + row_h * float(extra);
+        const float px = std::max(8.0f, ui.width() - pw - 10.0f);
+        const float py = Ui::kHeight - ph - 30.0f;
+        ui.fill(px, py, pw, ph, Color{10, 14, 22, 200});
+        ui.fill(px, py, pw, 16.0f, Color{24, 34, 54, 220});
+        ui.text(px + 8.0f, py + 4.0f, "RESULTS 7-" + std::to_string(rows.size()), colors::kDim);
+        for (size_t i = 6; i < rows.size(); ++i) {
+            const race::ResultBoard::Row& r = rows[i];
+            const float ry = py + 20.0f + row_h * float(i - 6);
+            const bool is_player = int(i) == board.player_row() || r.car == 0;
+            if (is_player) ui.fill(px + 2.0f, ry - 2.0f, pw - 4.0f, row_h - 1.0f, Color{45, 85, 150, 120});
+            const Color col = is_player ? colors::kAccent : colors::kText;
+            ui.text(px + 8.0f, ry, std::to_string(i + 1), col);
+            if (r.car >= 0) ui.text(px + 28.0f, ry, Ui::clip(race_->car_short_name(size_t(r.car)), 142.0f), col);
+            ui.text_right(px + pw - 8.0f, ry, r.time, col);
+        }
+    }
+
+    void draw_monitor_extra(Ui& ui) {
+        if (!race_) return;
+        const race::RaceFlow& f = race_->flow();
+        const std::vector<size_t>& order = f.order();
+        if (order.size() <= 6) return;
+        const size_t me = race_->focused();
+        const size_t extra = order.size() - 6;
+        const float row_h = 14.0f, pw = 264.0f, ph = 20.0f + row_h * float(extra);
+        const float px = std::max(8.0f, ui.width() - pw - 10.0f);
+        const float py = Ui::kHeight - ph - 22.0f;
+        ui.fill(px, py, pw, ph, Color{8, 12, 20, 210});
+        ui.fill(px, py, pw, 15.0f, Color{22, 32, 50, 225});
+        ui.text(px + 6.0f, py + 3.0f, "POS 7-" + std::to_string(order.size()), colors::kDim);
+        for (size_t i = 6; i < order.size(); ++i) {
+            const size_t car = order[i];
+            const float ry = py + 18.0f + row_h * float(i - 6);
+            if (car == me) ui.fill(px + 2.0f, ry - 2.0f, pw - 4.0f, row_h - 1.0f, Color{45, 85, 150, 120});
+            const Color col = car == me ? colors::kAccent : colors::kText;
+            const char grid_ch = char('A' + std::clamp(race_->grid_place(car), 0, 25));
+            const int counter = f.car(car).counter;
+            const int lap = f.car(car).finished ? counter - 1 : std::max(1, counter);
+            const s64 gap = race_->gap_ms(car);
+            ui.text(px + 6.0f, ry, std::to_string(i + 1) + " " + std::string(1, grid_ch), col);
+            ui.text(px + 38.0f, ry, Ui::clip(race_->car_short_name(car), 116.0f), col);
+            ui.text(px + 158.0f, ry, "L" + std::to_string(lap) + " P" + std::to_string(race_->pit_stops(car)), colors::kDim);
+            ui.text_right(px + pw - 6.0f, ry, gap < 0 ? "--'--.---" : race::format_lap_time(gap), col);
+        }
     }
 
     // Prologue's license tests that start on the move: the player's car from its row, the others' from the test's case.

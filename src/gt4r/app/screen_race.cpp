@@ -7437,7 +7437,7 @@ private:
         ui.text_center(y + h + 4, Ui::expand_prompts("{Cross}: OK"), colors::kDim);
     }
 
-    // Extension panels for grids larger than the disc UI's 6-slot layouts (places 7..N, 2 columns when > 18 cars).
+    // Extension panels for grids larger than the disc UI's 6-slot layouts (places 7..N, compact single column in right margin).
     void draw_quick_grid_extra(Ui& ui) {
         if (!menus_ || !race_ || guide_page_) return;
         const menu::QuickWork& w = menu::quick_work(menus_->game());
@@ -7452,22 +7452,18 @@ private:
         }
         const bool finished = w.get("IsSessionFinished") == 1;
         const size_t extra = w.rows.size() - 6;
-        const size_t cols = extra > 12 ? 2 : 1;
-        const size_t per_col = (extra + cols - 1) / cols;
-        const float row_h = 15.0f, col_w = finished ? 236.0f : 186.0f, pw = col_w * float(cols), ph = 22.0f + row_h * float(per_col);
-        const float px = std::max(8.0f, ui.width() - pw - 10.0f);
-        const float py = Ui::kHeight - ph - 30.0f;
-        ui.fill(px, py, pw, ph, Color{10, 14, 22, 200});
-        ui.fill(px, py, pw, 16.0f, Color{24, 34, 54, 220});
-        ui.text(px + 8.0f, py + 4.0f, (finished ? "RESULTS 7-" : "GRID 7-") + std::to_string(w.rows.size()), colors::kDim);
+        const float row_h = extra > 14 ? 13.0f : 15.0f;
+        const float pw = finished ? 204.0f : 194.0f;
+        const float ph = 20.0f + row_h * float(extra);
+        const float px = std::max(8.0f, ui.width() - pw - 6.0f);
+        const float py = std::max(8.0f, Ui::kHeight - ph - 26.0f);
+        ui.fill(px, py, pw, ph, Color{10, 14, 22, 205});
+        ui.fill(px, py, pw, 16.0f, Color{24, 34, 54, 225});
+        ui.text(px + 6.0f, py + 4.0f, (finished ? "RESULTS 7-" : "GRID 7-") + std::to_string(w.rows.size()), colors::kDim);
         const auto& board_rows = race_->board().rows();
         const size_t ncars = race_->car_count();
         for (size_t i = 6; i < w.rows.size(); ++i) {
-            const size_t idx = i - 6;
-            const size_t col_idx = idx / per_col;
-            const size_t row_idx = idx % per_col;
-            const float cx = px + col_w * float(col_idx);
-            const float ry = py + 20.0f + row_h * float(row_idx);
+            const float ry = py + 19.0f + row_h * float(i - 6);
             int car_idx = -1;
             if (finished && i < board_rows.size()) car_idx = board_rows[i].car;
             if (car_idx < 0) {
@@ -7479,15 +7475,15 @@ private:
                 }
             }
             const bool is_player = car_idx == 0;
-            if (is_player) ui.fill(cx + 2.0f, ry - 2.0f, col_w - 4.0f, row_h - 1.0f, Color{45, 85, 150, 120});
+            if (is_player) ui.fill(px + 2.0f, ry - 1.0f, pw - 4.0f, row_h - 1.0f, Color{45, 85, 150, 135});
             const Color col = is_player ? colors::kAccent : colors::kText;
             const std::string name = car_idx >= 0 ? race_->car_short_name(size_t(car_idx)) : w.rows[i].car;
-            ui.text(cx + 8.0f, ry, std::to_string(i + 1), col);
-            ui.text(cx + 28.0f, ry, Ui::clip(name, finished ? 128.0f : 148.0f), col);
+            ui.text(px + 6.0f, ry, std::to_string(i + 1), col);
+            ui.text(px + 24.0f, ry, Ui::clip(name, finished ? 108.0f : 162.0f), col);
             if (finished) {
                 const s64 ms = w.rows[i].time_ms;
                 const std::string t = ms > 0 && ms != menu::QuickWork::kNoTime ? race::format_lap_time(ms) : std::string("--'--.---");
-                ui.text_right(cx + col_w - 8.0f, ry, t, col);
+                ui.text_right(px + pw - 6.0f, ry, t, col);
             }
         }
     }
@@ -7498,25 +7494,22 @@ private:
         const auto& rows = board.rows();
         if (rows.size() <= 6 || rows[0].car < 0) return;
         const size_t extra = rows.size() - 6;
-        const size_t cols = extra > 12 ? 2 : 1;
-        const size_t per_col = (extra + cols - 1) / cols;
-        const float row_h = 15.0f, col_w = 240.0f, pw = col_w * float(cols), ph = 22.0f + row_h * float(per_col);
-        const float px = std::max(8.0f, ui.width() - pw - 10.0f);
-        const float py = Ui::kHeight - ph - 30.0f;
-        ui.fill(px, py, pw, ph, Color{10, 14, 22, 200});
-        ui.fill(px, py, pw, 16.0f, Color{24, 34, 54, 220});
-        ui.text(px + 8.0f, py + 4.0f, "RESULTS 7-" + std::to_string(rows.size()), colors::kDim);
+        const float row_h = extra > 14 ? 13.0f : 15.0f;
+        const float pw = 204.0f, ph = 20.0f + row_h * float(extra);
+        const float px = std::max(8.0f, ui.width() - pw - 6.0f);
+        const float py = std::max(8.0f, Ui::kHeight - ph - 26.0f);
+        ui.fill(px, py, pw, ph, Color{10, 14, 22, 205});
+        ui.fill(px, py, pw, 16.0f, Color{24, 34, 54, 225});
+        ui.text(px + 6.0f, py + 4.0f, "RESULTS 7-" + std::to_string(rows.size()), colors::kDim);
         for (size_t i = 6; i < rows.size(); ++i) {
             const race::ResultBoard::Row& r = rows[i];
-            const size_t idx = i - 6;
-            const float cx = px + col_w * float(idx / per_col);
-            const float ry = py + 20.0f + row_h * float(idx % per_col);
+            const float ry = py + 19.0f + row_h * float(i - 6);
             const bool is_player = int(i) == board.player_row() || r.car == 0;
-            if (is_player) ui.fill(cx + 2.0f, ry - 2.0f, col_w - 4.0f, row_h - 1.0f, Color{45, 85, 150, 120});
+            if (is_player) ui.fill(px + 2.0f, ry - 1.0f, pw - 4.0f, row_h - 1.0f, Color{45, 85, 150, 135});
             const Color col = is_player ? colors::kAccent : colors::kText;
-            ui.text(cx + 8.0f, ry, std::to_string(i + 1), col);
-            if (r.car >= 0) ui.text(cx + 28.0f, ry, Ui::clip(race_->car_short_name(size_t(r.car)), 128.0f), col);
-            ui.text_right(cx + col_w - 8.0f, ry, r.time, col);
+            ui.text(px + 6.0f, ry, std::to_string(i + 1), col);
+            if (r.car >= 0) ui.text(px + 24.0f, ry, Ui::clip(race_->car_short_name(size_t(r.car)), 108.0f), col);
+            ui.text_right(px + pw - 6.0f, ry, r.time, col);
         }
     }
 
@@ -7527,30 +7520,27 @@ private:
         if (order.size() <= 6) return;
         const size_t me = race_->focused();
         const size_t extra = order.size() - 6;
-        const size_t cols = extra > 12 ? 2 : 1;
-        const size_t per_col = (extra + cols - 1) / cols;
-        const float row_h = 14.0f, col_w = 256.0f, pw = col_w * float(cols), ph = 20.0f + row_h * float(per_col);
-        const float px = std::max(8.0f, ui.width() - pw - 10.0f);
-        const float py = Ui::kHeight - ph - 22.0f;
-        ui.fill(px, py, pw, ph, Color{8, 12, 20, 210});
+        const float row_h = extra > 14 ? 12.5f : 14.0f;
+        const float pw = 204.0f, ph = 18.0f + row_h * float(extra);
+        const float px = std::max(8.0f, ui.width() - pw - 6.0f);
+        const float py = std::max(8.0f, Ui::kHeight - ph - 22.0f);
+        ui.fill(px, py, pw, ph, Color{8, 12, 20, 215});
         ui.fill(px, py, pw, 15.0f, Color{22, 32, 50, 225});
         ui.text(px + 6.0f, py + 3.0f, "POS 7-" + std::to_string(order.size()), colors::kDim);
         for (size_t i = 6; i < order.size(); ++i) {
             const size_t car = order[i];
-            const size_t idx = i - 6;
-            const float cx = px + col_w * float(idx / per_col);
-            const float ry = py + 18.0f + row_h * float(idx % per_col);
-            if (car == me) ui.fill(cx + 2.0f, ry - 2.0f, col_w - 4.0f, row_h - 1.0f, Color{45, 85, 150, 120});
+            const float ry = py + 17.0f + row_h * float(i - 6);
+            if (car == me) ui.fill(px + 2.0f, ry - 1.0f, pw - 4.0f, row_h - 1.0f, Color{45, 85, 150, 135});
             const Color col = car == me ? colors::kAccent : colors::kText;
             const int gp = std::max(race_->grid_place(car), 0);
             const std::string grid_tag = gp < 26 ? std::string(1, char('A' + gp)) : std::to_string(gp + 1);
             const int counter = f.car(car).counter;
             const int lap = f.car(car).finished ? counter - 1 : std::max(1, counter);
             const s64 gap = race_->gap_ms(car);
-            ui.text(cx + 6.0f, ry, std::to_string(i + 1) + " " + grid_tag, col);
-            ui.text(cx + 42.0f, ry, Ui::clip(race_->car_short_name(car), 108.0f), col);
-            ui.text(cx + 154.0f, ry, "L" + std::to_string(lap) + " P" + std::to_string(race_->pit_stops(car)), colors::kDim);
-            ui.text_right(cx + col_w - 6.0f, ry, gap < 0 ? "--'--.---" : race::format_lap_time(gap), col);
+            ui.text(px + 6.0f, ry, std::to_string(i + 1) + " " + grid_tag, col);
+            ui.text(px + 38.0f, ry, Ui::clip(race_->car_short_name(car), 86.0f), col);
+            ui.text(px + 126.0f, ry, "L" + std::to_string(lap), colors::kDim);
+            ui.text_right(px + pw - 6.0f, ry, gap < 0 ? "--'--.---" : race::format_lap_time(gap), col);
         }
     }
 

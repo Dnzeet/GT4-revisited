@@ -500,7 +500,7 @@ private:
         if (custom_.course.empty() && !course_list_.empty()) custom_.course = course_list_.front();
         if (!cars_->find(custom_.car.label)) custom_.car = car_;
         fit_field();
-        if (custom_.opponents.empty() && field_size(custom_.course) > 1) fill_like_arcade(std::min(5, field_size(custom_.course) - 1));
+        if (custom_.opponents.empty() && custom_field_size(custom_.course) > 1) fill_like_arcade(std::min(12, custom_field_size(custom_.course) - 1));
         pages_.push_back({Page::Custom});
         keep_custom();
     }
@@ -523,8 +523,12 @@ private:
         }
         return fields_[course] = n;
     }
+    int custom_field_size(const std::string& course) {
+        const int n = field_size(course);
+        return n <= 2 ? n : 30;
+    }
     void fit_field() {
-        const int most = field_size(custom_.course) - 1;
+        const int most = custom_field_size(custom_.course) - 1;
         if (int(custom_.opponents.size()) > most) custom_.opponents.resize(size_t(std::max(0, most)));
         if (custom_.place > int(custom_.opponents.size())) custom_.place = -1;
     }
@@ -581,7 +585,7 @@ private:
             go_ = [this] { pick(-1); };
         });
         r.choice("Transmission", {"Automatic", "Manual"}, manual_ ? 1 : 0, [this](size_t i) { manual_ = i == 1, keep(); });
-        const int most = field_size(custom_.course) - 1;
+        const int most = custom_field_size(custom_.course) - 1;
         if (most <= 0) {
             r.info("Opponents", "none on this course");
         } else {
@@ -696,7 +700,7 @@ private:
             q.sequence = "single_race", q.race = "sample_entry_6", q.course = custom_.course, q.laps = std::clamp(custom_.laps, 1, kMaxLaps);
             q.car = custom_.car.label, q.paint = custom_.car.paint, q.manual = manual_ ? 1 : 0, q.garage_slot = -1;
             q.assist_asm = g.option_int("assist_asm", 0), q.assist_tcs = g.option_int("assist_tcs", 0);
-            const int n = std::min(int(custom_.opponents.size()), field_size(custom_.course) - 1);
+            const int n = std::min(int(custom_.opponents.size()), custom_field_size(custom_.course) - 1);
             q.max_entry = n + 1, q.overwrite_enemy_num = 0;
             script::Vm& vm = rt->vm();
             const Value game = vm.lookup("main::game");

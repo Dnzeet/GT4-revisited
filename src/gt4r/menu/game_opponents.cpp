@@ -144,7 +144,7 @@ void dirt_places(std::vector<int>& places, const std::vector<Candidate>& list, i
 }
 
 std::vector<Pick> pick(const PickInput& in, ProgramRandom& random) {
-    const int count = in.count == 5 ? 12 : std::clamp(in.count, 0, 12);
+    const int count = in.count == 5 ? 12 : std::clamp(in.count, 0, 29);
     const int player = match_category(in.player_category);
     // The list's cars of an allowed category (a car the database lacks keeps the category last read).
     std::vector<Candidate> list;

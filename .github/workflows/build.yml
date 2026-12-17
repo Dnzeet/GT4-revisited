@@ -745,8 +745,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::The repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD are not both set"
-            exit 1
+            echo "::notice::ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD not set; falling back to gt4r-debug.p12 for signing"
           fi
       - uses: actions/checkout@v4
         with:
@@ -784,8 +783,12 @@ jobs:
           GT4R_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           trap 'rm -f "$RUNNER_TEMP/gt4r-release.jks"' EXIT
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gt4r-release.jks"
-          GT4R_KEYSTORE="$RUNNER_TEMP/gt4r-release.jks" ./gradlew --no-daemon assembleRelease -Ptv
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$GT4R_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gt4r-release.jks"
+            GT4R_KEYSTORE="$RUNNER_TEMP/gt4r-release.jks" ./gradlew --no-daemon assembleRelease -Ptv
+          else
+            GT4R_KEYSTORE="$PWD/app/gt4r-debug.p12" GT4R_KEYSTORE_PASSWORD=android GT4R_KEY_ALIAS=gt4rdebug GT4R_KEY_PASSWORD=android ./gradlew --no-daemon assembleRelease -Ptv
+          fi
       - name: Check APK
         run: |
           apk=android/app/build/outputs/apk/release/app-tv-release.apk

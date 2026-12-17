@@ -47,13 +47,12 @@ std::string this_release_asset() {
     constexpr bool vr = false;
 #endif
 #if defined(__aarch64__) || defined(_M_ARM64)
-    constexpr bool arm64 = true;
+    return release_asset(rv::this_platform(), true, vr);
 #elif defined(__x86_64__) || defined(_M_X64)
-    constexpr bool arm64 = false;
+    return release_asset(rv::this_platform(), false, vr);
 #else
     return "";
 #endif
-    return release_asset(rv::this_platform(), arm64, vr);
 }
 
 void VersionCheck::start(const std::string& server, const GameVersion& ours, RvPlatform platform, int timeout_ms) {
